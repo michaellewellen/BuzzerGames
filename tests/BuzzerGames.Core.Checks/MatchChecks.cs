@@ -238,17 +238,52 @@ static class MatchChecks
             Check.True(t.S.Celebrities[0].MatchedA && !t.S.Celebrities[0].MatchedB && t.S.Celebrities[1].MatchedA && t.S.Celebrities[1].MatchedB, "who has matched for which team");
         });
 
-        run("match: only the celebrities who answered are revealed; a question with no one left for a team is skipped", () =>
+        run("match: a team that has matched every celebrity after a full round wins on the spot and plays the Super Match", () =>
         {
             var t = new MatchTable(celebrities: 2);
             t.PlayAndContinue(n => true);                                   // Team A matches both
+            Check.Equal(1, t.S.Team, "now it is B's turn in the same round");
+            Check.Equal("Question 1 of 3", t.S.Label, "still round one");
             t.PlayAndContinue(n => false);                                  // Team B matches neither
-            Check.Equal(1, t.S.Team, "A's second question is skipped, so it is B's turn");
-            Check.Equal("Question 2 of 3", t.S.Label, "B's second question");
-            Check.True(t.S.Message!.Contains("Team A has matched everyone"), $"the note says why: {t.S.Message}");
+            var s = t.S;
+            Check.Equal(MatchPhase.SuperPick, s.Phase, "no more rounds: straight to the Super Match");
+            Check.Equal(0, s.SuperTeam, "Team A plays it");
+            Check.True(s.Message!.Contains("Team A matched every celebrity"), $"the message says why: {s.Message}");
+        });
+
+        run("match: the other team gets its turn in the round before the early win is decided, and it can be Team B", () =>
+        {
+            var t = new MatchTable(celebrities: 6);
+            t.PlayAndContinue(n => n == 1);                                 // Team A matches one celebrity
+            Check.Equal(MatchPhase.Ready, t.S.Phase, "A hasn't won anything yet");
+            Check.Equal(1, t.S.Team, "B still has its question");
+            t.PlayAndContinue(n => true);                                   // Team B matches all six
+            Check.Equal(MatchPhase.SuperPick, t.S.Phase, "Team B won in round one");
+            Check.Equal(1, t.S.SuperTeam, "Team B plays the Super Match");
+        });
+
+        run("match: matching everyone over two rounds also ends it at the end of that round", () =>
+        {
+            var t = new MatchTable(celebrities: 4);
+            t.PlayAndContinue(n => n <= 2);                                 // A: two of four
+            t.PlayAndContinue(n => n == 1);                                 // B: one
+            Check.Equal(MatchPhase.Ready, t.S.Phase, "nobody has matched everyone yet");
+            Check.Equal("Question 2 of 3", t.S.Label, "round two");
+            t.PlayAndContinue(n => true);                                   // A: the other two (only they are in play)
+            Check.Equal(MatchPhase.Ready, t.S.Phase, "B still has to play round two");
             t.PlayAndContinue(n => false);
-            Check.Equal(1, t.S.Team, "A's third question is skipped too");
-            Check.Equal("Question 3 of 3", t.S.Label, "B's third question");
+            Check.Equal(MatchPhase.SuperPick, t.S.Phase, "A has matched all four, so round three is not played");
+            Check.Equal(0, t.S.SuperTeam, "Team A");
+        });
+
+        run("match: if both teams matched every celebrity in a round it is a tie and goes to the tiebreaker", () =>
+        {
+            var t = new MatchTable(celebrities: 2);
+            t.PlayAndContinue(n => true);
+            t.PlayAndContinue(n => true);
+            Check.Equal(MatchPhase.Ready, t.S.Phase, "not the Super Match");
+            Check.Equal("Tiebreaker", t.S.Label, "a tiebreaker");
+            Check.True(t.S.Message!.Contains("Both teams matched every celebrity"), $"says so: {t.S.Message}");
         });
 
         run("match: the emcee can change a ruling, and the score and the sit-out list follow", () =>
@@ -386,7 +421,8 @@ static class MatchChecks
                 var s = t.S;
                 Check.Equal(MatchStage.Final, s.Stage, "final stage");
                 Check.True(t.Playing.SequenceEqual([6]), "only the chosen celebrity plays");
-                Check.True(!s.QuestionText.Contains("{name}") && s.QuestionText.Length > 0, "a question with a name in it");
+                Check.Equal("Super 2 ___", s.QuestionText, "the final match is another Super Match blank, not a regular question");
+                Check.True(s.QuestionText != "Super 1 ___", "and not the one the advisors already answered");
                 Check.Fails(t.Game.Answer(t.Tokens[0], "not chosen"), "someone else answering");
                 Check.Ok(t.Game.Answer(t.Tokens[5], "pineapple"));
                 Check.Ok(t.Game.CloseAnswers(t.Emcee));

@@ -12,12 +12,15 @@ namespace BuzzerGames.Core.Match;
 /// in seat order, and the emcee rules on each: match or no match. Each match is a point for the team that is up, and a celebrity who
 /// matched for a team sits out that team's remaining questions (the other team still has them).
 ///
+/// A round is one question for team A and one for team B. If after a full round exactly one team has matched every celebrity, that team has
+/// won on the spot and plays the Super Match; the remaining rounds are not played. (If both have, it is a tie and goes to the tiebreaker.)
+///
 /// If the teams are tied after six questions, each team gets one more question with every celebrity back in play, until one is ahead.
 ///
 /// The team with more matches plays the Super Match. Part one: its contestant calls on three celebrities, who each write an answer to
 /// a short blank ("Super ___"). The emcee ranks each answer against the three most popular answers, which pay $500, $250 and $100
 /// (or $50 for no match at all); the best of the three sets the amount. Part two: the contestant picks one celebrity and tries to match
-/// them exactly on one question, for ten times that amount.
+/// them exactly on a second Super Match blank (a different one), for ten times that amount.
 ///
 /// Like the other games, this class knows nothing about web pages, and every public method takes one lock and returns a Result.
 /// </summary>
@@ -79,6 +82,7 @@ public sealed class MatchGame
 
     private int _superTeam = -1;
     private SuperQuestion? _super;
+    private SuperQuestion? _finalSuper;      // the blank for the head-to-head match: another Super Match question, not a regular one
     private readonly bool[] _superRevealed = new bool[SuperPicks];   // posted on the board (the emcee reveals them $100, $250, $500)
     private readonly bool[] _superLit = new bool[SuperPicks];        // a celebrity's answer matched this one
     private int _superAmount;
@@ -394,9 +398,9 @@ public sealed class MatchGame
         _finalCelebrity = celebrityId;
         _participants = [celebrityId];
         ClearQuestionState();
-        _questionText = NextQuestion().With(NextName());
+        _questionText = (_finalSuper ?? _super!).Text;
         _phase = MatchPhase.Answering;
-        _message = "One celebrity, one question. Match exactly!";
+        _message = "One celebrity, one Super Match blank. Match exactly!";
         return Result.Success;
     });
 
@@ -482,6 +486,7 @@ public sealed class MatchGame
         _stage = MatchStage.Regular;
         _superTeam = -1;
         _super = null;
+        _finalSuper = null;
         Array.Clear(_superRevealed);
         Array.Clear(_superLit);
         _superAmount = 0;
@@ -501,6 +506,22 @@ public sealed class MatchGame
     {
         while (!_tiebreak && _turn < QuestionsPerTeam * Teams)
         {
+            if (_turn > 0 && _turn % Teams == 0)
+            {
+                // A full round (one question for each team) has just been played. A team that has matched every celebrity has won.
+                var done = Enumerable.Range(0, Teams).Where(t => _matched[t].Count >= _celebs.Count).ToList();
+                if (done.Count == 1)
+                {
+                    BeginSuper($"{_teamNames[done[0]]} matched every celebrity, {_scores[done[0]]} to {_scores[1 - done[0]]}");
+                    return;
+                }
+                if (done.Count == Teams)
+                {
+                    _turn = QuestionsPerTeam * Teams;      // both matched everyone: nothing left to play but the tiebreaker
+                    note = "Both teams matched every celebrity!";
+                    break;
+                }
+            }
             var team = _turn % Teams;
             var pool = _celebs.Where(c => !_matched[team].Contains(c.Id)).Select(c => c.Id).ToList();
             if (pool.Count == 0)
@@ -525,7 +546,7 @@ public sealed class MatchGame
             if (_tieTeam < Teams)
             {
                 BeginReady(_tieTeam, "Tiebreaker", _celebs.Select(c => c.Id).ToList(), MatchStage.Tiebreak,
-                    note: $"It's tied at {_scores[0]}! Everyone is back in play.");
+                    note: (note is null ? "" : note + " ") + $"It's tied at {_scores[0]}! Everyone is back in play.");
                 return;
             }
             if (_scores[0] != _scores[1]) { BeginSuper(); return; }
@@ -545,19 +566,21 @@ public sealed class MatchGame
         _message = (note is null ? "" : note + " ") + $"{_teamNames[team]} is up: {label.ToLowerInvariant()}.";
     }
 
-    private void BeginSuper()
+    private void BeginSuper(string? why = null)
     {
         _stage = MatchStage.Super;
         _superTeam = _scores[0] > _scores[1] ? 0 : 1;
         _team = _superTeam;
         _label = "Super Match";
-        _super = _content.CreateSupers(_rng, 1)[0];
+        var blanks = _content.CreateSupers(_rng, 2);       // dealt from a shuffled deck, so the two are different unless the bank has only one
+        _super = blanks[0];
+        _finalSuper = blanks[1];
         Array.Clear(_superRevealed);
         Array.Clear(_superLit);
         _participants = [];
         ClearQuestionState();
         _phase = MatchPhase.SuperPick;
-        _message = $"{_teamNames[_superTeam]} wins {_scores[_superTeam]} to {_scores[1 - _superTeam]} and plays the Super Match! "
+        _message = (why ?? $"{_teamNames[_superTeam]} wins {_scores[_superTeam]} to {_scores[1 - _superTeam]}") + " and plays the Super Match! "
             + $"The contestant calls on {Math.Min(SuperPicks, _celebs.Count)} celebrities.";
     }
 
