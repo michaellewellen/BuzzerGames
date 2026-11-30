@@ -29,7 +29,7 @@ else if (!_ready)
 else if (_snapshot.Phase == PylPhase.Lobby)
 {
     @* Note the @ in Error="@_error". Without it Razor passes the literal text "_error" instead of the variable's value. *@
-    <PylLobbyView Snapshot="_snapshot" Seat="_seat" BoardMode="_boardMode" Error="@_error" OnJoin="JoinAsync" OnStart="Start" />
+    <PylLobbyView Snapshot="_snapshot" Seat="_seat" BoardMode="_boardMode" Error="@_error" OnJoin="JoinAsync" OnStart="Start" OnResetQuestions="ResetQuestions" />
 }
 else if (_boardMode)
 {
@@ -124,6 +124,12 @@ else
         _token = result.Token;
         _seat = _game.GetSeat(_token);
         await JS.InvokeVoidAsync("bg.setItem", StorageKey, _token.ToString());
+    }
+
+    private void ResetQuestions()
+    {
+        var result = _game!.ResetQuestions(_token);
+        _error = result.Ok ? null : result.Error;
     }
 
     private void Start()

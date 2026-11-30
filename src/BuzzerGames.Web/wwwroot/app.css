@@ -514,6 +514,8 @@ a.game-tile p { font-size: .9rem; opacity: .8; margin: .7rem .5rem 0; }
 .pyl-scores .score-meta { display: flex; align-items: center; justify-content: center; gap: .6em; font-size: .8rem; opacity: .95; }
 .spins-tag { color: #bff0ff; font-weight: 700; }
 .out-tag { color: #ff8a8a; font-weight: 900; }
+.locked-tag { display: block; font-size: .8rem; font-weight: 800; color: #9be7a6; }
+.tv .locked-tag { font-size: min(1.5vw, 2.8vh); }
 .whams { display: inline-flex; gap: .2em; }
 .wham { width: .8em; height: .8em; border-radius: 50%; border: .12em solid #ff8a8a; display: inline-block; }
 .wham.hit { background: #ff2b2b; border-color: #ff2b2b; box-shadow: 0 0 .5em #ff2b2b; }

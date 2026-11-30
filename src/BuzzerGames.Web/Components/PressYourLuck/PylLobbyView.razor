@@ -56,6 +56,12 @@
                 <button class="btn btn-start" @onclick="OnStart">Start Game</button>
             }
 
+            @if (Seat.Role == Role.Emcee && Snapshot.QuestionsInBank > 0)
+            {
+                <p class="muted">@Snapshot.FreshQuestions of @Snapshot.QuestionsInBank questions haven't been asked yet. Questions don't repeat until you reset.</p>
+                <button class="btn btn-quiet" @onclick="OnResetQuestions">Reset the questions</button>
+            }
+
             @if (Error is not null)
             {
                 <p class="error">@Error</p>
@@ -96,6 +102,7 @@
     [Parameter] public string? Error { get; set; }
     [Parameter] public EventCallback<(Role Role, string Name)> OnJoin { get; set; }
     [Parameter] public EventCallback OnStart { get; set; }
+    [Parameter] public EventCallback OnResetQuestions { get; set; }
 
     private Role? _pendingRole;
     private string _name = "";

@@ -700,5 +700,143 @@ static class PylChecks
             Check.Equal(0, r1, "round 1 never gets a harder question");
             Check.True(r2 > 400, $"round 2 should get a fair share of harder questions, got {r2} in 1200");
         });
+
+        run("pyl: money won in round 1 is locked in, so a round 2 Whammy only takes round 2 money", () =>
+        {
+            var t = new PylTable();
+            t.PlayQuestionRound();
+            Check.True(t.S.Players.All(p => p.Locked == 0), "nothing is locked in round 1");
+            var guard = 0;
+            while (t.S.Phase is PylPhase.SpinReady && guard++ < 500) t.SpinFor(PylTable.IsPlainCash);
+            var round1 = t.S.Players.Select(p => p.Score).ToArray();
+            Check.True(round1.Any(x => x > 0), "somebody won something");
+            Check.True(t.S.Players.All(p => p.Locked == 0), "still not locked until the round is over");
+            Check.Ok(t.Game.ContinueFromRound(t.Emcee));
+            Check.True(t.S.Players.Select(p => p.Locked).SequenceEqual(round1), "round 1 winnings are locked");
+            Check.True(t.S.Players.Select(p => p.Score).SequenceEqual(round1), "and still count toward the score");
+
+            t.PlayQuestionRound();
+            while (t.S.ActingId != t.Ids[0]) t.SpinFor(PylTable.IsPlainCash);
+            var ann = 0;
+            t.SpinFor(PylTable.IsPlainCash);
+            Check.True(t.P(ann).Score > round1[ann], "Ann has won some round 2 money too");
+
+            var hit = t.SpinFor(o => o.Kind == "whammy");
+            Check.Equal(round1[ann], t.P(ann).Score, "the Whammy takes only round 2 money");
+            Check.Equal(round1[ann], t.P(ann).Locked, "the locked money is untouched");
+            Check.True(round1[ann] == 0 || hit.Message.Contains("locked in"), "the announcement says the round 1 money is safe");
+            t.SpinFor(o => o.Kind == "whammy");
+            Check.Equal(round1[ann], t.P(ann).Score, "a second Whammy still can't touch it");
+        });
+
+        run("pyl: the winner has the most money from both rounds combined", () =>
+        {
+            var t = new PylTable();
+            t.PlayQuestionRound();
+            var guard = 0;
+            while (t.S.Phase is PylPhase.SpinReady && guard++ < 500) t.SpinFor(PylTable.IsPlainCash);
+            var round1 = t.S.Players.Select(p => p.Score).ToArray();
+            Check.Ok(t.Game.ContinueFromRound(t.Emcee));
+            t.PlayQuestionRound();
+            guard = 0;
+            while (t.S.Phase is PylPhase.SpinReady && guard++ < 500) t.SpinFor(o => o.Kind == "whammy");
+            Check.Ok(t.Game.ContinueFromRound(t.Emcee));
+            var s = t.S;
+            Check.Equal(PylPhase.GameOver, s.Phase, "game over");
+            Check.True(s.Players.Select(p => p.Score).SequenceEqual(round1), "after a round of Whammies everyone is back to their round 1 money");
+            var best = round1.Max();
+            Check.True(s.Winners.Select(id => s.FindPlayer(id)!.Score).All(x => x == best), "the round 1 leader wins");
+        });
+
+        PylBankChecks(run);
+    }
+
+    static string TempDir()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "pyl-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    static void PylBankChecks(Action<string, Action> run)
+    {
+        run("pyl store: starts with the built-in questions and deals without repeating until they are used up", () =>
+        {
+            var store = new FolderPylContent(TempDir());
+            var pool = store.Pool();
+            Check.True(pool.Total >= 200, "the starter bank is loaded");
+            Check.Equal(pool.Total, pool.Fresh, "nothing asked yet");
+
+            var seen = new HashSet<string>();
+            for (var game = 0; game < 25; game++)
+            {
+                var qs = store.CreateQuestions(new Random(game), 2, 3, new GameOptions(game % 4 == 0));
+                Check.Equal(6, qs.Count, "six questions");
+                foreach (var q in qs) Check.True(seen.Add(q.Text), "never asked twice: " + q.Text);
+            }
+            Check.Equal(pool.Total - 150, store.Pool().Fresh, "150 questions have been used");
+
+            store.ResetUsed();
+            Check.Equal(pool.Total, store.Pool().Fresh, "reset makes them all fresh");
+        });
+
+        run("pyl store: a fresh start remembers what was asked, and a small bank still plays by repeating only as needed", () =>
+        {
+            var dir = TempDir();
+            var store = new FolderPylContent(dir, seedStarters: false);
+            Check.Equal(0, store.Pool().Total, "empty to begin with");
+            var threw = false;
+            try { store.CreateQuestions(new Random(1), 2, 3); } catch (InvalidOperationException) { threw = true; }
+            Check.True(threw, "dealing from an empty bank is an error");
+            for (var i = 1; i <= 8; i++) Check.True(store.Add($"CAT{i}", $"Question {i}?", $"Right {i}", $"Wrong {i}a", $"Wrong {i}b").Ok, "added " + i);
+            var first = store.CreateQuestions(new Random(1), 2, 3);
+            Check.Equal(2, store.Pool().Fresh, "two left fresh");
+
+            var again = new FolderPylContent(dir);
+            Check.Equal(2, again.Pool().Fresh, "the list of asked questions survives a restart");
+
+            var second = again.CreateQuestions(new Random(2), 2, 3);
+            Check.Equal(6, second.Count, "the bank had only two fresh, but the game still deals six");
+            var freshOnes = second.Where(q => !first.Any(f => f.Text == q.Text)).Count();
+            Check.Equal(2, freshOnes, "both fresh questions were used, and only the rest repeated");
+        });
+
+        run("pyl store: adding checks the question, importing reports the bad lines, deleting removes it", () =>
+        {
+            var store = new FolderPylContent(TempDir(), seedStarters: false);
+            Check.True(store.Add("science", "What is H2O?", "Water", "Salt", "Ice", 1).Ok, "a good question");
+            Check.Equal("SCIENCE", store.Questions()[0].Category, "categories are capitalized");
+            Check.True(!store.Add("SCIENCE", "what is h2o?", "Water", "Salt", "Ice").Ok, "duplicate");
+            Check.True(!store.Add("", "No category?", "A", "B", "C").Ok, "needs a category");
+            Check.True(!store.Add("X", "Same answers?", "A", "a", "C").Ok, "answers must differ");
+            Check.True(!store.Add("X", "Missing wrong?", "A", "B", "").Ok, "needs two wrong answers");
+            Check.True(!store.Add("X", "Bad level?", "A", "B", "C", 3).Ok, "level 1 or 2");
+
+            var report = store.Import("# a comment\nMOVIES | Who directed Jaws? | Spielberg | Lucas | Scott | 2\nMOVIES | Too short | A | B\nHOLIDAYS | Who flies the sleigh? | Santa | Elf | Grinch | 1 | holiday\nMOVIES | Who directed Jaws? | Spielberg | Lucas | Scott\nMOVIES | Level? | A | B | C | nine");
+            Check.Equal(2, report.Added, "two good lines");
+            Check.Equal(1, report.Duplicates, "one duplicate");
+            Check.Equal(2, report.Problems.Count, "two bad lines");
+            Check.True(store.Questions().Any(q => q.Holiday && q.Category == "HOLIDAYS"), "the holiday flag");
+
+            var id = store.Questions().First(q => q.Question.Contains("Jaws")).Id;
+            Check.True(store.Delete(id).Ok, "deleted");
+            Check.True(!store.Delete(id).Ok, "and only once");
+            Check.Equal(2, store.Pool().Total, "two left");
+        });
+
+        run("pyl: the emcee can reset the questions between games, and a game uses up fresh ones", () =>
+        {
+            var store = new FolderPylContent(TempDir());
+            var game = new PressYourLuckGame("TEST", store, new Random(1));
+            var emcee = game.JoinEmcee("Host").Token;
+            var players = new[] { "Ann", "Bob", "Cy" }.Select(n => game.JoinPlayer(n).Token).ToArray();
+            var total = store.Pool().Total;
+            Check.Equal(total, game.Snapshot().FreshQuestions, "the emcee screen can show how many are fresh");
+
+            Check.Fails(game.ResetQuestions(players[0]), "a player resetting");
+            Check.Ok(game.Start());
+            Check.Equal(total - 6, game.Snapshot().FreshQuestions, "the game used six");
+            Check.Fails(game.ResetQuestions(emcee), "resetting in the middle of a game");
+        });
     }
 }

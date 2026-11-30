@@ -39,8 +39,8 @@ builder.Services.AddSingleton<IGameDataSource, JsonGameDataSource>();
 builder.Services.AddSingleton<GameRoomManager>();
 
 // Press Your Luck draws its questions from the same bank. Its own set of running games lives beside Jeopardy's.
-builder.Services.AddSingleton<IPylQuestionSource, JsonPylQuestionSource>();
-builder.Services.AddSingleton<PylRoomManager>();
+// Its bank lives in the data folder (pyl/bank.json) so questions written on /press-your-luck/questions survive a restart.
+builder.Services.AddPressYourLuck();
 
 // Password Plus has its own puzzle bank and its own set of running games.
 builder.Services.AddPasswordPlus();

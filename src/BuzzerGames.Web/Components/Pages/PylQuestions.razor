@@ -1,0 +1,213 @@
+@page "/press-your-luck/questions"
+@inject FolderPylContent Store
+@inject FloorAdminAccess Access
+@inject IJSRuntime JS
+
+<PageTitle>Press Your Luck · Questions</PageTitle>
+
+@*
+    Where Press Your Luck's questions are written. Each has one right answer and two wrong answers people might really say (they become the
+    three choices the other contestants pick from). Locked behind FLOOR_ADMIN_PASSCODE on Railway, the same passcode as the other admin pages.
+*@
+
+<main class="fl-admin">
+    <header class="fl-admin-head">
+        <h1>Press Your Luck · Questions</h1>
+        <a href="/press-your-luck">Back to Press Your Luck</a>
+    </header>
+
+    @if (Access.Problem is not null)
+    {
+        <section class="card"><p class="error">@Access.Problem</p></section>
+    }
+    else if (!_unlocked)
+    {
+        <section class="card">
+            <h2>Passcode</h2>
+            <input class="text-input" type="password" placeholder="Passcode" @bind="_pass" @bind:event="oninput" @onkeydown="OnPassKey" />
+            <button class="btn" @onclick="Unlock">Unlock</button>
+            @if (_passError is not null) { <p class="error">@_passError</p> }
+        </section>
+    }
+    else
+    {
+        var pool = Store.Pool();
+        <section class="card">
+            <h2>The bank</h2>
+            <p><strong>@pool.Total</strong> questions, <strong>@pool.Fresh</strong> not asked yet.</p>
+            <p class="muted">
+                Questions aren't repeated: once one has been asked, it stays out of every game until the emcee resets the list (on the game's lobby or end screen),
+                or you reset it here. If the bank runs out of fresh questions, asked ones come back only as needed to fill a game.
+            </p>
+            <button class="btn btn-quiet" @onclick="ResetUsed">Reset: let every question be asked again</button>
+            @if (_message is not null) { <p class="@(_messageIsError ? "error" : "hint")">@_message</p> }
+        </section>
+
+        <section class="card">
+            <h2>Add a question</h2>
+            <p class="muted">
+                Level 1 is easy and level 2 is harder: round 1 only uses level 1, and round 2 leans toward level 2. A game deals six questions, each from a
+                different category, so more categories means more variety. A holiday question only shows up when the game has the holiday option on.
+            </p>
+            <input class="text-input" list="pyl-cats" placeholder="Category (SCIENCE, MOVIES...)" maxlength="@FolderPylContent.CategoryMaxLength" @bind="_category" @bind:event="oninput" />
+            <datalist id="pyl-cats">
+                @foreach (var c in Store.Categories()) { <option value="@c"></option> }
+            </datalist>
+            <input class="text-input" placeholder="The question" maxlength="@FolderPylContent.TextMaxLength" @bind="_question" @bind:event="oninput" />
+            <input class="text-input" placeholder="Right answer" maxlength="@FolderPylContent.AnswerMaxLength" @bind="_answer" @bind:event="oninput" />
+            <input class="text-input" placeholder="Wrong answer people might say" maxlength="@FolderPylContent.AnswerMaxLength" @bind="_wrong1" @bind:event="oninput" />
+            <input class="text-input" placeholder="Another wrong answer" maxlength="@FolderPylContent.AnswerMaxLength" @bind="_wrong2" @bind:event="oninput" @onkeydown="OnQuestionKey" />
+            <div class="button-row">
+                <label><input type="radio" name="pyl-level" checked="@(_level == 1)" @onchange="() => _level = 1" /> Level 1 (easy)</label>
+                <label><input type="radio" name="pyl-level" checked="@(_level == 2)" @onchange="() => _level = 2" /> Level 2 (harder)</label>
+                <label><input type="checkbox" @bind="_holiday" /> Holiday question</label>
+            </div>
+            <button class="btn" @onclick="AddQuestion">Add</button>
+
+            <h3>Or paste a whole list</h3>
+            <p class="muted">
+                One per line, with the parts separated by <code>|</code>:
+                <code>Category | Question | Right answer | Wrong answer | Wrong answer | level</code>. The level (1 or 2) is optional; add <code>holiday</code> at the end for a holiday question.
+                Blank lines and lines starting with # are skipped; lines with problems are listed and the rest are still added.
+            </p>
+            <textarea class="text-input fl-textarea" rows="8" placeholder="SCIENCE | What is the chemical symbol for gold? | Au | Ag | Gd | 1" @bind="_paste"></textarea>
+            <button class="btn" @onclick="Import">Add them all</button>
+            @if (_report is not null)
+            {
+                <div class="wf-report">
+                    <p class="hint">Added @_report.Added@(_report.Duplicates > 0 ? $", skipped {_report.Duplicates} already in the bank" : "")@(_report.Problems.Count > 0 ? $", {_report.Problems.Count} need fixing" : "").</p>
+                    @if (_report.Problems.Count > 0)
+                    {
+                        <ul>@foreach (var problem in _report.Problems) { <li class="error">@problem</li> }</ul>
+                    }
+                </div>
+            }
+        </section>
+
+        <section class="card">
+            <h2>Your questions</h2>
+            <input class="text-input" placeholder="Filter by category or words..." @bind="_filter" @bind:event="oninput" />
+            @{
+                var shown = _questions.AsEnumerable().Reverse()
+                    .Where(q => _filter.Length == 0
+                        || q.Category.Contains(_filter, StringComparison.OrdinalIgnoreCase)
+                        || q.Question.Contains(_filter, StringComparison.OrdinalIgnoreCase)
+                        || q.Answer.Contains(_filter, StringComparison.OrdinalIgnoreCase)).ToList();
+            }
+            @if (shown.Count == 0)
+            {
+                <p class="muted">Nothing matches.</p>
+            }
+            else
+            {
+                <table class="wf-table">
+                    @foreach (var q in shown.Take(MaxRows))
+                    {
+                        <tr>
+                            <td class="wf-text">
+                                <small>@q.Category · level @q.Level@(q.Holiday ? " · holiday" : "")@(q.Used ? " · already asked" : "")</small><br />
+                                @q.Question<br />
+                                <small>✔ @q.Answer · ✘ @string.Join(" · ", q.Wrong)</small>
+                            </td>
+                            <td><button class="btn btn-quiet btn-small" @onclick="() => Delete(q.Id)">Delete</button></td>
+                        </tr>
+                    }
+                </table>
+                <p class="muted">Newest first@(shown.Count > MaxRows ? $", the latest {MaxRows} of {shown.Count} shown" : "").</p>
+            }
+        </section>
+    }
+</main>
+
+@code {
+    private const int MaxRows = 200;
+
+    private bool _unlocked;
+    private string _pass = "";
+    private string? _passError;
+    private string _category = "", _question = "", _answer = "", _wrong1 = "", _wrong2 = "", _paste = "", _filter = "";
+    private int _level = 1;
+    private bool _holiday;
+    private string? _message;
+    private bool _messageIsError;
+    private PylImportReport? _report;
+    private IReadOnlyList<PylStoredQuestion> _questions = [];
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && Access.Problem is null)
+        {
+            var saved = await JS.InvokeAsync<string?>("bg.getItem", "bg.floor.pass");
+            if (Access.IsAllowed(saved))
+            {
+                _pass = saved ?? "";
+                Open();
+                StateHasChanged();
+            }
+        }
+    }
+
+    private void Open()
+    {
+        _unlocked = true;
+        Refresh();
+    }
+
+    private void Refresh() => _questions = Store.Questions();
+
+    private async Task Unlock()
+    {
+        if (!Access.IsAllowed(_pass))
+        {
+            _passError = "That isn't the passcode.";
+            return;
+        }
+        _passError = null;
+        Open();
+        await JS.InvokeVoidAsync("bg.setItem", "bg.floor.pass", _pass);
+    }
+
+    private async Task OnPassKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Unlock();
+    }
+
+    private void OnQuestionKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") AddQuestion();
+    }
+
+    private void Say(PylOpResult result, string ok)
+    {
+        _message = result.Ok ? ok : result.Error;
+        _messageIsError = !result.Ok;
+        Refresh();
+    }
+
+    private void AddQuestion()
+    {
+        var result = Store.Add(_category, _question, _answer, _wrong1, _wrong2, _level, _holiday);
+        if (result.Ok)
+        {
+            // Keep the category and level: questions are usually written a batch at a time.
+            _question = _answer = _wrong1 = _wrong2 = "";
+        }
+        Say(result, "Added.");
+    }
+
+    private void Import()
+    {
+        _report = Store.Import(_paste);
+        if (_report.Problems.Count == 0) _paste = "";
+        _message = null;
+        Refresh();
+    }
+
+    private void Delete(string id) => Say(Store.Delete(id), "Deleted.");
+
+    private void ResetUsed()
+    {
+        Store.ResetUsed();
+        Say(PylOpResult.Success, "Every question can be asked again.");
+    }
+}

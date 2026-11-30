@@ -21,7 +21,8 @@ public enum PylPhase
 public sealed record PylPlayerInfo(
     Guid Id,
     string Name,
-    int Score,
+    int Score,          // total money: locked + this round's
+    int Locked,         // the part banked in round 1, safe from Whammies
     int Spins,          // spins they have saved up
     int PassedSpins,    // spins passed to them that they are playing right now
     int Whammies,
@@ -91,7 +92,9 @@ public sealed record PylSnapshot(
     IReadOnlyList<int> Corners,
     IReadOnlyList<MoveChoice> MoveChoices,
     IReadOnlyList<Guid> Winners,
-    bool CanStart)
+    bool CanStart,
+    int QuestionsInBank = 0,
+    int FreshQuestions = 0)
 {
     public PylPlayerInfo? FindPlayer(Guid? id) => id is null ? null : Players.FirstOrDefault(p => p.Id == id);
     public PylPlayerInfo? Acting => FindPlayer(ActingId);

@@ -6,6 +6,10 @@
         <div class="score @(player.IsActing ? "control" : "") @(player.IsGuesser ? "answering" : "") @(player.IsOut ? "locked" : "")">
             <span class="score-name">@player.Name</span>
             <span class="score-value">@Money.Format(player.Score)</span>
+            @if (player.Locked > 0)
+            {
+                <span class="locked-tag" title="Banked in round 1: safe from Whammies">🔒 @Money.Format(player.Locked) locked</span>
+            }
             <span class="score-meta">
                 @if (player.IsOut)
                 {

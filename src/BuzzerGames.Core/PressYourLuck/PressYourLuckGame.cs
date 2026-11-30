@@ -12,7 +12,8 @@ namespace BuzzerGames.Core.PressYourLuck;
 ///
 ///   Big Board round: the contestant with the fewest spins goes first. They spin (the light jumps around
 ///   the 18 squares) and press to stop it. Cash adds to the score, "+ SPIN" adds a spin, a Whammy wipes the
-///   score to zero (four Whammies and you're out). After a first spin a contestant may pass their remaining
+///   money won this round (four Whammies and you're out). Whatever you have when round 1 ends is locked in:
+///   a round 2 Whammy can't touch it, and the winner is whoever has the most at the end of both rounds. After a first spin a contestant may pass their remaining
 ///   spins to the highest-scoring opponent, who must play them.
 ///
 /// Like Jeopardy, this class knows nothing about web pages, and every public method takes one lock.
@@ -54,6 +55,8 @@ public sealed class PressYourLuckGame
         public Guid Token { get; } = Guid.NewGuid();
         public required string Name { get; init; }
         public int Score { get; set; }
+        /// <summary>Money banked in round 1. It's part of Score, but a Whammy can't touch it.</summary>
+        public int Locked { get; set; }
         public int Spins { get; set; }
         public int Whammies { get; set; }
         public bool IsOut { get; set; }
@@ -171,6 +174,7 @@ public sealed class PressYourLuckGame
             foreach (var p in _players)
             {
                 p.Score = 0;
+                p.Locked = 0;
                 p.Spins = 0;
                 p.Whammies = 0;
                 p.IsOut = false;
@@ -183,6 +187,18 @@ public sealed class PressYourLuckGame
             _players.Clear();
             _phase = PylPhase.Lobby;
         }
+        return Result.Success;
+    });
+
+    /// <summary>
+    /// Lets every question be asked again. The bank remembers what has been asked across games so nobody hears the same question twice;
+    /// the emcee uses this when the party has seen them all or just wants a clean slate. Only between games.
+    /// </summary>
+    public Result ResetQuestions(Guid emceeToken) => Run(() =>
+    {
+        if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can do that.");
+        if (_phase is not (PylPhase.Lobby or PylPhase.GameOver)) return Result.Fail("Questions can be reset between games.");
+        _questionSource.ResetUsed();
         return Result.Success;
     });
 
@@ -447,6 +463,8 @@ public sealed class PressYourLuckGame
             _phase = PylPhase.GameOver;
             return Result.Success;
         }
+        // Round 1's winnings are locked in: round 2 Whammies can only take what is won in round 2.
+        foreach (var p in _players) p.Locked = p.Score;
         _round++;
         _lastSpin = null;
         _actingId = null;
@@ -477,6 +495,7 @@ public sealed class PressYourLuckGame
                 Id: p.Id,
                 Name: p.Name,
                 Score: p.Score,
+                Locked: p.Locked,
                 Spins: p.Spins,
                 PassedSpins: inBoard && _actingPassed && p.Id == _actingId ? _passedLeft : 0,
                 Whammies: p.Whammies,
@@ -537,7 +556,9 @@ public sealed class PressYourLuckGame
                         return new MoveChoice(d, sq, new OutcomeInfo(o.Kind.ToString().ToLowerInvariant(), o.Text, o.Sub, o.Value));
                     }).ToList(),
                 Winners: winners,
-                CanStart: _phase == PylPhase.Lobby && IsFull());
+                CanStart: _phase == PylPhase.Lobby && IsFull(),
+                QuestionsInBank: _questionSource.Pool().Total,
+                FreshQuestions: _questionSource.Pool().Fresh);
         }
     }
 
@@ -736,9 +757,12 @@ public sealed class PressYourLuckGame
         switch (outcome.Kind)
         {
             case OutcomeKind.Whammy:
-                player.Score = 0;
+                var kept = player.Locked;
+                player.Score = kept;
                 player.Whammies++;
-                message = $"WHAMMY! {player.Name} loses everything!";
+                message = kept > 0
+                    ? $"WHAMMY! {player.Name} loses everything from this round, but keeps the ${kept:N0} locked in from round 1!"
+                    : $"WHAMMY! {player.Name} loses everything!";
                 if (player.Whammies >= WhammiesToBeOut)
                 {
                     player.IsOut = true;

@@ -405,6 +405,18 @@ Run("pyl: TV shows the answer once the reveal arrives", () =>
     Check.True(Render.Has(Render.PylTv(t), "Answer1"), "TV shows the answer at the reveal");
 });
 
+Run("pyl: the score strip shows the money locked in after round 1, and not before", () =>
+{
+    var t = new PylTable();
+    t.PlayQuestionRound();
+    var guard = 0;
+    while (t.S.Phase is PylPhase.SpinReady && guard++ < 500) t.SpinFor(PylTable.IsPlainCash);
+    Check.True(!Render.Has(Render.PylTv(t), "locked"), "nothing is locked during round 1");
+    Check.Ok(t.Game.ContinueFromRound(t.Emcee));
+    Check.True(Render.Has(Render.PylTv(t), "locked"), "the TV shows locked money in round 2");
+    Check.True(Render.Has(Render.PylPlayer(t, 0), "locked"), "and so does a phone");
+});
+
 Run("pyl: a whole game, drawing every screen after every action", () =>
 {
     var t = new PylTable(seed: 5);
