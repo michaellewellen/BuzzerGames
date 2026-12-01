@@ -111,7 +111,25 @@ public sealed class CardSharksGame
     {
         if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can start the game.");
         if (_phase != CardPhase.Lobby) return Result.Fail("The game has already started.");
+        if (BankProblem() is { } problem) return Result.Fail(problem);
         BeginMatch();
+        return Result.Success;
+    });
+
+    private string? BankProblem() =>
+        _content.Pool().Total == 0 ? "There are no survey questions yet. Add some on the questions page first." : null;
+
+    /// <summary>
+    /// Lets every question be asked again. The bank remembers what has been asked across games so the same survey isn't heard twice; the emcee
+    /// uses this when everyone has seen them all or wants a clean slate. Only between matches.
+    /// </summary>
+    public Result ResetQuestions(Guid emceeToken) => Run(() =>
+    {
+        if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can do that.");
+        if (_phase is not (CardPhase.Lobby or CardPhase.MatchOver or CardPhase.BonusOver)) return Result.Fail("Questions can be reset between matches.");
+        _content.ResetUsed();
+        _questionDeck = [];
+        _questionPos = 0;
         return Result.Success;
     });
 
@@ -120,6 +138,7 @@ public sealed class CardSharksGame
     {
         if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can do that.");
         if (_phase is not (CardPhase.MatchOver or CardPhase.BonusOver)) return Result.Fail("The match isn't over yet.");
+        if (BankProblem() is { } problem) return Result.Fail(problem);
         BeginMatch();
         return Result.Success;
     });
@@ -212,6 +231,7 @@ public sealed class CardSharksGame
     {
         if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can do that.");
         if (_phase != CardPhase.Offer) return Result.Fail("There's no card to keep.");
+        _rows[_turn].Frozen = 0;   // the first card is locked in: a miss never takes it away
         _phase = CardPhase.Play;
         _message = $"{_teamNames[_turn]}: higher or lower than the {_rows[_turn].Cards[0]}?";
         return Result.Success;
@@ -223,6 +243,7 @@ public sealed class CardSharksGame
         if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can do that.");
         if (_phase != CardPhase.Offer) return Result.Fail("There's no card to change.");
         _rows[_turn].Cards[0] = Draw(_turn);
+        _rows[_turn].Frozen = 0;   // whichever card they end up with is locked in
         _phase = CardPhase.Play;
         _message = $"{_teamNames[_turn]}: higher or lower than the {_rows[_turn].Cards[0]}?";
         return Result.Success;
@@ -250,7 +271,7 @@ public sealed class CardSharksGame
             row.Failed = true;
             _phase = CardPhase.TurnOver;
             _message = (next.Rank == current.Rank ? $"A tie, the {next}, and a tie loses! " : $"The {next}. Wrong! ")
-                + (row.Frozen >= 0 ? $"{_teamNames[_turn]} falls back to its frozen card." : $"{_teamNames[_turn]} loses its cards.");
+                + (row.Frozen > 0 ? $"{_teamNames[_turn]} falls back to its frozen card." : $"{_teamNames[_turn]} falls back to its first card.");
             return Result.Success;
         }
 
@@ -437,7 +458,9 @@ public sealed class CardSharksGame
                 Bonus: _phase is CardPhase.BonusOffer or CardPhase.BonusBet or CardPhase.BonusOver
                     ? new BonusInfo(_pot, _bonusRow, _bonusRows.Select(r => (IReadOnlyList<Card>)r.ToList()).ToList(),
                         BonusRowPlays.Select(p => p + 1).ToList(), _phase == CardPhase.BonusOver ? 0 : MinBetNow(), _winnings)
-                    : null);
+                    : null,
+                QuestionsInBank: Math.Max(0, _content.Pool().Total),
+                FreshQuestions: Math.Max(0, _content.Pool().Fresh));
         }
     }
 
@@ -502,6 +525,7 @@ public sealed class CardSharksGame
             _questionPos = 0;
         }
         var q = _questionDeck[_questionPos++];
+        _content.MarkAsked(q);
         _questionText = q.Text;
         _answer = q.Answer;
         _answerShown = false;
@@ -524,11 +548,12 @@ public sealed class CardSharksGame
         if (row.Cards.Count == 0)
         {
             row.Cards.Add(Draw(team));
-            // Only a team that won control may swap its first card.
+            // Only a team that won control may swap its first card (Keep and Change lock it in).
+            if (!isControl) row.Frozen = 0;   // no swap for this team, so the card it was dealt is its locked-in first card
             if (isControl)
             {
                 _phase = CardPhase.Offer;
-                _message = $"{_teamNames[team]}: your first card is the {row.Cards[0]}. Keep it or change it?";
+                _message = $"{_teamNames[team]}: your first card is the {row.Cards[0]}. Keep it or change it? Either way it stays put when you miss.";
                 return;
             }
         }

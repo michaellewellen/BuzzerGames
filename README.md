@@ -109,14 +109,14 @@ One emcee runs everything from a phone; the two teams just play out loud. The TV
 
 1. The emcee reads a survey question ("We asked 100 married men..."); the answer is a number from 0 to 100, visible only on the emcee's phone.
 2. The guessing team says a number and the emcee types it in. The other team calls higher or lower. A right call wins control; a wrong call (or an exact hit) leaves control with the guesser. The guesser alternates each question.
-3. The team in control gets its base card turned over and may keep it or swap it once for the top card of its own 52-card deck (final). Then it calls higher or lower on each next card. A tie is a miss. Aces are high.
-4. After at least one right call, the team may freeze: its progress is locked and the turn ends. A miss removes every card turned since the last freeze, and the other team plays its row (base card turned, no swap, it may freeze and may win).
+3. The team in control gets its base card turned over and may keep it or swap it once for the top card of its own 52-card deck (final). Whichever card they end up with is **locked in**. Then it calls higher or lower on each next card. A tie is a miss. Aces are high.
+4. The first card is frozen by default, so a miss never takes it. After a right call the team may freeze at a later card: its progress is locked and the turn ends. A miss removes every card turned since the last freeze (or since the first card), and the other team plays its row (first card turned and locked, no swap, it may freeze and may win).
 5. Completing the row (7 cards in games one and two, 4 in the tiebreaker) wins the game. Four questions per game; the fourth is sudden death: the control winner decides who finishes, no freezing, finish or lose.
 6. First to two games wins the match.
 
 **Money Cards (the bonus round).** The match winners start with $200 and one 52-card deck. Bet at least $50 and call higher or lower on each card (a tie loses the bet). The bottom row is the base card plus 3 more; clearing it moves the last card up to start the $400 row (+$400), and clearing that moves its last card up to the Big Bet row (+$1,000), where one bet of at least half the money decides the prize. The base card of each row can be kept or changed once. Lose everything on a bet and the card that sank you moves up to the next row with that row's money ($400, then $1,000), so one bad bet doesn't end it. Only losing everything on the Big Bet leaves $0.
 
-Survey questions live in `src/BuzzerGames.Core/Data/CardSharks/card-sharks.json`. The ones in there now are **placeholders**; swap in your family's real results.
+Survey questions live in an editable bank at `/card-sharks/questions` (stored at `cardsharks/bank.json` in the data folder; `CARDSHARKS_DATA_DIR`, else `FLOOR_DATA_DIR`). Add one at a time (question plus the real result) or paste a list, one `Question | answer` per line. The built-in questions come in marked **placeholder (made-up result)**, since their numbers were invented; one button removes them all once you have real surveys. Questions don't repeat until the emcee taps "Put all the questions back in play" (lobby and end-of-match screens, or the questions page).
 
 ## How a Floor game works
 

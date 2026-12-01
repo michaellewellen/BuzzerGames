@@ -1,0 +1,215 @@
+@page "/card-sharks/questions"
+@inject FolderCardSharksContent Store
+@inject FloorAdminAccess Access
+@inject IJSRuntime JS
+
+<PageTitle>Card Sharks · Questions</PageTitle>
+
+@*
+    Where Card Sharks' survey questions are written: the question and its real result (how many out of 100 said yes). The questions that came with the
+    game are placeholders with made-up results; they're marked, and one button removes them all once real surveys are in.
+    Locked behind FLOOR_ADMIN_PASSCODE on Railway, the same passcode as the other admin pages.
+*@
+
+<main class="fl-admin">
+    <header class="fl-admin-head">
+        <h1>Card Sharks · Questions</h1>
+        <a href="/card-sharks">Back to Card Sharks</a>
+    </header>
+
+    @if (Access.Problem is not null)
+    {
+        <section class="card"><p class="error">@Access.Problem</p></section>
+    }
+    else if (!_unlocked)
+    {
+        <section class="card">
+            <h2>Passcode</h2>
+            <input class="text-input" type="password" placeholder="Passcode" @bind="_pass" @bind:event="oninput" @onkeydown="OnPassKey" />
+            <button class="btn" @onclick="Unlock">Unlock</button>
+            @if (_passError is not null) { <p class="error">@_passError</p> }
+        </section>
+    }
+    else
+    {
+        var pool = Store.Pool();
+        var placeholders = _questions.Count(q => q.Placeholder);
+        <section class="card">
+            <h2>The bank</h2>
+            <p><strong>@pool.Total</strong> questions, <strong>@pool.Fresh</strong> not asked yet.</p>
+            <p class="muted">
+                Questions aren't repeated: once one has been asked, it stays out of every game until the emcee puts them all back in play (on the lobby or
+                the end-of-match screen), or you do it here. If the bank runs out of fresh questions, asked ones come back only as needed.
+            </p>
+            <button class="btn btn-quiet" @onclick="ResetUsed">Put all the questions back in play</button>
+            @if (placeholders > 0)
+            {
+                <p class="muted">
+                    <strong>@placeholders</strong> of these came with the game and have <strong>made-up results</strong> (marked "placeholder" below). They're fine for
+                    trying it out; remove them when your real surveys are in.
+                </p>
+                <button class="btn btn-quiet" @onclick="DeletePlaceholders">Remove the @placeholders placeholder questions</button>
+            }
+            @if (_message is not null) { <p class="@(_messageIsError ? "error" : "hint")">@_message</p> }
+        </section>
+
+        <section class="card">
+            <h2>Add a question</h2>
+            <p class="muted">
+                Write it the way the show does ("We asked 100 people..."). The answer is the real result: how many out of 100 said yes. If you surveyed fewer
+                than 100 people, scale it to a percentage first (14 of 20 people is 70).
+            </p>
+            <input class="text-input" placeholder="We asked 100 people: how many..." maxlength="@FolderCardSharksContent.TextMaxLength" @bind="_text" @bind:event="oninput" />
+            <input class="text-input" type="number" min="0" max="100" placeholder="Answer (0 to 100)" @bind="_answer" @bind:event="oninput" @onkeydown="OnQuestionKey" />
+            <button class="btn" @onclick="AddQuestion">Add</button>
+
+            <h3>Or paste a whole list</h3>
+            <p class="muted">
+                One per line: the question, then <code>|</code>, then the answer, like
+                <code>We asked 100 people: how many have sent a text to the wrong person? | 83</code>.
+                Blank lines and lines starting with # are skipped; lines with problems are listed and the rest are still added.
+            </p>
+            <textarea class="text-input fl-textarea" rows="8" @bind="_paste"></textarea>
+            <button class="btn" @onclick="Import">Add them all</button>
+            @if (_report is not null)
+            {
+                <div class="wf-report">
+                    <p class="hint">Added @_report.Added@(_report.Duplicates > 0 ? $", skipped {_report.Duplicates} already in the bank" : "")@(_report.Problems.Count > 0 ? $", {_report.Problems.Count} need fixing" : "").</p>
+                    @if (_report.Problems.Count > 0)
+                    {
+                        <ul>@foreach (var problem in _report.Problems) { <li class="error">@problem</li> }</ul>
+                    }
+                </div>
+            }
+        </section>
+
+        <section class="card">
+            <h2>Your questions</h2>
+            <input class="text-input" placeholder="Filter by words..." @bind="_filter" @bind:event="oninput" />
+            @{
+                var shown = _questions.AsEnumerable().Reverse()
+                    .Where(q => _filter.Length == 0 || q.Text.Contains(_filter, StringComparison.OrdinalIgnoreCase)).ToList();
+            }
+            @if (shown.Count == 0)
+            {
+                <p class="muted">@(_questions.Count == 0 ? "No questions yet. Add some above." : "Nothing matches.")</p>
+            }
+            else
+            {
+                <table class="wf-table">
+                    @foreach (var q in shown.Take(MaxRows))
+                    {
+                        <tr>
+                            <td class="wf-text">
+                                <small>@(q.Placeholder ? "placeholder (made-up result)" : "your question")@(q.Used ? " · already asked" : "")</small><br />
+                                @q.Text<br />
+                                <small>Answer: <strong>@q.Answer</strong></small>
+                            </td>
+                            <td><button class="btn btn-quiet btn-small" @onclick="() => Delete(q.Id)">Delete</button></td>
+                        </tr>
+                    }
+                </table>
+                <p class="muted">Newest first@(shown.Count > MaxRows ? $", the latest {MaxRows} of {shown.Count} shown" : "").</p>
+            }
+        </section>
+    }
+</main>
+
+@code {
+    private const int MaxRows = 200;
+
+    private bool _unlocked;
+    private string _pass = "";
+    private string? _passError;
+    private string _text = "", _paste = "", _filter = "";
+    private int? _answer;
+    private string? _message;
+    private bool _messageIsError;
+    private CardImportReport? _report;
+    private IReadOnlyList<CardStoredQuestion> _questions = [];
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && Access.Problem is null)
+        {
+            var saved = await JS.InvokeAsync<string?>("bg.getItem", "bg.floor.pass");
+            if (Access.IsAllowed(saved))
+            {
+                _pass = saved ?? "";
+                Open();
+                StateHasChanged();
+            }
+        }
+    }
+
+    private void Open()
+    {
+        _unlocked = true;
+        Refresh();
+    }
+
+    private void Refresh() => _questions = Store.Questions();
+
+    private async Task Unlock()
+    {
+        if (!Access.IsAllowed(_pass))
+        {
+            _passError = "That isn't the passcode.";
+            return;
+        }
+        _passError = null;
+        Open();
+        await JS.InvokeVoidAsync("bg.setItem", "bg.floor.pass", _pass);
+    }
+
+    private async Task OnPassKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Unlock();
+    }
+
+    private void OnQuestionKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") AddQuestion();
+    }
+
+    private void Say(CardOpResult result, string ok)
+    {
+        _message = result.Ok ? ok : result.Error;
+        _messageIsError = !result.Ok;
+        Refresh();
+    }
+
+    private void AddQuestion()
+    {
+        if (_answer is null)
+        {
+            Say(CardOpResult.Fail("Type the answer, from 0 to 100."), "");
+            return;
+        }
+        var result = Store.Add(_text, _answer.Value);
+        if (result.Ok) { _text = ""; _answer = null; }
+        Say(result, "Added.");
+    }
+
+    private void Import()
+    {
+        _report = Store.Import(_paste);
+        if (_report.Problems.Count == 0) _paste = "";
+        _message = null;
+        Refresh();
+    }
+
+    private void Delete(string id) => Say(Store.Delete(id), "Deleted.");
+
+    private void DeletePlaceholders()
+    {
+        var n = Store.DeletePlaceholders();
+        Say(CardOpResult.Success, $"Removed {n} placeholder questions.");
+    }
+
+    private void ResetUsed()
+    {
+        Store.ResetUsed();
+        Say(CardOpResult.Success, "Every question can be asked again.");
+    }
+}

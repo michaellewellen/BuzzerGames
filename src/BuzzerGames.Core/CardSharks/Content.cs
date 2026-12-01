@@ -4,13 +4,25 @@ using System.Text.Json;
 namespace BuzzerGames.Core.CardSharks;
 
 /// <summary>A survey question and its real result: "We asked 100 people...", and the answer is how many said yes (0 to 100).</summary>
-public sealed record CardQuestion(string Text, int Answer);
+public sealed record CardQuestion(string Text, int Answer, string Id = "");
 
 public interface ICardSharksContent
 {
     /// <summary>A shuffled run of questions, with none repeated until the bank runs out.</summary>
     IReadOnlyList<CardQuestion> CreateQuestions(Random rng, int count);
+
+    /// <summary>How many questions are in the bank and how many haven't been asked yet. Sources that don't track this report -1 for both.</summary>
+    CardPool Pool() => new(-1, -1);
+
+    /// <summary>A question has just been put to the teams: don't deal it again until the list is reset.</summary>
+    void MarkAsked(CardQuestion question) { }
+
+    /// <summary>Forgets which questions have been asked, so all of them can come up again.</summary>
+    void ResetUsed() { }
 }
+
+/// <summary>The size of the survey bank and how many questions are still fresh (not asked since the last reset).</summary>
+public sealed record CardPool(int Total, int Fresh);
 
 /// <summary>The survey bank, loaded from the embedded card-sharks.json (comments allowed in the JSON).</summary>
 public sealed class JsonCardSharksContent : ICardSharksContent
@@ -19,6 +31,9 @@ public sealed class JsonCardSharksContent : ICardSharksContent
     private sealed record RawQuestion(string Text, int Answer);
 
     private readonly IReadOnlyList<CardQuestion> _questions;
+
+    /// <summary>The questions in the file (the built-in ones are placeholders with made-up results).</summary>
+    public IReadOnlyList<CardQuestion> Questions => _questions;
 
     public JsonCardSharksContent()
         : this(ReadEmbedded())

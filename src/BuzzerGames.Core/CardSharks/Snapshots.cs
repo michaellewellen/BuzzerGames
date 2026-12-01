@@ -57,7 +57,9 @@ public sealed record CardSnapshot(
     int MatchWinner,
     string? Message,
     bool CanStart,
-    BonusInfo? Bonus = null)
+    BonusInfo? Bonus = null,
+    int QuestionsInBank = 0,
+    int FreshQuestions = 0)
 {
     public string TeamName(int team) => team >= 0 && team < Rows.Count ? Rows[team].Name : "";
 

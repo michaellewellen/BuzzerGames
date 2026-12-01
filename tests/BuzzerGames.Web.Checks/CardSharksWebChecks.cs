@@ -23,11 +23,18 @@ static class CardSharksWebChecks
 
         run("sharks wiring: the real service setup builds the game", () =>
         {
-            var services = new ServiceCollection().AddCardSharks().BuildServiceProvider();
+            var dir = Path.Combine(Path.GetTempPath(), "cs-web-" + Guid.NewGuid().ToString("N"));
+            Environment.SetEnvironmentVariable("CARDSHARKS_DATA_DIR", dir);
+            var services = new ServiceCollection()
+                .AddSingleton<Microsoft.Extensions.Hosting.IHostEnvironment>(new Env())
+                .AddCardSharks().BuildServiceProvider();
             var game = services.GetRequiredService<CardSharksRoomManager>().Create();
             Check.True(game.Snapshot().Phase == CardPhase.Lobby, "a new room is in the lobby");
             var content = services.GetRequiredService<ICardSharksContent>().CreateQuestions(new Random(1), 4);
             Check.Equal(4, content.Count, "the bank deals questions");
+            Check.True(ReferenceEquals(services.GetRequiredService<FolderCardSharksContent>(), services.GetRequiredService<ICardSharksContent>()), "one store for the game and the questions page");
+            Check.True(File.Exists(Path.Combine(dir, "cardsharks", "bank.json")), "the bank lives in the data folder");
+            Environment.SetEnvironmentVariable("CARDSHARKS_DATA_DIR", null);
         });
 
         run("sharks TV never shows the survey answer before the call, nor face-down cards", () =>
@@ -114,5 +121,13 @@ static class CardSharksWebChecks
                 Render.CsEmcee(t);
             }
         });
+    }
+
+    private sealed class Env : Microsoft.Extensions.Hosting.IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = "Production";
+        public string ApplicationName { get; set; } = "Test";
+        public string ContentRootPath { get; set; } = Path.GetTempPath();
+        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } = new Microsoft.Extensions.FileProviders.NullFileProvider();
     }
 }

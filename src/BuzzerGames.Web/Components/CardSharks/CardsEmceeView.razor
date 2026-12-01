@@ -104,6 +104,7 @@
             <p class="winner">@Snapshot.Message</p>
             <button class="btn btn-start btn-wide" @onclick="() => Act(Game.StartBonus(Token))">Play Money Cards</button>
             <button class="btn btn-quiet btn-wide" @onclick="() => Act(Game.Restart(Token))">Skip it, play another match</button>
+            <ResetQuestionsBox Snapshot="Snapshot" OnReset="() => Act(Game.ResetQuestions(Token))" />
             <a class="back-link" href="/">All games</a>
             break;
 
@@ -134,6 +135,7 @@
             <MoneyCardsView Bonus="Snapshot.Bonus!" />
             <p class="hint">@Snapshot.Message</p>
             <button class="btn btn-start btn-wide" @onclick="() => Act(Game.Restart(Token))">Play another match</button>
+            <ResetQuestionsBox Snapshot="Snapshot" OnReset="() => Act(Game.ResetQuestions(Token))" />
             <a class="back-link" href="/">All games</a>
             break;
     }

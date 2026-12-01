@@ -136,14 +136,15 @@ static class CardSharksChecks
 
         run("sharks: the guessing team alternates every question, and the first guesser alternates every game", () =>
         {
-            var t = new SharksTable("9H 2C 9H 2C 9H 2C", "9H 2C 9H 2C 9H 2C");
+            var t = new SharksTable("2H 5C 5D 5S 5H 5C", "2H 5C 5D 5S 5H 5C");
             var guessers = new List<int> { t.S.Guesser };
             for (var q = 0; q < 2; q++)
             {
                 t.WinControl(0);
-                Check.Ok(t.Game.Keep(t.Emcee)); Check.Ok(t.Game.HigherLower(t.Emcee, true));   // fails: 9 then 2
+                if (t.S.Phase == CardPhase.Offer) Check.Ok(t.Game.Keep(t.Emcee));
+                Check.Ok(t.Game.HigherLower(t.Emcee, false));  // fails: nothing is lower than the 2
                 Check.Ok(t.Game.Continue(t.Emcee));
-                Check.Ok(t.Game.HigherLower(t.Emcee, true));                                   // the other team fails too
+                Check.Ok(t.Game.HigherLower(t.Emcee, false));                                  // the other team fails too
                 Check.Ok(t.Game.Continue(t.Emcee));
                 guessers.Add(t.S.Guesser);
             }
@@ -171,7 +172,7 @@ static class CardSharksChecks
             Check.Equal(0, t.S.Turn, "Team A is up");
         });
 
-        run("sharks: a right call moves on; a wrong call or a tie removes the cards, then the other team plays its row without a swap", () =>
+        run("sharks: a right call moves on; a wrong call or a tie removes the cards after the locked first one, then the other team plays its row without a swap", () =>
         {
             var t = new SharksTable("7H 9S 3C 8D 8S", "5D KC 2H");
             t.WinControl(0);
@@ -182,10 +183,11 @@ static class CardSharksChecks
             Check.Ok(t.Game.HigherLower(t.Emcee, true));                      // 3C is lower: wrong
             Check.Equal(CardPhase.TurnOver, t.S.Phase, "turn over");
             Check.True(t.Row(0).Failed && t.Row(0).Cards.Count == 3, "the losing card is still showing");
-            Check.True(t.S.Message!.Contains("loses its cards"), $"message: {t.S.Message}");
+            Check.True(t.S.Message!.Contains("falls back to its first card"), $"message: {t.S.Message}");
             Check.Fails(t.Game.HigherLower(t.Emcee, true), "playing after the turn is over");
             Check.Ok(t.Game.Continue(t.Emcee));
-            Check.Equal(0, t.Row(0).Cards.Count, "every card was removed");
+            Check.True(t.Row(0).Cards.SequenceEqual([SharksTable.ParseCard("7H")]), "the cards after the first one were removed, but the first card is locked in and stays");
+            Check.Equal(0, t.Row(0).Frozen, "the first card is the frozen one");
             Check.Equal(CardPhase.Play, t.S.Phase, "the other team plays at once: no swap offered");
             Check.Equal(1, t.S.Turn, "Team B is up");
             Check.True(t.Row(1).Cards.SequenceEqual([SharksTable.ParseCard("5D")]), "Team B's own deck");
@@ -259,15 +261,16 @@ static class CardSharksChecks
         run("sharks: question four is sudden death: the winner of control chooses who finishes; no freezing; finishing wins, failing loses", () =>
         {
             // Both teams miss on the first three questions (each draws "9H 2C" per question), then a rising run for the fourth.
-            const string deck = "9H 2C 9H 2C 9H 2C 2D 3D 4D 5D 6D 7D 8D";
+            const string deck = "2H 5C 5D 5S 3D 4D 5D 6D 7D 8D";   // the 2 stays as everyone's locked first card; misses are "lower" calls
             foreach (var controllerPlays in new[] { true, false })
             {
                 var t = new SharksTable(deck, deck);
                 for (var q = 1; q <= 3; q++)
                 {
                     t.WinControl(0);
-                    Check.Ok(t.Game.Keep(t.Emcee)); Check.Ok(t.Game.HigherLower(t.Emcee, true)); Check.Ok(t.Game.Continue(t.Emcee));
-                    Check.Ok(t.Game.HigherLower(t.Emcee, true)); Check.Ok(t.Game.Continue(t.Emcee));
+                    if (t.S.Phase == CardPhase.Offer) Check.Ok(t.Game.Keep(t.Emcee));
+                    Check.Ok(t.Game.HigherLower(t.Emcee, false)); Check.Ok(t.Game.Continue(t.Emcee));
+                    Check.Ok(t.Game.HigherLower(t.Emcee, false)); Check.Ok(t.Game.Continue(t.Emcee));
                 }
                 var s = t.S;
                 Check.True(s.SuddenDeath && s.Label.Contains("Sudden death"), $"sudden death: {s.Label}");
@@ -277,12 +280,7 @@ static class CardSharksChecks
                 Check.Fails(t.Game.ChooseFinisher(Guid.NewGuid(), true), "a stranger choosing");
                 Check.Ok(t.Game.ChooseFinisher(t.Emcee, controllerPlays));
                 var finisher = controllerPlays ? 0 : 1;
-                if (controllerPlays)
-                {
-                    Check.Equal(CardPhase.Offer, t.S.Phase, "the controlling team may still swap its untouched first card");
-                    Check.Ok(t.Game.Keep(t.Emcee));
-                }
-                Check.Equal(CardPhase.Play, t.S.Phase, "playing");
+                Check.Equal(CardPhase.Play, t.S.Phase, "playing at once: the first card has been locked in since the first question");
                 Check.Equal(finisher, t.S.Turn, "the chosen team plays");
                 Check.True(!t.S.CanFreeze, "no freezing");
                 Check.Ok(t.Game.HigherLower(t.Emcee, true));
@@ -291,34 +289,133 @@ static class CardSharksChecks
                 Check.Equal(finisher, t.S.GameWinner, "finishing the row wins");
             }
 
-            var fail = new SharksTable("9H 2C 9H 2C 9H 2C 9H 2C", "9H 2C 9H 2C 9H 2C 9H 2C");
+            var fail = new SharksTable("2H 5C 5D 5S 5H 5C 5D 5S", "2H 5C 5D 5S 5H 5C 5D 5S");
             for (var q = 1; q <= 3; q++)
             {
                 fail.WinControl(0);
-                Check.Ok(fail.Game.Keep(fail.Emcee)); Check.Ok(fail.Game.HigherLower(fail.Emcee, true)); Check.Ok(fail.Game.Continue(fail.Emcee));
-                Check.Ok(fail.Game.HigherLower(fail.Emcee, true)); Check.Ok(fail.Game.Continue(fail.Emcee));
+                if (fail.S.Phase == CardPhase.Offer) Check.Ok(fail.Game.Keep(fail.Emcee));
+                Check.Ok(fail.Game.HigherLower(fail.Emcee, false)); Check.Ok(fail.Game.Continue(fail.Emcee));
+                Check.Ok(fail.Game.HigherLower(fail.Emcee, false)); Check.Ok(fail.Game.Continue(fail.Emcee));
             }
             fail.WinControl(0);
-            Check.Ok(fail.Game.ChooseFinisher(fail.Emcee, false));            // make Team B finish: base 9H, then 2C
-            Check.Ok(fail.Game.HigherLower(fail.Emcee, true));
+            Check.Ok(fail.Game.ChooseFinisher(fail.Emcee, false));            // make Team B finish: base 2H, then a miss
+            Check.Ok(fail.Game.HigherLower(fail.Emcee, false));
             Check.Equal(CardPhase.GameOver, fail.S.Phase, "one miss ends it");
             Check.Equal(0, fail.S.GameWinner, "the team that picked the finisher wins when they miss");
         });
 
         run("sharks: a team that wins the sudden death question's control but picks itself and misses loses the game", () =>
         {
-            var t = new SharksTable("9H 2C 9H 2C 9H 2C 9H 2C", "9H 2C 9H 2C 9H 2C 9H 2C");
+            var t = new SharksTable("2H 5C 5D 5S 5H 5C 5D 5S", "2H 5C 5D 5S 5H 5C 5D 5S");
             for (var q = 1; q <= 3; q++)
             {
                 t.WinControl(0);
-                Check.Ok(t.Game.Keep(t.Emcee)); Check.Ok(t.Game.HigherLower(t.Emcee, true)); Check.Ok(t.Game.Continue(t.Emcee));
-                Check.Ok(t.Game.HigherLower(t.Emcee, true)); Check.Ok(t.Game.Continue(t.Emcee));
+                if (t.S.Phase == CardPhase.Offer) Check.Ok(t.Game.Keep(t.Emcee));
+                Check.Ok(t.Game.HigherLower(t.Emcee, false)); Check.Ok(t.Game.Continue(t.Emcee));
+                Check.Ok(t.Game.HigherLower(t.Emcee, false)); Check.Ok(t.Game.Continue(t.Emcee));
             }
             t.WinControl(1);
             Check.Ok(t.Game.ChooseFinisher(t.Emcee, true));
-            Check.Ok(t.Game.Keep(t.Emcee));
-            Check.Ok(t.Game.HigherLower(t.Emcee, true));
+            Check.Ok(t.Game.HigherLower(t.Emcee, false));
             Check.Equal(0, t.S.GameWinner, "Team B missed, so Team A wins");
+        });
+
+        run("sharks: the first card is locked in: a miss never takes it, whether it was kept, swapped, or dealt to the team that didn't win control", () =>
+        {
+            var t = new SharksTable("7H 9S 3C 8D 8S", "5D KC 2H");
+            t.WinControl(0);
+            Check.Equal(CardPhase.Offer, t.S.Phase, "the offer");
+            Check.Equal(-1, t.Row(0).Frozen, "nothing is locked while the offer is open");
+            Check.Ok(t.Game.Change(t.Emcee));                                   // 7H swapped for 9S
+            Check.Equal(0, t.Row(0).Frozen, "the card they ended up with is locked in");
+            Check.Ok(t.Game.HigherLower(t.Emcee, true));                         // 3C is lower: wrong
+            Check.True(t.S.Message!.Contains("first card"), $"message: {t.S.Message}");
+            Check.Ok(t.Game.Continue(t.Emcee));
+            Check.True(t.Row(0).Cards.SequenceEqual([SharksTable.ParseCard("9S")]), "the swapped card stays");
+            Check.Equal(0, t.Row(1).Frozen, "the other team's dealt card is locked too");
+            Check.Ok(t.Game.HigherLower(t.Emcee, false));                        // KC is not lower than 5D: wrong
+            Check.Ok(t.Game.Continue(t.Emcee));
+            Check.True(t.Row(1).Cards.SequenceEqual([SharksTable.ParseCard("5D")]), "and survives its miss");
+            Check.Equal(CardPhase.Guess, t.S.Phase, "next question");
+            Check.True(t.S.Rows[0].Cards.Count == 1 && t.S.Rows[1].Cards.Count == 1, "both rows start the next question with their first card showing");
+        });
+
+        run("sharks: a freeze later in the row moves the lock forward, and a miss falls back to that card", () =>
+        {
+            var t = new SharksTable("2H 5C 7D 3S", "2D 4S");
+            t.WinControl(0);
+            Check.Ok(t.Game.Keep(t.Emcee));
+            Check.Ok(t.Game.HigherLower(t.Emcee, true));                         // 5C
+            Check.Ok(t.Game.Freeze(t.Emcee));
+            Check.Equal(1, t.Row(0).Frozen, "frozen on the second card");
+            Check.Ok(t.Game.Continue(t.Emcee));                                  // the freeze ends the turn; Team B hasn't played, the next question
+            Check.Equal(CardPhase.Guess, t.S.Phase, "next question");
+            t.WinControl(0);
+            Check.Ok(t.Game.HigherLower(t.Emcee, true));                         // 7D
+            Check.Ok(t.Game.HigherLower(t.Emcee, true));                         // 3S is lower: wrong
+            Check.True(t.S.Message!.Contains("frozen card"), $"message: {t.S.Message}");
+            Check.Ok(t.Game.Continue(t.Emcee));
+            Check.True(t.Row(0).Cards.SequenceEqual([SharksTable.ParseCard("2H"), SharksTable.ParseCard("5C")]), "back to the frozen card");
+        });
+
+        run("sharks store: the placeholders are marked, questions don't repeat until reset, and the emcee can reset", () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "cs-" + Guid.NewGuid().ToString("N")[..8]);
+            var store = new FolderCardSharksContent(dir);
+            var total = store.Pool().Total;
+            Check.True(total > 0 && store.Questions().All(q => q.Placeholder), "the built-in questions come in marked as placeholders");
+
+            var game = new CardSharksGame("TEST", store, new Random(1));
+            var emcee = game.JoinEmcee("Host").Token;
+            Check.Equal(total, game.Snapshot().FreshQuestions, "all fresh at first");
+            Check.Ok(game.Start(emcee));
+            Check.Equal(total - 1, game.Snapshot().FreshQuestions, "only the question actually asked is used up");
+            Check.Fails(game.ResetQuestions(emcee), "resetting in the middle of a game");
+
+            var asked = new HashSet<string> { game.Snapshot().QuestionText };
+            var guard = 0;
+            while (asked.Count < 8 && guard++ < 200)
+            {
+                var t = new SharksPlayer(game, emcee);
+                t.PlayOutQuestion();
+                if (game.Snapshot().Phase == CardPhase.Guess) Check.True(asked.Add(game.Snapshot().QuestionText), "a question never comes up twice: " + game.Snapshot().QuestionText);
+            }
+
+            var fresh = new FolderCardSharksContent(dir);
+            Check.Equal(fresh.Pool().Total - asked.Count, fresh.Pool().Fresh, "the asked list survives a restart");
+            fresh.ResetUsed();
+            Check.Equal(fresh.Pool().Total, fresh.Pool().Fresh, "reset puts them all back");
+        });
+
+        run("sharks store: adding checks the question and answer, importing reports bad lines, placeholders can be removed in one go", () =>
+        {
+            var store = new FolderCardSharksContent(Path.Combine(Path.GetTempPath(), "cs-" + Guid.NewGuid().ToString("N")[..8]));
+            var placeholders = store.Pool().Total;
+            Check.True(store.Add("We asked 100 people: how many like cake?", 91).Ok, "a good question");
+            Check.True(!store.Add("we asked 100 people: how many like cake?", 50).Ok, "duplicate");
+            Check.True(!store.Add("", 50).Ok, "empty");
+            Check.True(!store.Add("Too high?", 101).Ok, "answer above 100");
+            Check.True(!store.Add("Too low?", -1).Ok, "answer below 0");
+            var report = store.Import("# note\nHow many floss daily? | 31\nNo answer here\nHow many nap? | 88%\nHow many floss daily? | 40\nBad | 200");
+            Check.Equal(2, report.Added, "two good lines");
+            Check.Equal(1, report.Duplicates, "one duplicate");
+            Check.Equal(2, report.Problems.Count, "two bad lines");
+            Check.Equal(placeholders + 3, store.Pool().Total, "three added");
+            Check.Equal(placeholders, store.DeletePlaceholders(), "all the placeholders go");
+            Check.Equal(3, store.Pool().Total, "and only the real ones stay");
+            Check.True(store.Questions().All(q => !q.Placeholder), "none marked as placeholder");
+            var id = store.Questions()[0].Id;
+            Check.True(store.Delete(id).Ok && !store.Delete(id).Ok, "deleting works once");
+        });
+
+        run("sharks: with no questions in the bank the game can't start, and says why", () =>
+        {
+            var store = new FolderCardSharksContent(Path.Combine(Path.GetTempPath(), "cs-" + Guid.NewGuid().ToString("N")[..8]), seedPlaceholders: false);
+            var game = new CardSharksGame("TEST", store, new Random(1));
+            var emcee = game.JoinEmcee("Host").Token;
+            Check.Fails(game.Start(emcee), "starting with an empty bank");
+            Check.True(store.Add("We asked 100 people: how many?", 40).Ok, "added");
+            Check.Ok(game.Start(emcee));
         });
 
         run("sharks: best of three: two wins takes the match; 1-1 sends it to a four-card tiebreaker game", () =>
@@ -497,5 +594,35 @@ static class CardSharksChecks
                 Check.True(t.S.Rows[t.S.MatchWinner].GamesWon == 2, "with two games");
             }
         });
+    }
+}
+
+/// <summary>Plays one question out as quickly as possible, whichever way it goes, for tests that only care that questions keep coming.</summary>
+sealed class SharksPlayer(CardSharksGame game, Guid emcee)
+{
+    public void PlayOutQuestion()
+    {
+        var s = game.Snapshot();
+        if (s.Phase == CardPhase.Guess)
+        {
+            game.TakeGuess(emcee, 50);
+            game.Call(emcee, true);
+            game.Continue(emcee);
+            s = game.Snapshot();
+        }
+        while (s.Phase != CardPhase.Guess && s.Phase != CardPhase.GameOver && s.Phase != CardPhase.MatchOver)
+        {
+            _ = s.Phase switch
+            {
+                CardPhase.Verdict or CardPhase.TurnOver => game.Continue(emcee),
+                CardPhase.Offer => game.Keep(emcee),
+                CardPhase.Play => game.HigherLower(emcee, false),
+                CardPhase.SuddenPick => game.ChooseFinisher(emcee, true),
+                _ => (IResult)Result.Fail("stuck")
+            };
+            var next = game.Snapshot();
+            if (next.Phase == s.Phase && next.Message == s.Message) break;
+            s = next;
+        }
     }
 }
