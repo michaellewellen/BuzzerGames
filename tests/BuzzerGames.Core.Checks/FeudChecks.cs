@@ -544,8 +544,8 @@ static class FeudChecks
             Check.Ok(t.Game.FastContinue(t.Emcee));
             Check.Equal(FeudPhase.FastReady, t.S.Phase, "now player two comes in");
             Check.Equal(1, t.S.Fast!.Player, "player two");
-            Check.Equal(50, t.S.Fast!.TotalShown, "player one's points stay on the board");
-            Check.True(t.S.Fast!.Entries[0].All(e => e.ShowText && e.ShowPoints), "and all of player one's answers");
+            Check.Equal(50, t.S.Fast!.TotalShown, "player one's score stays on the board");
+            Check.True(t.S.Fast!.Entries[0].All(e => !e.ShowText && !e.ShowPoints), "but their answers are covered up again so player two can't read them");
             Check.True(t.S.Fast!.Entries[1].All(e => !e.ShowText), "player two hasn't started");
         });
 
@@ -618,10 +618,12 @@ static class FeudChecks
             t.FastPlayer([0, 1, 2, 3, 4], "a");               // 30 + 25 + 20 + 12 + 8 = 95
             Check.Equal(FeudPhase.FastReady, t.S.Phase, "player two is up");
             Check.Equal(95, t.S.Fast!.TotalShown, "player one's total is already on the board");
+            Check.True(t.S.Fast!.Entries[0].All(e => !e.ShowText), "with their answers covered");
             t.FastPlayer([1, 0, 3, 2, 5], "b");               // 25 + 30 + 12 + 20 + 5 = 92
             Check.Equal(FeudPhase.FastOver, t.S.Phase, "done");
             Check.Equal(187, t.S.Fast!.Total, "95 + 92");
             Check.Equal(187, t.S.Fast!.TotalShown, "all shown");
+            Check.True(t.S.Fast!.Entries.All(p => p.All(e => e.ShowText && e.ShowPoints)), "and at the end every answer is up again");
             Check.True(!t.S.Fast!.Won, "187 is under 200");
             Check.Fails(t.Game.RevealNext(t.Emcee), "nothing left to reveal");
             Check.Fails(t.Game.FastContinue(t.Emcee), "nothing left to continue");

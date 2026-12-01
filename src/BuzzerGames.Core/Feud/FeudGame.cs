@@ -578,18 +578,25 @@ public sealed class FeudGame
 
     private int FastTotal() => _s.FastEntries.Sum(e => e is { Resolved: true } ? e.Points : 0);
 
-    /// <summary>Total of what has been fully revealed so far.</summary>
-    private int FastTotalShown() => _s.FastEntries.Select((e, i) => (e, i)).Sum(x => x.e is not null && PointsShown(x.i) ? x.e.Points : 0);
+    /// <summary>
+    /// The score the TV shows: every player already revealed counts in full (their rows are covered again, but their score stays up), plus
+    /// whatever of the current player's reveal is showing.
+    /// </summary>
+    private int FastTotalShown() => _s.FastEntries.Select((e, i) => (e, i)).Sum(x =>
+        x.e is null ? 0 : x.i / FeudRules.FastQuestions < _s.FastPlayer || _s.Phase == FeudPhase.FastOver || PointsShown(x.i) ? x.e.Points : 0);
 
     private bool TextShown(int i) => Shown(i, 1);
     private bool PointsShown(int i) => Shown(i, 2);
 
-    /// <summary>Has a row got <paramref name="stage"/> steps in? Players who've been revealed are all up; the one being revealed is shown step by step.</summary>
+    /// <summary>
+    /// Has a row got <paramref name="stage"/> steps in? Only the player being revealed is shown, step by step. Once the next player is in, the
+    /// first player's rows are covered so the second can't read them; at the very end everything is up again.
+    /// </summary>
     private bool Shown(int i, int stage)
     {
         var player = i / FeudRules.FastQuestions;
         var q = i % FeudRules.FastQuestions;
-        if (_s.Phase == FeudPhase.FastOver || (_s.Phase is FeudPhase.FastReady or FeudPhase.FastPlay or FeudPhase.FastReveal && player < _s.FastPlayer)) return true;
+        if (_s.Phase == FeudPhase.FastOver) return true;
         return _s.Phase == FeudPhase.FastReveal && player == _s.FastPlayer && _s.FastStep >= q * 2 + stage;
     }
 
@@ -660,12 +667,9 @@ public sealed class FeudGame
         var question = playing || ready ? _fast[s.FastQ].Question : matching ? _fast[matchRow].Question : "";
         return new FeudFastInfo(
             s.FastTeam, s.FastNames, s.FastPlayer, matching ? matchRow : s.FastQ, question, boardInfo, entries,
-            s.FastStep, s.Phase is FeudPhase.FastReveal or FeudPhase.FastOver ? FastTotalShown() : FastTotalShownBefore(), total, FeudRules.FastGoal,
+            s.FastStep, FastTotalShown(), total, FeudRules.FastGoal,
             s.Phase == FeudPhase.FastOver && total >= FeudRules.FastGoal, s.FastBuzzes);
     }
-
-    /// <summary>The running total while the second player is up: the first player's points are already on the board.</summary>
-    private int FastTotalShownBefore() => _s.Phase is FeudPhase.FastReady or FeudPhase.FastPlay ? FastTotalShown() : 0;
 
     // ---- Plumbing ------------------------------------------------------------------------
 
