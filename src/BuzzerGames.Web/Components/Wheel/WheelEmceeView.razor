@@ -162,7 +162,7 @@
             }
             else
             {
-                <p class="muted">Type the letters they say: @Snapshot.Bonus!.ConsonantsLeft consonant@(Snapshot.Bonus.ConsonantsLeft == 1 ? "" : "s") and @Snapshot.Bonus.VowelsLeft vowel@(Snapshot.Bonus.VowelsLeft == 1 ? "" : "s") to go.</p>
+                <p class="muted">Type the letters they say@(Snapshot.Bonus!.Picks.Length > 0 ? $" (so far: {string.Join(" ", Snapshot.Bonus.Picks.ToCharArray())})" : ""). Nothing shows on the board until you reveal them: @Snapshot.Bonus!.ConsonantsLeft consonant@(Snapshot.Bonus.ConsonantsLeft == 1 ? "" : "s") and @Snapshot.Bonus.VowelsLeft vowel@(Snapshot.Bonus.VowelsLeft == 1 ? "" : "s") to go.</p>
             }
             <div class="wf-keys">
                 @foreach (var c in Letters)
@@ -176,8 +176,18 @@
             </div>
             break;
 
+        case WheelPhase.BonusShow:
+            <p class="muted">Their letters: <strong>@string.Join("  ", Snapshot.Bonus!.Picks.ToCharArray())</strong>. Reveal them on the board:</p>
+            <button class="btn btn-start btn-wide" @onclick="() => Do(g => g.RevealBonusLetters(Token))">Reveal their letters</button>
+            break;
+
         case WheelPhase.BonusReady:
             <button class="btn btn-start btn-wide" @onclick="() => Do(g => g.StartBonusClock(Token))">Your time starts now (@WheelRules.BonusSeconds seconds)</button>
+            break;
+
+        case WheelPhase.BonusEnvelope:
+            <p class="muted">The card is being opened on the big screen. If it isn't there:</p>
+            <button class="btn btn-wide" @onclick="() => Do(g => g.FinishBonusReveal())">Show the prize now</button>
             break;
 
         case WheelPhase.BonusSolve:
@@ -191,12 +201,13 @@
             }
             <div class="wf-actions">
                 <button class="btn btn-start" @onclick="() => Do(g => g.JudgeBonus(Token, true))">Solved</button>
-                <button class="btn" @onclick="() => Do(g => g.JudgeBonus(Token, false))">Reveal</button>
+                <button class="btn" @onclick="() => Do(g => g.JudgeBonus(Token, false))">Not solved</button>
             </div>
             break;
 
         case WheelPhase.GameOver:
-            <p class="wf-message">Game over. Thanks for playing!</p>
+            <p class="wf-message">@Snapshot.Message</p>
+            <p class="muted">The winner is on the big screen. Thanks for playing!</p>
             break;
     }
 
@@ -234,14 +245,14 @@
     // so the game never gets stuck. Doing it twice is harmless: the second call just says nothing is spinning.
     protected override void OnParametersSet()
     {
-        object? key = Snapshot.Phase is WheelPhase.Spinning or WheelPhase.Reveal ? (Snapshot.Phase, Snapshot.Spin?.StartAngle, Snapshot.CalledLetters) : null;
+        object? key = Snapshot.Phase is WheelPhase.Spinning or WheelPhase.Reveal or WheelPhase.BonusEnvelope ? (Snapshot.Phase, Snapshot.Spin?.StartAngle, Snapshot.CalledLetters) : null;
         if (Equals(key, _watchKey)) return;
         _watchKey = key;
         _watchdog?.Cancel();
         _watchdog = null;
         if (key is null) return;
 
-        var wait = Snapshot.Phase == WheelPhase.Spinning ? (Snapshot.Spin?.DurationSeconds ?? 5) + 8 : 12 + 1.4 * Snapshot.Board.Count(t => t.State == TileState.Lit);
+        var wait = Snapshot.Phase == WheelPhase.BonusEnvelope ? 15 : Snapshot.Phase == WheelPhase.Spinning ? (Snapshot.Spin?.DurationSeconds ?? 5) + 8 : 12 + 1.4 * Snapshot.Board.Count(t => t.State == TileState.Lit);
         var cts = _watchdog = new CancellationTokenSource();
         _ = WatchAsync(Snapshot.Phase, wait, cts.Token);
     }
@@ -251,6 +262,7 @@
         try { await Task.Delay(TimeSpan.FromSeconds(seconds), cancel); }
         catch (TaskCanceledException) { return; }
         if (phase == WheelPhase.Spinning) Game.FinishSpin();
+        else if (phase == WheelPhase.BonusEnvelope) Game.FinishBonusReveal();
         else Game.FinishReveal();
     }
 

@@ -5,6 +5,16 @@ using BuzzerGames.Web;
 /// <summary>Wheel of Fortune's puzzles page: locked to strangers, and the board preview shows exactly the layout the game will use.</summary>
 static class WheelWebChecks
 {
+    /// <summary>Set WHEEL_DUMP_DIR and the screens drawn here are saved as pages, to look at in a browser.</summary>
+    private static void Dump(string name, string html)
+    {
+        var dir = Environment.GetEnvironmentVariable("WHEEL_DUMP_DIR");
+        if (string.IsNullOrWhiteSpace(dir)) return;
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, name + ".html"),
+            "<!doctype html><html><head><meta charset=utf-8><link rel=stylesheet href=app.css></head><body>" + html + "</body></html>");
+    }
+
     public static void Run(Action<string, Action> run)
     {
         Console.WriteLine("Wheel of Fortune screens");
@@ -193,14 +203,15 @@ static class WheelWebChecks
             Check.True(Render.Has(next, $"Total ${money:N0}"), "the money moved into Red's total");
         });
 
-        run("toss-up screens: the TV shows just the dollar value but no letters, phones get a buzzer, the emcee gets the controls", () =>
+        run("toss-up screens: the TV shows the category (not the dollar value) and no answer letters, phones get a buzzer, the emcee gets the controls", () =>
         {
             var quick = new[] { new WheelQuickSet("q1", "Things With Wheels", ["BICYCLE", "SKATEBOARD", "ROLLER COASTER"]) };
             var t = new WheelTable(["BREAK THE ICE", "A PIECE OF CAKE", "FRESH FALLEN SNOW", "THE GRAND CANYON", "HOMEMADE APPLE PIE", "A QUIET LAKE CABIN"], quick: quick);
             for (var i = 0; i < 2; i++) { Check.Ok(t.Game.SkipPuzzle(t.Emcee)); Check.Ok(t.Game.Continue(t.Emcee)); }
 
             var tv = Render.WfTv(t, watching: true);
-            Check.True(Render.Has(tv, "$1,000"), "the TV shows just the dollar value");
+            Check.True(Render.Has(tv, "Things With Wheels"), "the TV shows the category");
+            Check.True(!Render.Has(tv, "$1,000"), "and not the dollar value");
             Check.True(!Render.Has(tv, "BICYCLE"), "the answer isn't");
             Check.True(Render.Has(Render.WfEmcee(t), "Start the toss-up") && Render.Has(Render.WfEmcee(t), "BICYCLE"), "the emcee can start it and sees the answer");
             Check.True(!Render.Has(Render.WfPlayer(t, 0), "wf-buzz"), "no buzzer until it starts");
@@ -255,21 +266,44 @@ static class WheelWebChecks
             foreach (var letter in "CHZO")
             {
                 Check.Ok(t.Game.StageLetter(t.Emcee, letter)); Check.Ok(t.Game.ConfirmLetter(t.Emcee));
-                if (t.S.Phase == WheelPhase.Reveal) Check.Ok(t.Game.FinishReveal());
+                tv = Render.WfTv(t, watching: true);
+                Check.True(Render.Has(tv, "FREE LETTERS") && Render.Has(tv, "THEIR PICKS"), "the free letters and the picks sit either side of the clock");
             }
+            Check.Equal(WheelPhase.BonusShow, t.S.Phase, "all four are in");
+            tv = Render.WfTv(t, watching: true);
+            Check.Equal(4, Render.Count(tv, "wf-bl "), "the picks show on the TV (plus the six free letters): 10 letter boxes in all");
+            Check.True(Render.Has(Render.WfEmcee(t), "Reveal their letters"), "the emcee reveals them");
+            Check.Ok(t.Game.RevealBonusLetters(t.Emcee));
+            Check.Ok(t.Game.FinishReveal());
             Check.True(Render.Has(Render.WfEmcee(t), "Your time starts now"), "the clock button");
             Check.Ok(t.Game.StartBonusClock(t.Emcee));
             tv = Render.WfTv(t, watching: true);
+            Dump("bonus-clock", tv);
             Check.True(Render.Has(tv, "wf-clock"), "a clock is on the TV");
             Check.True(!Render.Has(tv, "CHOCOLATE"), "without the answer");
-            Check.True(Render.Has(Render.WfEmcee(t), "Solved") && Render.Has(Render.WfEmcee(t), "Reveal"), "the emcee rules");
+            Check.True(Render.Has(Render.WfEmcee(t), "Solved") && Render.Has(Render.WfEmcee(t), "Not solved"), "the emcee rules");
 
             Check.Ok(t.Game.JudgeBonus(t.Emcee, true));
             tv = Render.WfTv(t, watching: true);
+            Dump("bonus-envelope", tv);
+            Check.True(Render.Has(tv, "opening"), "the card is being opened");
+            Check.True(!Render.Has(tv, "wf-digits"), "with no prize on the page yet");
+            Check.True(Render.Has(Render.WfEmcee(t), "Show the prize now") && !Render.Has(Render.WfEmcee(t), "Finish the game"), "the emcee can't finish until it's shown");
+            Check.Ok(t.Game.FinishBonusReveal());
+            tv = Render.WfTv(t, watching: true);
+            Dump("bonus-prize", tv);
             var prize = t.S.Bonus!.Prize!.Value;
-            Check.True(Render.Has(tv, $"${prize:N0}") && Render.Has(tv, "turned"), "the card is turned over to show the prize");
+            Check.True(Render.Has(tv, $"${prize:N0}".Replace("$", "")) && Render.Has(tv, "turned") && Render.Has(tv, "wf-digits"), "then the card turns over to show the prize, a character at a time");
             Check.Equal(1, Render.Count(tv, "celebrate"), "the winner is celebrated");
             Check.True(Render.Has(Render.WfEmcee(t), "Finish the game"), "the emcee finishes the game");
+
+            var winner = t.S.Players[t.S.Active];
+            Check.Ok(t.Game.Continue(t.Emcee));
+            tv = Render.WfTv(t, watching: true);
+            Dump("winner", tv);
+            Check.True(Render.Has(tv, "TODAY&#x27;S BIG WINNER") || Render.Has(tv, "TODAY'S BIG WINNER"), "the TV announces the big winner");
+            Check.True(Render.Has(tv, winner.Name) && Render.Has(tv, "wf-winner-amount") && Render.Has(tv, "won today"), "with their name and what they won");
+            Check.True(!Render.Has(tv, "wf-tvboard"), "instead of the board");
         });
 
         run("game list: Wheel of Fortune is playable and points at /wheel-of-fortune", () =>

@@ -1051,6 +1051,7 @@ html:not([data-fl-sound="1"]) .fl-sound { animation: fl-nudge 1.6s ease-in-out i
 .wf-sound { position: absolute; top: .6rem; right: .8rem; z-index: 30; background: rgba(255, 255, 255, .15); color: #fff; border: 1px solid rgba(255, 255, 255, .4); padding: .2rem .8rem; border-radius: 1rem; cursor: pointer; }
 body.wf-sound-on .wf-sound { display: none; }
 .wf-tv-board { display: flex; flex-direction: column; align-items: center; gap: 2vh; padding: 0 1rem; flex: 1; justify-content: center; }
+.wf-tv.wf-tv-bonus { --bw: min(72vw, 104vh); }
 .wf-tvboard { width: var(--bw); display: grid; gap: .35vh; padding: .8vh; background: var(--wf-felt); border-radius: .6rem; box-shadow: 0 0 0 .5vh #d8d8d8, 0 1vh 3vh rgba(0, 0, 0, .6); }
 .wf-tvrow { display: grid; grid-template-columns: repeat(14, 1fr); gap: .35vh; }
 .wf-t { aspect-ratio: 3 / 4; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: calc(var(--bw) / 14.4 * 1.12); line-height: 1; font-family: var(--wf-font); border-radius: 2px; }
@@ -1137,7 +1138,27 @@ body.wf-sound-on .wf-sound { display: none; }
 .wf-card.turned { background: linear-gradient(#fff, #d8d8d8); color: #0a7a35; animation: wf-flip .7s ease-out; }
 .wf-bonus-choices { display: flex; gap: 2.5vw; }
 .wf-bonus-choices span { background: #000; color: var(--gold); font-size: min(3.8vw, 6.4vh); font-weight: 700; padding: .3rem 1.8rem; border-radius: .4rem; letter-spacing: .1em; text-transform: uppercase; }
-.wf-bonus-strip { display: flex; align-items: center; gap: 6vw; }
+.wf-bonus-strip { display: flex; align-items: center; justify-content: center; gap: 3vw; width: 100%; }
+.wf-bonus-center { display: flex; align-items: center; gap: 2vw; }
+.wf-bonus-center .wf-card.big { font-size: min(5.5vw, 9vh); min-width: min(12vw, 18vh); padding: 1vh 1vw; }
+.wf-bonus-center .wf-clock { font-size: min(10vw, 19vh); }
+.wf-bonus-side { display: flex; flex-direction: column; align-items: center; gap: .8vh; }
+.wf-bonus-label { color: var(--gold); font-size: min(1.5vw, 2.6vh); font-weight: 700; letter-spacing: .2em; }
+.wf-bonus-letters { display: flex; gap: .6vw; }
+.wf-bl { display: inline-flex; align-items: center; justify-content: center; width: min(4.4vw, 7.4vh); height: min(5.4vw, 9vh); background: #fff; color: #0a3d91; font-size: min(3.4vw, 5.8vh); font-weight: 800; border-radius: .5vh; border: .3vh solid #0b3a9a; }
+.wf-bl.empty { background: rgba(255, 255, 255, .15); border-color: rgba(255, 255, 255, .35); }
+.wf-card.opening { animation: wf-shake .22s linear infinite; box-shadow: 0 0 4vh 6px var(--gold); }
+.wf-digits i { font-style: normal; opacity: 0; animation: wf-digit .35s ease-out var(--d, 0s) both; display: inline-block; }
+@keyframes wf-shake { 0% { transform: rotate(-2deg) translateX(-.4vw); } 50% { transform: rotate(2deg) translateX(.4vw); } 100% { transform: rotate(-2deg) translateX(-.4vw); } }
+@keyframes wf-digit { from { opacity: 0; transform: translateY(1.5vh) scale(.6); } to { opacity: 1; transform: none; } }
+
+/* The winner, once the game is finished */
+.wf-winner { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; text-align: center; }
+.wf-winner-label { color: var(--gold); font-size: min(3.6vw, 6.4vh); font-weight: 700; letter-spacing: .3em; }
+.wf-winner-name { background: var(--seat, transparent); color: #fff; padding: .05em .5em .1em; border-radius: .15em; font-size: min(10vw, 17vh); font-weight: 800; line-height: 1.05; text-shadow: .2vh .2vh 0 rgba(0, 0, 0, .5); animation: wf-cheer .6s ease-in-out 3; }
+.wf-winner-name.wf-yellow { color: #1a1a1a; text-shadow: none; }
+.wf-winner-amount { color: #fff; font-size: min(14vw, 24vh); font-weight: 800; line-height: 1; text-shadow: 0 0 3vh var(--gold); animation: wf-digit 1.2s ease-out both .6s; }
+.wf-winner-sub { color: var(--gold); font-size: min(3.2vw, 5.6vh); letter-spacing: .2em; text-transform: uppercase; }
 .wf-clock { font-size: min(15vw, 28vh); font-weight: 700; color: #fff; text-shadow: 0 0 2vh rgba(0, 0, 0, .4); font-variant-numeric: tabular-nums; min-width: 1.5em; text-align: center; line-height: 1; }
 .wf-clock.low { color: var(--gold); }
 .wf-clock.over { color: #ff5a5a; animation: wf-cheer .4s ease-in-out 4; }

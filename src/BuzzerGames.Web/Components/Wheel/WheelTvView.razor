@@ -10,62 +10,120 @@
     Watching = a spectator's phone showing the same picture without driving anything.
 *@
 
-<div class="wf-tv @(Snapshot.Phase == WheelPhase.GameOver ? "wf-over" : "")">
+<div class="wf-tv @(Snapshot.Phase == WheelPhase.GameOver ? "wf-over" : "") @(Snapshot.Bonus is not null && Snapshot.Board.Count > 0 ? "wf-tv-bonus" : "")">
     @if (!Watching)
     {
         <button class="wf-sound" onclick="wheel.enableSound()">Tap for sound</button>
     }
 
-    @if (Snapshot.Board.Count > 0 || Snapshot.Bonus is null)
+    @if (Snapshot.Phase == WheelPhase.GameOver)
     {
-        <section class="wf-tv-board">
-            <WheelBoardView Tiles="Snapshot.Board" RevealLetter="Snapshot.RevealLetter" Shown="_shown" LitShown="@(Watching ? int.MaxValue : _lit)" />
-            <div class="wf-category">@(Snapshot.Prize > 0 ? $"${Snapshot.Prize:N0}" : Snapshot.Category)</div>
-        </section>
-    }
-
-    @if (Snapshot.Bonus is { } bonus)
-    {
-        <section class="wf-bonus">
-            @if (Snapshot.Phase is WheelPhase.BonusPick or WheelPhase.BonusCategory)
+        <section class="wf-winner">
+            @{
+                var winners = Snapshot.Players.Where(p => Snapshot.Winners.Contains(p.Id)).ToList();
+                var top = winners.Count > 0 ? winners[0].Total : 0;
+            }
+            @if (winners.Count == 0 || top == 0)
             {
-                <div class="wf-bonus-title">BONUS ROUND</div>
-                <div class="wf-cards">
-                    @for (var i = 0; i < WheelRules.BonusCards; i++)
-                    {
-                        <div class="wf-card @(bonus.Picked == i ? "picked" : "")">@(i + 1)</div>
-                    }
-                </div>
-                @if (bonus.Choices.Count > 0)
-                {
-                    <div class="wf-bonus-choices">
-                        @foreach (var choice in bonus.Choices)
-                        {
-                            <span>@choice</span>
-                        }
-                    </div>
-                }
+                <div class="wf-winner-label">GAME OVER</div>
+                <div class="wf-winner-name">Nobody won any money today</div>
+            }
+            else if (winners.Count == 1)
+            {
+                <div class="wf-winner-label">TODAY'S BIG WINNER</div>
+                <div class="wf-winner-name wf-@winners[0].Color.ToLowerInvariant()">@winners[0].Name</div>
+                <div class="wf-winner-amount">$@top.ToString("N0")</div>
+                <div class="wf-winner-sub">won today</div>
             }
             else
             {
-                <div class="wf-bonus-strip">
-                    <div class="wf-card picked big @(bonus.Prize is not null ? "turned" : "")">
-                        @if (bonus.Prize is { } prize)
-                        {
-                            <span>$@prize.ToString("N0")</span>
-                        }
-                        else
-                        {
-                            @(bonus.Picked + 1)
-                        }
-                    </div>
-                    @if (Snapshot.Phase == WheelPhase.BonusSolve)
-                    {
-                        <div class="wf-clock @(bonus.TimeUp ? "over" : _bonusLeft <= 3 ? "low" : "")">@(bonus.TimeUp ? "TIME!" : _bonusLeft.ToString())</div>
-                    }
-                </div>
+                <div class="wf-winner-label">IT'S A TIE!</div>
+                <div class="wf-winner-name">@string.Join(" and ", winners.Select(w => w.Name))</div>
+                <div class="wf-winner-amount">$@top.ToString("N0")</div>
+                <div class="wf-winner-sub">each, won today</div>
             }
         </section>
+    }
+    else
+    {
+        @if (Snapshot.Board.Count > 0 || Snapshot.Bonus is null)
+        {
+            <section class="wf-tv-board">
+                <WheelBoardView Tiles="Snapshot.Board" RevealLetter="Snapshot.RevealLetter" Shown="_shown" LitShown="@(Watching ? int.MaxValue : _lit)" />
+                <div class="wf-category">@Snapshot.Category</div>
+            </section>
+        }
+
+        @if (Snapshot.Bonus is { } bonus)
+        {
+            <section class="wf-bonus">
+                @if (Snapshot.Phase is WheelPhase.BonusPick or WheelPhase.BonusCategory)
+                {
+                    <div class="wf-bonus-title">BONUS ROUND</div>
+                    <div class="wf-cards">
+                        @for (var i = 0; i < WheelRules.BonusCards; i++)
+                        {
+                            <div class="wf-card @(bonus.Picked == i ? "picked" : "")">@(i + 1)</div>
+                        }
+                    </div>
+                    @if (bonus.Choices.Count > 0)
+                    {
+                        <div class="wf-bonus-choices">
+                            @foreach (var choice in bonus.Choices)
+                            {
+                                <span>@choice</span>
+                            }
+                        </div>
+                    }
+                }
+                else
+                {
+                    @* Every hint at a glance for the last seconds: the free letters on the left, the clock and card in the middle, their four picks on the right. *@
+                    <div class="wf-bonus-strip">
+                        <div class="wf-bonus-side">
+                            <div class="wf-bonus-label">FREE LETTERS</div>
+                            <div class="wf-bonus-letters">
+                                @foreach (var c in WheelRules.BonusGivenLetters)
+                                {
+                                    <span class="wf-bl">@c</span>
+                                }
+                            </div>
+                        </div>
+                        <div class="wf-bonus-center">
+                            <div class="wf-card picked big @(bonus.Prize is not null ? "turned" : "") @(Snapshot.Phase == WheelPhase.BonusEnvelope ? "opening" : "")">
+                                @if (bonus.Prize is { } prize)
+                                {
+                                    <span class="wf-digits">
+                                        @{ var text = "$" + prize.ToString("N0"); }
+                                        @for (var d = 0; d < text.Length; d++)
+                                        {
+                                            <i style="--d:@(Num(d * 0.45))s">@text[d]</i>
+                                        }
+                                    </span>
+                                }
+                                else
+                                {
+                                    @(bonus.Picked + 1)
+                                }
+                            </div>
+                            @if (Snapshot.Phase == WheelPhase.BonusSolve)
+                            {
+                                <div class="wf-clock @(bonus.TimeUp ? "over" : _bonusLeft <= 3 ? "low" : "")">@(bonus.TimeUp ? "TIME!" : _bonusLeft.ToString())</div>
+                            }
+                        </div>
+                        <div class="wf-bonus-side">
+                            <div class="wf-bonus-label">THEIR PICKS</div>
+                            <div class="wf-bonus-letters">
+                                @for (var k = 0; k < WheelRules.BonusConsonants + WheelRules.BonusVowels; k++)
+                                {
+                                    <span class="wf-bl @(k < bonus.Picks.Length ? "" : "empty")">@(k < bonus.Picks.Length ? bonus.Picks[k].ToString() : "")</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </section>
+        }
     }
 
     <section class="wf-scores">
@@ -104,6 +162,7 @@
     private bool _spinRunning;   // RunSpinAsync is in charge of the camera
     private bool _tickerRunning; // a toss-up's letters are being fed in
     private bool _clockRunning;  // the bonus clock is running
+    private bool _envelopeRunning; // the bonus card is being slowly opened
     private int _bonusLeft = WheelRules.BonusSeconds;
 
     private string? _spinKey;
@@ -153,6 +212,7 @@
 
         // A toss-up: this screen feeds in the letters. A bonus clock: this screen counts it down and calls time.
         if (Snapshot.Phase == WheelPhase.QuickPlay && !_tickerRunning) _ = RunQuickAsync();
+        if (Snapshot.Phase == WheelPhase.BonusEnvelope && !_envelopeRunning) _ = RunEnvelopeAsync();
         if (Snapshot.Phase == WheelPhase.BonusSolve && Snapshot.Bonus is { TimeUp: false } running && !_clockRunning)
             _ = RunClockAsync(running.SecondsLeft ?? WheelRules.BonusSeconds);
 
@@ -161,11 +221,15 @@
         {
             if (_lastPhase is WheelPhase.Consonant or WheelPhase.Vowel && Snapshot.Phase == WheelPhase.Turn && Snapshot.Message?.StartsWith("No ") == true)
                 _ = Sound("buzz");
-            else if (Snapshot.Phase is WheelPhase.PuzzleOver or WheelPhase.BonusOver && _lastPhase != Snapshot.Phase && Snapshot.Message?.Contains("solved it") == true)
+            else if (Snapshot.Phase == WheelPhase.PuzzleOver && _lastPhase != Snapshot.Phase && Snapshot.Message?.Contains("solved it") == true)
             {
                 _ = Sound(Snapshot.Message.Contains("MILLION") ? "million" : "solve");
                 _ = Sound("applause");
             }
+            else if (Snapshot.Phase == WheelPhase.BonusEnvelope && _lastPhase != Snapshot.Phase)
+                _ = Sound(Snapshot.Bonus?.Solved == true ? "solve" : "buzz");
+            else if (Snapshot.Phase == WheelPhase.BonusOver && _lastPhase != Snapshot.Phase && Snapshot.Message?.Contains("solved it") == true)
+                _ = CheerAfterDigitsAsync(Snapshot.Message.Contains("MILLION"));
             else if (Snapshot.Phase == WheelPhase.QuickAnswer && _lastPhase != WheelPhase.QuickAnswer)
                 _ = Sound("buzzin");
             else if (Snapshot.Phase == WheelPhase.QuickPlay && _lastPhase == WheelPhase.QuickAnswer)
@@ -265,6 +329,39 @@
         }
         catch (TaskCanceledException) { }
         finally { _tickerRunning = false; }
+    }
+
+    // Opening the envelope: the card shakes and ticks for a few seconds, then the game shows what was on it (its digits then appear one at a time).
+    private async Task RunEnvelopeAsync()
+    {
+        _envelopeRunning = true;
+        try
+        {
+            for (var i = 0; i < 8 && !_disposed && Game.Phase == WheelPhase.BonusEnvelope; i++)
+            {
+                await Sound("tick");
+                await Task.Delay(600);
+            }
+        }
+        catch (TaskCanceledException) { }
+        finally
+        {
+            _envelopeRunning = false;
+            if (!_disposed) Game.FinishBonusReveal();   // does nothing if the emcee's phone already did it
+        }
+    }
+
+    // The prize shows one character at a time (about 0.45 seconds each); the cheering waits for the last one.
+    private async Task CheerAfterDigitsAsync(bool million)
+    {
+        try
+        {
+            await Task.Delay(3200);
+            if (_disposed) return;
+            await Sound(million ? "million" : "solve");
+            await Sound("applause");
+        }
+        catch (TaskCanceledException) { }
     }
 
     // The bonus clock: counted down here from what the game says was left when it started, with a tick for the last five seconds and a buzzer at zero.

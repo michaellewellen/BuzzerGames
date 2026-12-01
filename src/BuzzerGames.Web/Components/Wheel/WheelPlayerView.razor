@@ -123,7 +123,7 @@ else
                 case WheelPhase.QuickPlay: return Me?.LockedOut == true ? "Your buzzer is dead for this one." : "Buzz in when you know it!";
                 case WheelPhase.QuickAnswer: return MyTurn ? "You buzzed in! Say your answer." : $"{Snapshot.Players[Snapshot.Active].Name} buzzed in.";
                 case WheelPhase.BonusPick: return MyTurn ? "You play the bonus round!" : $"{Snapshot.Players[Snapshot.Active].Name} plays the bonus round.";
-                case WheelPhase.BonusCategory or WheelPhase.BonusLetters or WheelPhase.BonusReady or WheelPhase.BonusSolve or WheelPhase.BonusOver or WheelPhase.Reveal when Snapshot.Bonus is not null:
+                case WheelPhase.BonusCategory or WheelPhase.BonusLetters or WheelPhase.BonusShow or WheelPhase.BonusReady or WheelPhase.BonusSolve or WheelPhase.BonusEnvelope or WheelPhase.BonusOver or WheelPhase.Reveal when Snapshot.Bonus is not null:
                     return Snapshot.Message ?? "";
             }
             if (Snapshot.Active < 0) return "";

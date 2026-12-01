@@ -1186,19 +1186,32 @@ static class WheelChecks
             Check.Fails(t.Game.StageLetter(t.Emcee, 'R'), "R is already given");
             Check.Ok(t.Game.StageLetter(t.Emcee, 'C'));
             Check.Ok(t.Game.ConfirmLetter(t.Emcee));
-            Check.Equal(WheelPhase.Reveal, t.S.Phase, "C is in CHOCOLATE CAKE: tiles light up");
-            Check.Ok(t.Game.FinishReveal());
-            Check.Equal(WheelPhase.BonusLetters, t.S.Phase, "back to calling letters");
+            Check.Equal(WheelPhase.BonusLetters, t.S.Phase, "back to calling letters: nothing is revealed yet");
+            Check.Equal("C", t.S.Bonus!.Picks, "the pick shows up on the right-hand side");
+            Check.True(t.S.Board.Where(x => x.Letter is not null).All(x => "RSTLNE".Contains(x.Letter!.Value)), "and the board is unchanged");
             Check.Ok(t.Game.StageLetter(t.Emcee, 'Z'));
             Check.Ok(t.Game.ConfirmLetter(t.Emcee));
-            Check.Equal(WheelPhase.BonusLetters, t.S.Phase, "a letter that isn't there just uses up the pick");
-            Check.Ok(t.Game.StageLetter(t.Emcee, 'H')); Check.Ok(t.Game.ConfirmLetter(t.Emcee)); Check.Ok(t.Game.FinishReveal());
+            Check.Ok(t.Game.StageLetter(t.Emcee, 'H')); Check.Ok(t.Game.ConfirmLetter(t.Emcee));
             Check.Equal(0, t.S.Bonus!.ConsonantsLeft, "three consonants used");
             Check.Fails(t.Game.StageLetter(t.Emcee, 'K'), "no fourth consonant");
-            Check.Fails(t.Game.StartBonusClock(t.Emcee), "the vowel hasn't been called yet");
-            Check.Ok(t.Game.StageLetter(t.Emcee, 'O')); Check.Ok(t.Game.ConfirmLetter(t.Emcee)); Check.Ok(t.Game.FinishReveal());
-            Check.Equal(WheelPhase.BonusReady, t.S.Phase, "all four are in");
+            Check.Fails(t.Game.RevealBonusLetters(t.Emcee), "the vowel hasn't been called yet");
+            Check.Fails(t.Game.StartBonusClock(t.Emcee), "nor can the clock start");
+            Check.Ok(t.Game.StageLetter(t.Emcee, 'O')); Check.Ok(t.Game.ConfirmLetter(t.Emcee));
+            Check.Equal(WheelPhase.BonusShow, t.S.Phase, "all four are in, waiting for the reveal");
+            Check.Equal("CZHO", t.S.Bonus!.Picks, "in the order they were called");
             Check.Fails(t.Game.StageLetter(t.Emcee, 'U'), "no second vowel");
+            Check.True(t.S.Board.Where(x => x.Letter is not null).All(x => "RSTLNE".Contains(x.Letter!.Value)), "still nothing revealed");
+            Check.Fails(t.Game.StartBonusClock(t.Emcee), "the clock waits for the reveal");
+
+            Check.Fails(t.Game.RevealBonusLetters(t.Tokens[0]), "only the emcee reveals");
+            Check.Ok(t.Game.RevealBonusLetters(t.Emcee));
+            Check.Equal(WheelPhase.Reveal, t.S.Phase, "C, H and O are in CHOCOLATE CAKE: the tiles light up together");
+            var lit = t.S.Board.Where(x => x.State == TileState.Lit).ToList();
+            Check.Equal(string.Concat("CCCHOO".OrderBy(c => c)), string.Concat(lit.Select(x => x.Letter!.Value).OrderBy(c => c)), "exactly the tiles for the called letters, each carrying its own letter");
+            Check.Equal("CHOCOLATE CAKE".Count(c => "CHO".Contains(c)), lit.Count, "every match is lit");
+            Check.True(lit.Select(x => x.Letter!.Value).SequenceEqual(lit.Select(x => x.Letter!.Value).OrderBy(c => "CZHO".IndexOf(c))), "listed in the order the letters were called");
+            Check.Ok(t.Game.FinishReveal());
+            Check.Equal(WheelPhase.BonusReady, t.S.Phase, "now the emcee can start the clock");
 
             Check.Fails(t.Game.StartBonusClock(t.Tokens[0]), "only the emcee starts the clock");
             Check.Ok(t.Game.StartBonusClock(t.Emcee));
@@ -1208,11 +1221,20 @@ static class WheelChecks
             Check.Fails(t.Game.BonusTimeUp(), "it can't be called early");
             Check.True(s.Bonus.Prize is null, "the card is still face down");
 
+            Check.Fails(t.Game.FinishBonusReveal(), "no card is being opened yet");
             Check.Ok(t.Game.JudgeBonus(t.Emcee, true));
             s = t.S;
-            Check.Equal(WheelPhase.BonusOver, s.Phase, "judged");
-            Check.True(s.Bonus!.Prize is >= 40000 and <= 100000, "the card was worth $40,000 to $100,000");
+            Check.Equal(WheelPhase.BonusEnvelope, s.Phase, "judged: the card is being opened");
+            Check.True(s.Bonus!.Prize is null, "the prize is still a secret while the envelope opens");
+            Check.True(s.Bonus.Solved, "but the ruling is known");
             Check.True(s.Board.All(x => x.State == TileState.Revealed), "the whole puzzle shows");
+            Check.Equal(lead, s.Players[0].Total, "nothing is banked yet");
+            Check.Fails(t.Game.Continue(t.Emcee), "the emcee can't finish before the prize is shown");
+            Check.Ok(t.Game.FinishBonusReveal());
+            s = t.S;
+            Check.Equal(WheelPhase.BonusOver, s.Phase, "the prize is shown");
+            Check.True(s.Bonus!.Prize is >= 40000 and <= 100000, "the card was worth $40,000 to $100,000");
+            Check.Fails(t.Game.FinishBonusReveal(), "and only once");
             Check.Equal(s.Players[0].Id, s.PuzzleWinner, "Ann is celebrated");
             Check.Equal(lead, s.Players[0].Total, "not banked until the emcee finishes");
             var prize = s.Bonus.Prize!.Value;
@@ -1220,6 +1242,33 @@ static class WheelChecks
             s = t.S;
             Check.Equal(WheelPhase.GameOver, s.Phase, "and that's the game");
             Check.Equal(lead + prize, s.Players[0].Total, "the card's money is in Ann's final total");
+        });
+
+        run("bonus: if none of the four letters is in the puzzle, the reveal just moves on to the clock; an unsolved puzzle still opens the card and pays nothing", () =>
+        {
+            var t = new WheelTable(SixPuzzles(), quick: QuickSets(), bonus: BonusChoices());
+            t.Call('K');
+            Check.Ok(t.Game.BeginSolve(t.Emcee)); Check.Ok(t.Game.JudgeSolve(t.Emcee, true)); Check.Ok(t.Game.Continue(t.Emcee));
+            var lead = t.Total(0);
+            SkipToBonus(t);
+            Check.Ok(t.Game.PickCard(t.Emcee, -1));
+            Check.Ok(t.Game.ChooseBonusCategory(t.Emcee, 1));
+            foreach (var letter in "ZXQU") { Check.Ok(t.Game.StageLetter(t.Emcee, letter)); Check.Ok(t.Game.ConfirmLetter(t.Emcee)); }
+            Check.Equal(WheelPhase.BonusShow, t.S.Phase, "all four in");
+            Check.Ok(t.Game.RevealBonusLetters(t.Emcee));
+            Check.Equal(WheelPhase.BonusReady, t.S.Phase, "nothing to light, so straight to ready");
+            Check.Ok(t.Game.StartBonusClock(t.Emcee));
+            Check.Ok(t.Game.JudgeBonus(t.Emcee, false));
+            Check.Equal(WheelPhase.BonusEnvelope, t.S.Phase, "the card is opened even when they missed");
+            Check.True(!t.S.Bonus!.Solved && t.S.Bonus.Prize is null, "ruled not solved; the prize is still hidden");
+            Check.Ok(t.Game.Undo(t.Emcee));
+            Check.Equal(WheelPhase.BonusSolve, t.S.Phase, "Undo takes the ruling back");
+            Check.Ok(t.Game.JudgeBonus(t.Emcee, false));
+            Check.Ok(t.Game.FinishBonusReveal());
+            Check.True(t.S.Bonus!.Prize is not null && t.S.PuzzleWinner is null, "the prize shows, nobody wins it");
+            Check.Ok(t.Game.Continue(t.Emcee));
+            Check.Equal(lead, t.S.Players[0].Total, "Ann ends with exactly what she had");
+            Check.Equal(WheelPhase.GameOver, t.S.Phase, "game over");
         });
 
         run("bonus: winning the Million Dollar Wedge turns exactly one of the 24 cards into $1,000,000; without it none is", () =>
@@ -1243,10 +1292,12 @@ static class WheelChecks
                 foreach (var letter in "DGCA")
                 {
                     Check.Ok(t.Game.StageLetter(t.Emcee, letter)); Check.Ok(t.Game.ConfirmLetter(t.Emcee));
-                    if (t.S.Phase == WheelPhase.Reveal) Check.Ok(t.Game.FinishReveal());
                 }
+                Check.Ok(t.Game.RevealBonusLetters(t.Emcee));
+                if (t.S.Phase == WheelPhase.Reveal) Check.Ok(t.Game.FinishReveal());
                 Check.Ok(t.Game.StartBonusClock(t.Emcee));
                 Check.Ok(t.Game.JudgeBonus(t.Emcee, false));
+                Check.Ok(t.Game.FinishBonusReveal());
                 Check.True(t.S.Players[0].RoundBank == 0 && t.S.PuzzleWinner is null, "a wrong answer pays nothing and nobody is celebrated");
                 return t.S.Bonus!.Prize!.Value;
             }

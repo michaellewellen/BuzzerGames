@@ -17,10 +17,12 @@ public enum WheelPhase
     QuickAnswer, // someone buzzed in; the emcee judges their answer
     BonusPick,   // the bonus player picks one of 24 face-down cards
     BonusCategory, // the emcee taps the category the bonus player chose
-    BonusLetters,  // R S T L N E are showing; three more consonants and one vowel are called
-    BonusReady,    // all letters are in; the emcee says "your time starts now"
+    BonusLetters,  // R S T L N E are showing; three more consonants and one vowel are called (all at once, nothing is revealed yet)
+    BonusShow,     // all four are in; the emcee taps to reveal them, slowly, on the board
+    BonusReady,    // the letters are on the board; the emcee says "your time starts now"
     BonusSolve,    // the clock is running; the emcee judges
-    BonusOver,     // the card is turned over; the emcee finishes the game
+    BonusEnvelope, // judged and the puzzle is showing; the card is slowly opened on the TV (which calls FinishBonusReveal)
+    BonusOver,     // the prize is shown; the emcee finishes the game
     GameOver
 }
 
@@ -29,7 +31,9 @@ public enum TileState { Hidden, Lit, Revealed }
 public sealed record WheelPlayerInfo(Guid Id, string Name, string Color, int RoundBank, int Total, bool HoldsMillion, bool WonMillion, bool LockedOut = false);
 
 /// <summary>The bonus round as the screens see it. The card values are secret until the end: only <see cref="Prize"/> at the very end, never before.</summary>
-public sealed record WheelBonusInfo(int Picked, IReadOnlyList<string> Choices, int? Prize, double? SecondsLeft, bool TimeUp, int ConsonantsLeft, int VowelsLeft);
+public sealed record WheelBonusInfo(int Picked, IReadOnlyList<string> Choices, int? Prize, double? SecondsLeft, bool TimeUp, int ConsonantsLeft, int VowelsLeft,
+    string Picks = "",        // the consonants and vowel they have called so far, in order (said aloud, so not a secret)
+    bool Solved = false);     // the emcee ruled it solved (only meaningful once the card is being opened)
 
 /// <summary>A tile on the board. The letter is only filled in once it is revealed, so the TV can't leak it.</summary>
 public sealed record BoardTileInfo(int Row, int Column, TileState State, char? Letter);
@@ -113,6 +117,8 @@ public sealed partial class WheelGame
         public int BonusVowelsLeft;
         public DateTime? BonusStartedUtc;
         public bool BonusTimeUp;
+        public List<char> BonusPicks = [];
+        public bool BonusSolved;
         public int PuzzleWinner = -1;   // set when a puzzle is solved; the money moves into their total when the emcee continues
 
         public State Clone()
@@ -127,6 +133,7 @@ public sealed partial class WheelGame
             copy.Winners = [.. Winners];
             copy.LockedOut = (bool[])LockedOut.Clone();
             copy.BonusCards = (int[])BonusCards.Clone();
+            copy.BonusPicks = [.. BonusPicks];
             return copy;
         }
     }
@@ -403,7 +410,8 @@ public sealed partial class WheelGame
         _s.Lit = [];
         if (InBonus)
         {
-            AfterBonusLetter();
+            _s.Phase = WheelPhase.BonusReady;
+            _s.Message = "The letters are up. Ready when you are!";
             return Result.Success;
         }
         _s.Phase = WheelPhase.Turn;
@@ -532,7 +540,11 @@ public sealed partial class WheelGame
 
             var board = s.Board is null
                 ? []
-                : s.Board.Tiles.Select((t, i) => new BoardTileInfo(t.Row, t.Column, s.Tiles[i], s.Tiles[i] == TileState.Revealed ? t.Letter : null)).ToList();
+                : s.Board.Tiles.Select((t, i) => new BoardTileInfo(t.Row, t.Column, s.Tiles[i], s.Tiles[i] == TileState.Revealed || (InBonus && s.Tiles[i] == TileState.Lit) ? t.Letter : null)).ToList();
+            // In the bonus round up to four different letters light at once (all of them already said aloud). The big screen lights the tiles in list order,
+            // so list them in the order the letters were called.
+            if (InBonus && s.Lit.Count > 0)
+                board = board.Where(t => t.State != TileState.Lit).Concat(s.Lit.Select(i => board[i])).ToList();
 
             var inPlay = s.Phase != WheelPhase.Lobby;
             var onTurn = s.Phase == WheelPhase.Turn;

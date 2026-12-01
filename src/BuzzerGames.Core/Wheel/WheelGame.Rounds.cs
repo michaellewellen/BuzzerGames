@@ -215,6 +215,8 @@ public sealed partial class WheelGame
         s.BonusChosen = -1;
         s.BonusStartedUtc = null;
         s.BonusTimeUp = false;
+        s.BonusPicks = [];
+        s.BonusSolved = false;
         s.Board = null;
         s.Category = "";
         s.Tiles = [];
@@ -272,43 +274,58 @@ public sealed partial class WheelGame
     private string BonusLettersMessage() =>
         $"{WheelRules.BonusGivenLetters} are in. Call {_s.BonusConsonantsLeft} more consonant{(_s.BonusConsonantsLeft == 1 ? "" : "s")} and {_s.BonusVowelsLeft} vowel{(_s.BonusVowelsLeft == 1 ? "" : "s")}.";
 
+    /// <summary>
+    /// The emcee confirms one of the bonus player's letters. They all get called first (three consonants and a vowel), and nothing shows on the board
+    /// until the emcee taps <see cref="RevealBonusLetters"/>, so the reveal can be done slowly, all together.
+    /// </summary>
     private Result ConfirmBonusLetter(char letter)
     {
         Remember();
         _s.Staged = null;
         _s.Called.Add(letter);
+        _s.BonusPicks.Add(letter);
         if (IsVowel(letter)) _s.BonusVowelsLeft--; else _s.BonusConsonantsLeft--;
 
+        if (_s.BonusConsonantsLeft == 0 && _s.BonusVowelsLeft == 0)
+        {
+            _s.Phase = WheelPhase.BonusShow;
+            _s.Message = $"{string.Join(", ", _s.BonusPicks)}: that's all four. Ready to see them?";
+        }
+        else
+        {
+            _s.Phase = WheelPhase.BonusLetters;
+            _s.Message = BonusLettersMessage();
+        }
+        return Result.Success;
+    }
+
+    /// <summary>
+    /// The emcee reveals the four letters. Every matching tile lights up (in the order the letters were called) and the big screen turns them
+    /// into letters one at a time, then calls <see cref="FinishReveal"/>. A letter that isn't in the puzzle shows nothing.
+    /// </summary>
+    public Result RevealBonusLetters(Guid emceeToken) => Run(() =>
+    {
+        if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can do that.");
+        if (_s.Phase != WheelPhase.BonusShow) return Result.Fail("The letters aren't all in yet.");
+
+        Remember();
         var hits = new List<int>();
-        for (var i = 0; i < _s.Board!.Tiles.Count; i++)
-            if (_s.Board.Tiles[i].Letter == letter && _s.Tiles[i] == TileState.Hidden) hits.Add(i);
+        foreach (var letter in _s.BonusPicks)
+            for (var i = 0; i < _s.Board!.Tiles.Count; i++)
+                if (_s.Board.Tiles[i].Letter == letter && _s.Tiles[i] == TileState.Hidden) hits.Add(i);
 
         if (hits.Count == 0)
         {
-            AfterBonusLetter(prefix: $"No {letter}. ");
+            _s.Phase = WheelPhase.BonusReady;
+            _s.Message = "None of those letters are in the puzzle. Ready when you are!";
             return Result.Success;
         }
         foreach (var i in hits) _s.Tiles[i] = TileState.Lit;
         _s.Lit = hits;
         _s.Phase = WheelPhase.Reveal;
-        _s.Message = $"{hits.Count} {letter}{(hits.Count == 1 ? "" : "'s")}!";
+        _s.Message = "Let's see them…";
         return Result.Success;
-    }
-
-    /// <summary>After each bonus letter: more to call, or all four are in and the clock can start.</summary>
-    private void AfterBonusLetter(string prefix = "")
-    {
-        if (_s.BonusConsonantsLeft == 0 && _s.BonusVowelsLeft == 0)
-        {
-            _s.Phase = WheelPhase.BonusReady;
-            _s.Message = prefix + "That's all the letters. Ready when you are!";
-        }
-        else
-        {
-            _s.Phase = WheelPhase.BonusLetters;
-            _s.Message = prefix + BonusLettersMessage();
-        }
-    }
+    });
 
     /// <summary>The emcee says "your time starts now": the clock runs for <see cref="WheelRules.BonusSeconds"/> seconds.</summary>
     public Result StartBonusClock(Guid emceeToken) => Run(() =>
@@ -334,19 +351,35 @@ public sealed partial class WheelGame
         return Result.Success;
     });
 
-    /// <summary>The emcee's ruling on the bonus answer. Either way the board shows and the card is turned over; only a right answer pays.</summary>
+    /// <summary>The emcee's ruling on the bonus answer. Either way the board shows; the card is then opened slowly and only a right answer pays it.</summary>
     public Result JudgeBonus(Guid emceeToken, bool correct) => Run(() =>
     {
         if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can do that.");
         if (_s.Phase != WheelPhase.BonusSolve) return Result.Fail("The clock isn't running.");
 
         Remember();
+        RevealEverything();
+        _s.BonusSolved = correct;
+        _s.Phase = WheelPhase.BonusEnvelope;
+        _s.Message = correct
+            ? $"{_players[_s.BonusPlayer].Name} solved it! Now, what's on the card…"
+            : $"The puzzle is up. Now, what was on the card…";
+        return Result.Success;
+    });
+
+    /// <summary>
+    /// The big screen has slowly opened the card (the emcee's phone can also do it if the TV isn't there). Now the prize shows, and only a solved
+    /// puzzle pays it.
+    /// </summary>
+    public Result FinishBonusReveal() => Run(() =>
+    {
+        if (_s.Phase != WheelPhase.BonusEnvelope) return Result.Fail("No card is being opened.");
+
         var index = _s.BonusPlayer;
         var name = _players[index].Name;
         var prize = _s.BonusCards[_s.BonusPicked];
-        RevealEverything();
         _s.Phase = WheelPhase.BonusOver;
-        if (correct)
+        if (_s.BonusSolved)
         {
             _s.RoundBank[index] = prize;       // moves into their total when the emcee finishes the game, like any other win
             _s.PuzzleWinner = index;
@@ -375,6 +408,8 @@ public sealed partial class WheelGame
             left,
             s.BonusTimeUp,
             s.BonusConsonantsLeft,
-            s.BonusVowelsLeft);
+            s.BonusVowelsLeft,
+            string.Concat(s.BonusPicks),
+            s.BonusSolved);
     }
 }
