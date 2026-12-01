@@ -13,7 +13,7 @@
         @for (var p = 0; p < 2; p++)
         {
             var mine = p;
-            var active = Snapshot.Phase is FeudPhase.FastReady or FeudPhase.FastPlay && Fast.Player == mine;
+            var active = Snapshot.Phase is FeudPhase.FastReady or FeudPhase.FastPlay or FeudPhase.FastReveal && Fast.Player == mine;
             <section class="fd-fast-panel @(active ? "active" : "")">
                 <h2>@Fast.Players[mine]</h2>
                 @for (var q = 0; q < FeudRules.FastQuestions; q++)
@@ -42,10 +42,9 @@
                 <span class="fd-fast-say">@Snapshot.Teams[Fast.Team].Name won! Who's playing Fast Money?</span>
                 break;
             case FeudPhase.FastReady:
-                <span class="fd-fast-say">@Fast.Players[Fast.Player], step up! @(Fast.Seconds.ToString("0")) seconds.@(Fast.Player == 1 ? " No repeating." : "")</span>
+                <span class="fd-fast-say">@Fast.Players[Fast.Player], step up!@(Fast.Player == 1 ? " No repeating." : "")</span>
                 break;
             case FeudPhase.FastPlay:
-                <span class="fd-clock @(Fast.TimeUp ? "over" : ClockLeft <= 5 && ClockLeft > 0 ? "low" : "")">@(Fast.TimeUp ? "TIME!" : ((int)(ClockLeft > 0 ? ClockLeft : Fast.SecondsLeft ?? Fast.Seconds)).ToString())</span>
                 <span class="fd-fast-say">Question @(Fast.Question + 1) of @FeudRules.FastQuestions</span>
                 break;
             default:
@@ -53,7 +52,7 @@
                 break;
         }
 
-        @if (Snapshot.Phase is FeudPhase.FastReveal or FeudPhase.FastOver)
+        @if (Snapshot.Phase is FeudPhase.FastReveal or FeudPhase.FastOver || Fast.TotalShown > 0)
         {
             <div class="fd-fast-total @(Snapshot.Phase == FeudPhase.FastOver ? (Fast.Won ? "win celebrate" : "lose") : "")">
                 <small>TOTAL</small>
@@ -67,5 +66,4 @@
 @code {
     [Parameter, EditorRequired] public FeudSnapshot Snapshot { get; set; } = default!;
     [Parameter, EditorRequired] public FeudFastInfo Fast { get; set; } = default!;
-    [Parameter] public double ClockLeft { get; set; }
 }

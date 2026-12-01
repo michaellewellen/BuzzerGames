@@ -11,10 +11,10 @@ sealed class FeudTable
     public Guid Emcee { get; }
     public FixedFeudContent Content { get; }
 
-    public FeudTable(int boards = 20, bool start = true, double firstSeconds = 20, double secondSeconds = 25, int seed = 1, IFeudContent? bank = null)
+    public FeudTable(int boards = 20, bool start = true, int seed = 1, IFeudContent? bank = null)
     {
         Content = new FixedFeudContent(boards);
-        Game = new FeudGame("TEST", bank ?? Content, new Random(seed), firstSeconds, secondSeconds);
+        Game = new FeudGame("TEST", bank ?? Content, new Random(seed));
         Emcee = Game.JoinEmcee().Token;
         if (start) Check.Ok(Game.Start(Emcee));
     }
@@ -70,12 +70,25 @@ sealed class FeudTable
     /// <summary>Fast Money from the intro to the first player ready.</summary>
     public void BeginFast() => Check.Ok(Game.BeginFastMoney(Emcee));
 
-    /// <summary>One player's turn: the clock starts and five answers are tapped by position on each question's board.</summary>
-    public void FastTurn(params int[] picks)
+    /// <summary>
+    /// One player's whole turn: type five answers (-1 is a pass), reveal them and match each to the survey answer in <paramref name="picks"/>
+    /// (-1 for the zero), then move on.
+    /// </summary>
+    public void FastPlayer(int[] picks, string who = "said")
     {
-        Check.Ok(Game.StartFastClock(Emcee));
-        foreach (var pick in picks) Check.Ok(pick < 0 ? Game.FastPass(Emcee) : Game.FastPick(Emcee, pick));
+        Check.Ok(Game.StartFastTurn(Emcee));
+        for (var q = 0; q < FeudRules.FastQuestions; q++)
+            Check.Ok(picks[q] == PassPick ? Game.FastPass(Emcee) : Game.FastType(Emcee, $"{who} {q}"));
+        Check.Equal(FeudPhase.FastReveal, S.Phase, "the player is done; their answers are revealed now");
+        for (var q = 0; q < FeudRules.FastQuestions; q++)
+        {
+            Check.Ok(Game.RevealNext(Emcee));
+            if (picks[q] != PassPick) Check.Ok(Game.FastMatch(Emcee, picks[q]));
+        }
+        Check.Ok(Game.FastContinue(Emcee));
     }
+
+    public const int PassPick = -9;
 }
 
 static class FeudChecks
@@ -266,7 +279,7 @@ static class FeudChecks
             t.Strike();
             Check.Equal(FeudPhase.RoundOver, t.S.Phase, "the steal missed");
             Check.Equal(0, t.S.RoundWinner, "family 1 keeps the bank");
-            Check.Equal(0, t.S.Teams[0].Score, "but the points aren't in the score until the emcee continues");
+            Check.Equal(55, t.S.Teams[0].Score, "and the points are in their score already");
         });
 
         run("feud: a good steal takes the whole bank, including the answer that stole it", () =>
@@ -305,21 +318,58 @@ static class FeudChecks
             Check.Fails(t.Game.Choose(t.Emcee, true), "choosing after the round");
         });
 
-        run("feud: points move into the score only when the emcee continues, and rounds then advance", () =>
+        run("feud: the points go to the winner's score the moment the round is won, and Next only moves on", () =>
         {
             var t = new FeudTable();
             t.ClearBoard(0);
-            Check.Equal(0, t.S.Teams[0].Score, "not yet");
-            Check.Equal(100, t.S.Bank, "the bank is on screen for the celebration");
+            Check.Equal(100, t.S.Teams[0].Score, "paid at once");
+            Check.Equal(100, t.S.Bank, "the bank still shows what the round was worth");
             Check.Fails(t.Game.Continue(Stranger), "a stranger continuing");
             t.Continue();
-            Check.Equal(100, t.S.Teams[0].Score, "banked");
+            Check.Equal(100, t.S.Teams[0].Score, "not paid twice");
             Check.Equal(2, t.S.Round, "round 2");
             Check.Equal(FeudPhase.RoundIntro, t.S.Phase, "a fresh round");
             Check.True(t.S.Answers.All(a => !a.Revealed), "a fresh board");
             Check.Fails(t.Game.Continue(t.Emcee), "continuing twice");
             Check.Ok(t.Game.ReadQuestion(t.Emcee));
             Check.Equal("Question 2", t.S.Question, "the next question");
+        });
+
+        run("feud: after a round the emcee reveals what was left one answer at a time, bottom to top, and the score doesn't change", () =>
+        {
+            var t = new FeudTable();
+            t.SmallWin(0);
+            var score = t.S.Teams[0].Score;
+            var pot = t.S.Bank;
+            Check.Equal(55, score, "paid at once");
+            var count = t.S.Answers.Count;
+            var open = t.S.Answers.Count(a => a.Revealed);
+            Check.True(open < count, "some answers are still hidden");
+            Check.Fails(t.Game.RevealRemaining(Stranger), "a stranger revealing");
+            for (var expected = count; expected > 0 && t.S.Answers.Any(a => !a.Revealed); )
+            {
+                var lastHidden = t.S.Answers.Last(a => !a.Revealed).Rank;
+                Check.Ok(t.Game.RevealRemaining(t.Emcee));
+                Check.True(t.S.Answers[lastHidden - 1].Revealed, "the lowest answer still hidden came up");
+                Check.Equal(open + 1, t.S.Answers.Count(a => a.Revealed), "one at a time");
+                open++;
+                Check.Equal(score, t.S.Teams[0].Score, "the score is unchanged");
+                Check.Equal(pot, t.S.Bank, "and so is the pot");
+                expected--;
+            }
+            Check.True(t.S.Answers.All(a => a.Revealed), "everything is up");
+            Check.Fails(t.Game.RevealRemaining(t.Emcee), "nothing left");
+            t.Continue();
+            Check.Equal(score, t.S.Teams[0].Score, "moving on doesn't pay again");
+            Check.Fails(t.Game.RevealRemaining(t.Emcee), "not between rounds");
+        });
+
+        run("feud: undo of the last answer takes the points back off the score", () =>
+        {
+            var t = new FeudTable();
+            t.ClearBoard(0);
+            Check.Ok(t.Game.Undo(t.Emcee));
+            Check.Equal(0, t.S.Teams[0].Score, "the round isn't won any more");
         });
 
         run("feud: rounds one and two are face value, round three doubles and round four triples", () =>
@@ -396,13 +446,15 @@ static class FeudChecks
             r.Continue();
             Check.Equal(100, r.S.Teams[1].Score, "scored");
             Check.Ok(r.Game.Undo(r.Emcee));
-            Check.Equal(0, r.S.Teams[1].Score, "taken back");
+            Check.Equal(100, r.S.Teams[1].Score, "moving on is undone, but the round was already paid");
             Check.Equal(FeudPhase.RoundOver, r.S.Phase, "to the end of the round");
+            Check.Ok(r.Game.Undo(r.Emcee));
+            Check.Equal(0, r.S.Teams[1].Score, "taking back the winning answer takes the points back too");
         });
 
         Console.WriteLine("Family Feud: Fast Money");
 
-        run("feud: Fast Money names two players, then gives the first player five questions on the clock", () =>
+        run("feud: Fast Money names two players, then the first player gets five questions with no clock and no answers on the emcee's screen", () =>
         {
             var t = new FeudTable();
             t.WinTheGame(1);
@@ -412,55 +464,89 @@ static class FeudChecks
             Check.Ok(t.Game.SetFastPlayer(t.Emcee, 1, "  "));
             Check.Equal("Grandma", t.S.Fast!.Players[0], "named");
             Check.Equal("Player 2", t.S.Fast!.Players[1], "default");
-            Check.Fails(t.Game.StartFastClock(t.Emcee), "starting the clock before the player is ready");
+            Check.Fails(t.Game.StartFastTurn(t.Emcee), "starting before the player is ready");
             t.BeginFast();
             Check.Equal(FeudPhase.FastReady, t.S.Phase, "ready");
             Check.Equal(0, t.S.Fast!.Player, "player one first");
-            Check.Fails(t.Game.FastPick(t.Emcee, 0), "answering before the clock starts");
-            Check.Ok(t.Game.StartFastClock(t.Emcee));
-            Check.Equal(FeudPhase.FastPlay, t.S.Phase, "the clock is on");
+            Check.Equal("Question 13", t.S.Fast!.QuestionText, "the emcee can read question one first");
+            Check.Fails(t.Game.FastType(t.Emcee, "x"), "typing before the turn starts");
+            Check.Fails(t.Game.StartFastTurn(Stranger), "a stranger starting");
+            Check.Ok(t.Game.StartFastTurn(t.Emcee));
+            Check.Equal(FeudPhase.FastPlay, t.S.Phase, "playing");
             Check.Equal(0, t.S.Fast!.Question, "question one");
-            Check.Equal("Question 13", t.S.Fast!.QuestionText, "the first Fast Money question");
-            Check.Equal(6, t.S.Fast!.Board.Count, "the emcee has the survey answers to tap");
-            Check.True(t.S.Fast!.SecondsLeft is > 19 and <= 20, "twenty seconds for the first player");
+            Check.Equal(0, t.S.Fast!.Board.Count, "no survey answers while he reads and types: he picks the match at the reveal");
         });
 
-        run("feud: each answer moves on to the next question, and five answers end the turn", () =>
+        run("feud: typed answers are kept as typed and score nothing until matched; five answers send the player straight to the reveal", () =>
         {
             var t = new FeudTable();
             t.WinTheGame(0);
             t.BeginFast();
-            Check.Ok(t.Game.StartFastClock(t.Emcee));
-            Check.Ok(t.Game.FastPick(t.Emcee, 0));
+            Check.Ok(t.Game.StartFastTurn(t.Emcee));
+            Check.Ok(t.Game.FastType(t.Emcee, "  Potato  "));
             Check.Equal(1, t.S.Fast!.Question, "on to question two");
-            Check.Ok(t.Game.FastType(t.Emcee, "totally wrong"));
-            Check.Ok(t.Game.FastPass(t.Emcee));
-            Check.Ok(t.Game.FastPick(t.Emcee, 2));
-            Check.Equal(4, t.S.Fast!.Question, "question five");
-            Check.Fails(t.Game.FastPick(t.Emcee, 99), "an answer that isn't on the board");
-            Check.Ok(t.Game.FastPick(t.Emcee, 5));
-            Check.Equal(FeudPhase.FastReady, t.S.Phase, "player one is done; player two is up");
-            Check.Equal(1, t.S.Fast!.Player, "player two");
-            var one = t.S.Fast!.Entries[0];
-            Check.Equal("Q13 answer 1", one[0].Text, "tapped answers keep the survey's wording");
-            Check.Equal(30, one[0].Points, "and its points");
-            Check.Equal("totally wrong", one[1].Text, "typed text is kept as typed");
-            Check.Equal(0, one[1].Points, "and scores nothing");
-            Check.Equal("(no answer)", one[2].Text, "a pass");
-            Check.Equal(20, one[3].Points, "the third survey answer");
-            Check.Equal(5, one[4].Points, "the sixth survey answer");
-        });
-
-        run("feud: a typed answer that matches a survey answer scores it, ignoring case, spaces, plurals and 'the'", () =>
-        {
-            var t = new FeudTable();
-            t.WinTheGame(0);
-            t.BeginFast();
-            Check.Ok(t.Game.StartFastClock(t.Emcee));
-            Check.Ok(t.Game.FastType(t.Emcee, "  q13   ANSWER 2 "));
-            Check.Equal(25, t.S.Fast!.Entries[0][0].Points, "matched");
+            Check.Equal("Potato", t.S.Fast!.Entries[0][0].Text, "spaces trimmed");
+            Check.Equal(0, t.S.Fast!.Entries[0][0].Points, "no points until the emcee matches it");
             Check.Fails(t.Game.FastType(t.Emcee, "   "), "an empty answer");
             Check.Fails(t.Game.FastType(Stranger, "x"), "a stranger typing");
+            Check.Ok(t.Game.FastPass(t.Emcee));
+            Check.Ok(t.Game.FastType(t.Emcee, "Banana"));
+            Check.Ok(t.Game.FastType(t.Emcee, "Four"));
+            Check.Equal(FeudPhase.FastPlay, t.S.Phase, "one to go");
+            Check.Ok(t.Game.FastType(t.Emcee, "Five"));
+            Check.Equal(FeudPhase.FastReveal, t.S.Phase, "player one is revealed before player two comes in");
+            Check.Equal(0, t.S.Fast!.Player, "still player one");
+            Check.True(t.S.Fast!.Entries[0].All(e => !e.ShowText && !e.ShowPoints), "nothing is on the TV yet");
+            Check.Equal("(no answer)", t.S.Fast!.Entries[0][1].Text, "the pass");
+        });
+
+        run("feud: the reveal shows what they said, then the emcee taps the matching survey answer, so 'Potato' can count as 'Potatoes'", () =>
+        {
+            var t = new FeudTable();
+            t.WinTheGame(0);
+            t.BeginFast();
+            Check.Ok(t.Game.StartFastTurn(t.Emcee));
+            Check.Ok(t.Game.FastType(t.Emcee, "Sofa"));                      // the survey says "Q13 answer 3", worth 20
+            Check.Ok(t.Game.FastPass(t.Emcee));
+            Check.Ok(t.Game.FastType(t.Emcee, "Banana"));
+            Check.Ok(t.Game.FastType(t.Emcee, "q13 answer 1"));            // typed exactly like a survey answer: still the emcee's tap
+            Check.Ok(t.Game.FastType(t.Emcee, "Mystery"));
+            Check.Equal(0, t.S.Fast!.TotalShown, "nothing is showing");
+            Check.Fails(t.Game.FastMatch(t.Emcee, 0), "matching before the answer is revealed");
+            Check.Fails(t.Game.FastContinue(t.Emcee), "moving on before the answers are up");
+
+            Check.Ok(t.Game.RevealNext(t.Emcee));
+            Check.True(t.S.Fast!.Entries[0][0].ShowText && !t.S.Fast!.Entries[0][0].ShowPoints, "first what they said");
+            Check.Equal("Question 13", t.S.Fast!.QuestionText, "the emcee sees the question again");
+            Check.Equal(6, t.S.Fast!.Board.Count, "and the survey answers to choose from");
+            Check.Fails(t.Game.RevealNext(t.Emcee), "no skipping ahead without a match");
+            Check.Fails(t.Game.FastMatch(t.Emcee, 99), "an answer that isn't on the board");
+            Check.Fails(t.Game.FastMatch(Stranger, 2), "a stranger matching");
+            Check.Ok(t.Game.FastMatch(t.Emcee, 2));
+            Check.Equal(20, t.S.Fast!.Entries[0][0].Points, "scored as the third survey answer");
+            Check.Equal("Sofa", t.S.Fast!.Entries[0][0].Text, "the board still shows their word");
+            Check.True(t.S.Fast!.Entries[0][0].ShowPoints, "points up");
+            Check.Equal(20, t.S.Fast!.TotalShown, "the total starts");
+            Check.Equal(0, t.S.Fast!.Board.Count, "no choices between questions");
+
+            Check.Ok(t.Game.RevealNext(t.Emcee));                            // the pass: its zero comes straight up
+            Check.True(t.S.Fast!.Entries[0][1].ShowText && t.S.Fast!.Entries[0][1].ShowPoints, "a pass has nothing to match");
+            Check.Ok(t.Game.RevealNext(t.Emcee));
+            Check.Ok(t.Game.FastMatch(t.Emcee, -1));                         // "Banana": no match
+            Check.Equal(0, t.S.Fast!.Entries[0][2].Points, "the zero");
+            Check.Ok(t.Game.RevealNext(t.Emcee));
+            Check.Ok(t.Game.FastMatch(t.Emcee, 0));
+            Check.Equal(30, t.S.Fast!.Entries[0][3].Points, "his call, not an automatic match");
+            Check.Ok(t.Game.RevealNext(t.Emcee));
+            Check.Ok(t.Game.FastMatch(t.Emcee, -1));
+            Check.Equal(50, t.S.Fast!.TotalShown, "20 + 30");
+            Check.Fails(t.Game.RevealNext(t.Emcee), "nothing left to reveal for this player");
+            Check.Ok(t.Game.FastContinue(t.Emcee));
+            Check.Equal(FeudPhase.FastReady, t.S.Phase, "now player two comes in");
+            Check.Equal(1, t.S.Fast!.Player, "player two");
+            Check.Equal(50, t.S.Fast!.TotalShown, "player one's points stay on the board");
+            Check.True(t.S.Fast!.Entries[0].All(e => e.ShowText && e.ShowPoints), "and all of player one's answers");
+            Check.True(t.S.Fast!.Entries[1].All(e => !e.ShowText), "player two hasn't started");
         });
 
         run("feud: the matcher is forgiving about plurals and a leading article", () =>
@@ -470,202 +556,113 @@ static class FeudChecks
             Check.True(FeudContentRules.Normalize("Glass") != FeudContentRules.Normalize("Glas"), "a double s stays");
         });
 
-        run("feud: the second player can't repeat the first player's answer to the same question", () =>
+        run("feud: the second player can't repeat the first player's words, or be matched to the survey answer the first one got", () =>
         {
             var t = new FeudTable();
             t.WinTheGame(0);
             t.BeginFast();
-            t.FastTurn(0, 1, 2, 3, 4);
+            t.FastPlayer([0, 1, 2, 3, 4], who: "first");
             Check.Equal(1, t.S.Fast!.Player, "second player");
-            Check.Ok(t.Game.StartFastClock(t.Emcee));
-            Check.Fails(t.Game.FastPick(t.Emcee, 0), "the same survey answer");
+            Check.Ok(t.Game.StartFastTurn(t.Emcee));
+            Check.Fails(t.Game.FastType(t.Emcee, "first 0"), "the same words");
+            Check.Fails(t.Game.FastType(t.Emcee, "FIRST  0"), "the same words, shouted");
             Check.Equal(0, t.S.Fast!.Question, "still on question one");
-            Check.Fails(t.Game.FastType(t.Emcee, "q13 answer 1"), "the same answer typed");
-            Check.Ok(t.Game.FastPick(t.Emcee, 1));
-            Check.Ok(t.Game.FastPick(t.Emcee, 0));
+            Check.Ok(t.Game.FastType(t.Emcee, "Something else"));
+            for (var q = 1; q < FeudRules.FastQuestions; q++) Check.Ok(t.Game.FastType(t.Emcee, $"second {q}"));
+            Check.Ok(t.Game.RevealNext(t.Emcee));
+            Check.Fails(t.Game.FastMatch(t.Emcee, 0), "the first player already got survey answer 1 on this question");
+            Check.True(t.S.Fast!.Board[0].Revealed, "the emcee's list marks it taken");
+            Check.True(!t.S.Fast!.Board[1].Revealed, "the others are free");
+            Check.Ok(t.Game.FastMatch(t.Emcee, 1));
+            Check.Ok(t.Game.RevealNext(t.Emcee));
+            Check.Ok(t.Game.FastMatch(t.Emcee, -1));
         });
 
-        run("feud: the emcee can type what was said and count it as a survey answer, so 'Sofa' scores as 'Couch'", () =>
+        run("feud: the buzzer records nothing and is counted for the TV", () =>
         {
             var t = new FeudTable();
             t.WinTheGame(0);
             t.BeginFast();
-            Check.Ok(t.Game.StartFastClock(t.Emcee));
-            Check.Ok(t.Game.FastPick(t.Emcee, 2, "Sofa"));                       // the third answer is worth 20 in the test bank
-            var entry = t.S.Fast!.Entries[0][0];
-            Check.Equal("Sofa", entry.Text, "the board shows what they said");
-            Check.Equal(20, entry.Points, "and scores the survey answer's points");
-            Check.Ok(t.Game.FastPick(t.Emcee, 1));                               // tapping with nothing typed uses the survey wording
-            Check.True(t.S.Fast!.Entries[0][1].Text.EndsWith("answer 2"), "no typed word: the survey's wording");
-            Check.Ok(t.Game.FastType(t.Emcee, "Banana"));
-            Check.Equal(0, t.S.Fast!.Entries[0][2].Points, "typed and not on the list: a miss");
-            Check.Ok(t.Game.FastType(t.Emcee, t.S.Fast!.Board[3].Text.ToLowerInvariant()));
-            Check.Equal(12, t.S.Fast!.Entries[0][3].Points, "typed exactly as a survey answer: that answer's points");
-        });
-
-        run("feud: the second player can't land on the same survey answer even in other words, and the buzzer records nothing", () =>
-        {
-            var t = new FeudTable();
-            t.WinTheGame(0);
-            t.BeginFast();
-            Check.Ok(t.Game.StartFastClock(t.Emcee));
+            Check.Ok(t.Game.StartFastTurn(t.Emcee));
             Check.Fails(t.Game.FastBuzzer(Stranger), "a stranger hitting the buzzer");
-            Check.Ok(t.Game.FastPick(t.Emcee, 2, "Couch"));
-            for (var q = 1; q < FeudRules.FastQuestions; q++) Check.Ok(t.Game.FastPick(t.Emcee, 0));
-            Check.Ok(t.Game.StartFastClock(t.Emcee));
-            Check.Fails(t.Game.FastPick(t.Emcee, 2, "Sofa"), "same survey answer in other words");
-            Check.Equal(0, t.S.Fast!.Question, "still on question one");
             var before = t.S.Fast!.Buzzes;
             Check.Ok(t.Game.FastBuzzer(t.Emcee));
-            Check.Equal(before + 1, t.S.Fast!.Buzzes, "the buzzer is counted so the TV can sound it");
-            Check.Equal(0, t.S.Fast!.Question, "the buzzer records nothing and the question stays");
-            Check.Ok(t.Game.FastPick(t.Emcee, 1, "Loveseat"));
-            Check.Equal(1, t.S.Fast!.Question, "a different answer moves on");
+            Check.Equal(before + 1, t.S.Fast!.Buzzes, "counted so the TV can sound it");
+            Check.Equal(0, t.S.Fast!.Question, "the question stays");
+            Check.True(!t.S.Fast!.Entries[0][0].Entered, "nothing recorded");
         });
 
-        run("feud: the emcee sees question one before starting the clock, and the TV never gets the question text", () =>
+        run("feud: the emcee can end a turn early, and what wasn't answered scores nothing", () =>
         {
             var t = new FeudTable();
             t.WinTheGame(0);
             t.BeginFast();
-            Check.Equal(FeudPhase.FastReady, t.S.Phase, "waiting on the clock");
-            Check.True(t.S.Fast!.QuestionText.Length > 0, "the emcee can read question one first");
-            Check.True(t.S.Fast!.SecondsLeft is null, "and the clock hasn't started");
-            Check.Ok(t.Game.StartFastClock(t.Emcee));
-            Check.True(t.S.Fast!.SecondsLeft is not null, "the clock is running now");
-        });
-
-        run("feud: a pass by the first player doesn't block the second player", () =>
-        {
-            var t = new FeudTable();
-            t.WinTheGame(0);
-            t.BeginFast();
-            t.FastTurn(-1, 1, 2, 3, 4);
-            Check.Ok(t.Game.StartFastClock(t.Emcee));
-            Check.Ok(t.Game.FastPick(t.Emcee, 0));
-        });
-
-        run("feud: the clock runs out, the emcee ends the turn, and anything unanswered scores nothing", () =>
-        {
-            var t = new FeudTable(secondSeconds: 0.2, firstSeconds: 0.2);
-            t.WinTheGame(0);
-            t.BeginFast();
-            Check.Ok(t.Game.StartFastClock(t.Emcee));
-            Check.Ok(t.Game.FastPick(t.Emcee, 0));
-            Check.Ok(t.Game.FastPick(t.Emcee, 1));
-            Thread.Sleep(250);
-            Check.Ok(t.Game.FastTimeUp());
-            Check.True(t.S.Fast!.TimeUp, "time is up");
-            Check.Fails(t.Game.FastTimeUp(), "buzzing twice");
+            Check.Ok(t.Game.StartFastTurn(t.Emcee));
+            Check.Ok(t.Game.FastType(t.Emcee, "one"));
+            Check.Ok(t.Game.FastType(t.Emcee, "two"));
             Check.Ok(t.Game.EndFastTurn(t.Emcee));
-            Check.Equal(FeudPhase.FastReady, t.S.Phase, "on to player two");
-            var one = t.S.Fast!.Entries[0];
-            Check.Equal(30, one[0].Points, "answered");
-            Check.Equal(25, one[1].Points, "answered");
-            Check.Equal("(no answer)", one[2].Text, "not reached");
-            Check.Equal(0, one[4].Points, "not reached");
+            Check.Equal(FeudPhase.FastReveal, t.S.Phase, "revealed");
+            Check.Equal("(no answer)", t.S.Fast!.Entries[0][4].Text, "not reached");
             Check.Fails(t.Game.EndFastTurn(t.Emcee), "ending a turn nobody is playing");
+            Check.Ok(t.Game.RevealNext(t.Emcee)); Check.Ok(t.Game.FastMatch(t.Emcee, 0));
+            Check.Ok(t.Game.RevealNext(t.Emcee)); Check.Ok(t.Game.FastMatch(t.Emcee, 0));
+            for (var i = 0; i < 3; i++) Check.Ok(t.Game.RevealNext(t.Emcee));
+            Check.Equal(60, t.S.Fast!.TotalShown, "two matched, three unreached");
         });
 
-        run("feud: the time-up call is ignored while there is time left", () =>
+        run("feud: both players, one reveal each, then the total and the verdict", () =>
         {
             var t = new FeudTable();
             t.WinTheGame(0);
             t.BeginFast();
-            Check.Ok(t.Game.StartFastClock(t.Emcee));
-            Check.Fails(t.Game.FastTimeUp(), "twenty seconds haven't passed");
-        });
-
-        run("feud: the second player has 25 seconds and answers the same five questions", () =>
-        {
-            var t = new FeudTable();
-            t.WinTheGame(0);
-            t.BeginFast();
-            t.FastTurn(0, 0, 0, 0, 0);
-            Check.Ok(t.Game.StartFastClock(t.Emcee));
-            Check.True(t.S.Fast!.SecondsLeft is > 24 and <= 25, "twenty-five seconds");
-            Check.Equal("Question 13", t.S.Fast!.QuestionText, "the same first question");
-        });
-
-        run("feud: the reveal is one tap at a time (answer, then its points), and the total builds as the points show", () =>
-        {
-            var t = new FeudTable();
-            t.WinTheGame(0);
-            t.BeginFast();
-            t.FastTurn(0, 1, 2, 3, 4);              // 30 + 25 + 20 + 12 + 8 = 95
-            t.FastTurn(1, 0, 3, 2, 5);              // 25 + 30 + 12 + 20 + 5 = 92
-            Check.Equal(FeudPhase.FastReveal, t.S.Phase, "both players are done");
-            Check.Equal(0, t.S.Fast!.TotalShown, "nothing is showing");
-            Check.True(t.S.Fast!.Entries.All(p => p.All(e => !e.ShowText && !e.ShowPoints)), "no text or points yet");
-
-            Check.Ok(t.Game.RevealNext(t.Emcee));
-            Check.True(t.S.Fast!.Entries[0][0].ShowText && !t.S.Fast!.Entries[0][0].ShowPoints, "first the answer");
-            Check.Equal(0, t.S.Fast!.TotalShown, "no points yet");
-            Check.Ok(t.Game.RevealNext(t.Emcee));
-            Check.True(t.S.Fast!.Entries[0][0].ShowPoints, "then its points");
-            Check.Equal(30, t.S.Fast!.TotalShown, "the total starts");
-            Check.True(!t.S.Fast!.Entries[0][1].ShowText, "the next answer waits");
-
-            for (var i = 0; i < 8; i++) Check.Ok(t.Game.RevealNext(t.Emcee));
-            Check.Equal(95, t.S.Fast!.TotalShown, "player one's five answers");
-            Check.True(t.S.Fast!.Entries[1].All(e => !e.ShowText), "player two hasn't started");
-            Check.Equal(FeudPhase.FastReveal, t.S.Phase, "not over");
-
-            for (var i = 0; i < 9; i++) Check.Ok(t.Game.RevealNext(t.Emcee));
-            Check.Equal(FeudPhase.FastReveal, t.S.Phase, "one tap to go");
-            Check.Ok(t.Game.RevealNext(t.Emcee));
+            t.FastPlayer([0, 1, 2, 3, 4], "a");               // 30 + 25 + 20 + 12 + 8 = 95
+            Check.Equal(FeudPhase.FastReady, t.S.Phase, "player two is up");
+            Check.Equal(95, t.S.Fast!.TotalShown, "player one's total is already on the board");
+            t.FastPlayer([1, 0, 3, 2, 5], "b");               // 25 + 30 + 12 + 20 + 5 = 92
             Check.Equal(FeudPhase.FastOver, t.S.Phase, "done");
             Check.Equal(187, t.S.Fast!.Total, "95 + 92");
             Check.Equal(187, t.S.Fast!.TotalShown, "all shown");
             Check.True(!t.S.Fast!.Won, "187 is under 200");
             Check.Fails(t.Game.RevealNext(t.Emcee), "nothing left to reveal");
-            Check.Fails(t.Game.RevealNext(Stranger), "a stranger revealing");
+            Check.Fails(t.Game.FastContinue(t.Emcee), "nothing left to continue");
         });
 
-        run("feud: 200 points or more wins Fast Money", () =>
+        run("feud: 200 points or more wins Fast Money, and 167 doesn't", () =>
         {
             var t = new FeudTable();
             t.WinTheGame(0);
             t.BeginFast();
-            t.FastTurn(0, 0, 0, 0, 0);              // 150
-            t.FastTurn(1, 1, 1, 1, 1);              // 125
-            for (var i = 0; i < 20; i++) Check.Ok(t.Game.RevealNext(t.Emcee));
-            Check.Equal(FeudPhase.FastOver, t.S.Phase, "done");
-            Check.Equal(275, t.S.Fast!.Total, "total");
-            Check.True(t.S.Fast!.Won, "a win");
-        });
-
-        run("feud: over 200 wins and 167 doesn't", () =>
-        {
-            var t = new FeudTable();
-            t.WinTheGame(0);
-            t.BeginFast();
-            t.FastTurn(0, 0, 0, 0, 3);              // 30*4 + 12 = 132
-            t.FastTurn(2, 2, 2, 2, 4);              // 20*4 + 8 = 88
-            for (var i = 0; i < 20; i++) Check.Ok(t.Game.RevealNext(t.Emcee));
+            t.FastPlayer([0, 0, 0, 0, 3], "a");               // 30*4 + 12 = 132
+            t.FastPlayer([2, 2, 2, 2, 4], "b");               // 20*4 + 8 = 88
             Check.Equal(220, t.S.Fast!.Total, "132 + 88");
-            Check.True(t.S.Fast!.Won, "over 200 is still a win");
+            Check.True(t.S.Fast!.Won, "over 200 is a win");
             var edge = new FeudTable();
             edge.WinTheGame(0);
             edge.BeginFast();
-            edge.FastTurn(0, 1, 2, 3, -1);          // 30 + 25 + 20 + 12 = 87
-            edge.FastTurn(1, 0, 4, 5, 3);           // 25 + 30 + 8 + 5 + 12 = 80 -> 167
-            for (var i = 0; i < 20; i++) Check.Ok(edge.Game.RevealNext(edge.Emcee));
+            edge.FastPlayer([0, 1, 2, 3, FeudTable.PassPick], "a");     // 30 + 25 + 20 + 12 = 87
+            edge.FastPlayer([1, 0, 4, 5, 3], "b");                      // 25 + 30 + 8 + 5 + 12 = 80
+            Check.Equal(167, edge.S.Fast!.Total, "87 + 80");
             Check.True(!edge.S.Fast!.Won, "167 is a loss");
         });
 
-        run("feud: undo works inside Fast Money, so a mis-tap can be taken back", () =>
+        run("feud: undo works inside Fast Money, typing and matching alike", () =>
         {
             var t = new FeudTable();
             t.WinTheGame(0);
             t.BeginFast();
-            Check.Ok(t.Game.StartFastClock(t.Emcee));
-            Check.Ok(t.Game.FastPick(t.Emcee, 3));
+            Check.Ok(t.Game.StartFastTurn(t.Emcee));
+            Check.Ok(t.Game.FastType(t.Emcee, "oops"));
             Check.Ok(t.Game.Undo(t.Emcee));
             Check.Equal(0, t.S.Fast!.Question, "back on question one");
             Check.True(!t.S.Fast!.Entries[0][0].Entered, "the answer is gone");
-            Check.Ok(t.Game.FastPick(t.Emcee, 0));
-            Check.Equal(30, t.S.Fast!.Entries[0][0].Points, "the right one");
+            for (var q = 0; q < FeudRules.FastQuestions; q++) Check.Ok(t.Game.FastType(t.Emcee, $"x{q}"));
+            Check.Ok(t.Game.RevealNext(t.Emcee));
+            Check.Ok(t.Game.FastMatch(t.Emcee, 3));
+            Check.Ok(t.Game.Undo(t.Emcee));
+            Check.Equal(0, t.S.Fast!.TotalShown, "the match is taken back");
+            Check.True(t.S.Fast!.Entries[0][0].ShowText && !t.S.Fast!.Entries[0][0].ShowPoints, "the answer is still up, awaiting its match");
+            Check.Ok(t.Game.FastMatch(t.Emcee, 0));
+            Check.Equal(30, t.S.Fast!.TotalShown, "the right one");
         });
 
         run("feud: the game never reuses a question, and every question it dealt is marked used", () =>
@@ -675,7 +672,6 @@ static class FeudChecks
             Check.Equal(17, t.Content.Used.Distinct().Count(), "all different");
             t.WinTheGame(0);
             t.BeginFast();
-            Check.Ok(t.Game.StartFastClock(t.Emcee));
             Check.True(t.S.Fast!.QuestionText != "Question 1", "Fast Money isn't a regular round's question");
         });
 
@@ -699,7 +695,7 @@ static class FeudChecks
             for (var seed = 0; seed < 40; seed++)
             {
                 var rng = new Random(seed);
-                var t = new FeudTable(seed: seed, firstSeconds: 0.01, secondSeconds: 0.01);
+                var t = new FeudTable(seed: seed);
                 for (var step = 0; step < 400; step++)
                 {
                     var token = rng.Next(10) == 0 ? Stranger : t.Emcee;
@@ -713,15 +709,16 @@ static class FeudChecks
                         case 7: t.Game.Choose(token, rng.Next(2) == 0); break;
                         case 8: t.Game.Continue(token); break;
                         case 9: t.Game.SkipQuestion(token); break;
-                        case 10: t.Game.BeginFastMoney(token); t.Game.StartFastClock(token); break;
-                        case 11: t.Game.FastPick(token, rng.Next(-1, 9)); break;
+                        case 10: t.Game.BeginFastMoney(token); t.Game.StartFastTurn(token); break;
+                        case 11: t.Game.FastMatch(token, rng.Next(-2, 9)); t.Game.RevealRemaining(token); break;
                         case 12: t.Game.FastType(token, rng.Next(3) == 0 ? "" : "q13 answer " + rng.Next(1, 8)); break;
                         case 13: t.Game.FastPass(token); t.Game.EndFastTurn(token); break;
-                        case 14: t.Game.RevealNext(token); t.Game.FastTimeUp(); break;
+                        case 14: t.Game.RevealNext(token); t.Game.FastContinue(token); break;
                         default: t.Game.Undo(token); break;
                     }
                     var s = t.S;
                     Check.True(s.Teams.All(x => x.Score >= 0), "scores never go negative");
+                    Check.True(s.Phase != FeudPhase.RoundOver || s.Teams.Sum(x => x.Score) >= s.Bank, "a won round has been paid");
                     Check.True(s.Strikes is >= 0 and <= FeudRules.StrikesAllowed, "strikes stay between 0 and 3");
                     Check.True(s.Answers.Count <= FeudRules.MaxAnswers, "never more than eight answers");
                     if (s.Fast is { } f) Check.True(f.TotalShown <= f.Total, "the total shown never exceeds the real total");

@@ -11,9 +11,9 @@ public enum FeudPhase
     Steal,         // three strikes: the other family gets one guess at stealing the bank
     RoundOver,     // the round has a winner and the whole board is showing; the points move when the emcee continues
     FastIntro,     // a family has 300: the emcee names the two players for Fast Money
-    FastReady,     // the player is at the mic; nothing is on the clock until the emcee starts it
-    FastPlay,      // 20 (or 25) seconds, five questions: the emcee types what the player says
-    FastReveal,    // both players are done; the emcee reveals the answers and the points one at a time
+    FastReady,     // the player is at the mic; the emcee reads question one and starts
+    FastPlay,      // five questions, no clock: the emcee types what the player says
+    FastReveal,    // the player is done; the emcee reveals what they said and taps the survey answer each one matches, one at a time
     FastOver       // the total is on the board and so is the verdict
 }
 
@@ -34,13 +34,9 @@ public sealed record FeudFastInfo(
     int Player,                                  // 0 or 1: whose turn it is (or whose turn comes next)
     int Question,                                // 0 to 4: the question being asked now
     string QuestionText,                         // for the emcee to read out; empty unless a turn is on
-    IReadOnlyList<FeudAnswerInfo> Board,         // the current question's survey answers, for the emcee to tap (empty on the TV's side of things)
+    IReadOnlyList<FeudAnswerInfo> Board,         // while the emcee is matching an answer: that question's survey answers (Revealed means the first player already got it)
     IReadOnlyList<IReadOnlyList<FeudFastEntryInfo>> Entries,   // [player][question]
-    double Seconds,
-    double? SecondsLeft,
-    string ClockKey,
-    bool TimeUp,
-    int RevealStep,
+    int RevealStep,                              // how many steps of the current player's reveal have happened, 0 to 10
     int TotalShown,
     int Total,
     int Goal,

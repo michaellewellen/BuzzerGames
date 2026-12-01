@@ -92,9 +92,14 @@
         case FeudPhase.RoundOver:
             <section class="card fd-e-card">
                 <h2>@Snapshot.Teams[Snapshot.RoundWinner].Name wins @Snapshot.Bank points</h2>
-                <p class="muted">The TV is celebrating and showing the rest of the board. Tap when you're ready to move on.</p>
+                <p class="muted">The points are already on their score. Show what was left on the board a tap at a time, bottom to top, then move on.</p>
             </section>
-            <button class="btn btn-start fd-e-big" @onclick="() => Do(Game.Continue(Token))">Next</button>
+            var left = Snapshot.Answers.Count(a => !a.Revealed);
+            @if (left > 0)
+            {
+                <button class="btn fd-e-big" @onclick="() => Do(Game.RevealRemaining(Token))">Reveal the next one up (@left left)</button>
+            }
+            <button class="btn btn-start fd-e-big" @onclick="() => Do(Game.Continue(Token))">Next round</button>
             <FeudAnswerList Snapshot="Snapshot" />
             break;
 
@@ -111,31 +116,25 @@
         case FeudPhase.FastReady when Snapshot.Fast is { } fast:
             <section class="card fd-e-card">
                 <h2>@fast.Players[fast.Player] is up</h2>
-                <p class="muted">@(fast.Player == 0 ? "Player 2 must not hear this." : $"Remind them: no repeating {fast.Players[0]}'s answers.") They get @fast.Seconds.ToString("0") seconds for five questions.</p>
+                <p class="muted">@(fast.Player == 0 ? "Player 2 must not hear this." : $"Remind them: no repeating {fast.Players[0]}'s answers.") Five questions, no clock: type as fast as you can.</p>
             </section>
             <section class="card fd-e-card">
                 <p class="fd-e-qno">Question 1 of @FeudRules.FastQuestions</p>
                 <h2>@fast.QuestionText</h2>
-                <p class="muted">Read it out, then start the clock.</p>
+                <p class="muted">Read it out, then tap Go.</p>
             </section>
-            <button class="btn btn-start fd-e-big" @onclick="() => Do(Game.StartFastClock(Token))">Start the clock</button>
+            <button class="btn btn-start fd-e-big" @onclick="() => Do(Game.StartFastTurn(Token))">Go</button>
             break;
 
         case FeudPhase.FastPlay when Snapshot.Fast is { } fast:
             <section class="card fd-e-card">
-                <p class="fd-e-qno">Question @(fast.Question + 1) of @FeudRules.FastQuestions · @fast.Players[fast.Player]@(fast.TimeUp ? " · TIME IS UP" : "")</p>
+                <p class="fd-e-qno">Question @(fast.Question + 1) of @FeudRules.FastQuestions · @fast.Players[fast.Player]</p>
                 <h2>@fast.QuestionText</h2>
             </section>
-            <p class="fd-e-hint">Type what they said, then tap the survey answer it counts as. The board shows their word and scores that answer's points. Typed and not on the list? Tap Enter for a miss.</p>
+            <p class="fd-e-hint">Type what they said and tap Enter. The survey answers come up when you reveal, and you pick the one it matches.</p>
             <div class="fd-e-type">
                 <input class="text-input" placeholder="What they said" maxlength="@FeudRules.AnswerMaxLength" @bind="_typed" @bind:event="oninput" @onkeydown="OnTypeKey" />
                 <button class="btn" @onclick="Type">Enter</button>
-            </div>
-            <div class="fd-e-list">
-                @foreach (var a in fast.Board)
-                {
-                    <button class="fd-e-ans" @onclick="() => Pick(a.Rank - 1)"><b>@a.Rank</b> @a.Text <em>@a.Points</em></button>
-                }
             </div>
             <button class="btn fd-e-strike" @onclick="() => Do(Game.FastBuzzer(Token))">BUZZER: try again</button>
             <div class="fd-e-pair">
@@ -149,11 +148,40 @@
             break;
 
         case FeudPhase.FastReveal when Snapshot.Fast is { } fast:
+            var row = Math.Min(fast.RevealStep / 2, FeudRules.FastQuestions - 1);
+            var matching = fast.Board.Count > 0;
+            var finished = fast.RevealStep >= FeudRules.FastQuestions * 2;
             <section class="card fd-e-card">
-                <h2>Reveal: @fast.TotalShown of @fast.Goal</h2>
-                <p class="muted">Each tap reveals one answer, then its points, one at a time. @(20 - fast.RevealStep) taps to go.</p>
+                <h2>@fast.Players[fast.Player]: @fast.TotalShown of @fast.Goal</h2>
+                @if (matching)
+                {
+                    <p class="fd-e-qno">Question @(row + 1)</p>
+                    <p>@fast.QuestionText</p>
+                    <p class="fd-e-hint">They said: <b>@fast.Entries[fast.Player][row].Text</b>. Tap the survey answer that matches, or the zero.</p>
+                }
+                else if (finished) { <p class="muted">All five are up.</p> }
+                else { <p class="muted">Question @(row + 1) of @FeudRules.FastQuestions. Show what they said first.</p> }
             </section>
-            <button class="btn btn-start fd-e-big" @onclick="() => Do(Game.RevealNext(Token))">Reveal next</button>
+            @if (matching)
+            {
+                var said = FeudContentRules.Normalize(fast.Entries[fast.Player][row].Text);
+                <div class="fd-e-list">
+                    @foreach (var a in fast.Board)
+                    {
+                        var exact = FeudContentRules.Normalize(a.Text) == said;
+                        <button class="fd-e-ans @(a.Revealed ? "done" : "")" disabled="@a.Revealed" @onclick="() => Do(Game.FastMatch(Token, a.Rank - 1))"><b>@a.Rank</b> @a.Text <em>@a.Points</em>@(exact ? " ✓ exact" : "")@(a.Revealed ? $" · {fast.Players[0]} got this" : "")</button>
+                    }
+                </div>
+                <button class="btn fd-e-strike" @onclick="() => Do(Game.FastMatch(Token, -1))">0 · no match</button>
+            }
+            else if (finished)
+            {
+                <button class="btn btn-start fd-e-big" @onclick="() => Do(Game.FastContinue(Token))">@(fast.Player == 0 ? $"Bring in {fast.Players[1]}" : "Add it all up")</button>
+            }
+            else
+            {
+                <button class="btn btn-start fd-e-big" @onclick="() => Do(Game.RevealNext(Token))">Reveal what they said</button>
+            }
             <FeudFastRecap Fast="fast" />
             break;
 
@@ -189,12 +217,6 @@
         FeudPhase.FastIntro or FeudPhase.FastReady or FeudPhase.FastPlay or FeudPhase.FastReveal or FeudPhase.FastOver => "Fast Money",
         _ => $"Round {Snapshot.Round}" + (Snapshot.Multiplier > 1 ? $" · ×{Snapshot.Multiplier}" : "")
     };
-
-    private void Pick(int index)
-    {
-        Do(Game.FastPick(Token, index, _typed));
-        if (_error is null) _typed = "";
-    }
 
     private void Do(Result result) => _error = result.Ok ? null : result.Error;
 

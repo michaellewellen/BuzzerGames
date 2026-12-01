@@ -11,8 +11,6 @@ public static class FeudRules
     public const int StrikesAllowed = 3;
     public const int FastQuestions = 5;
     public const int FastGoal = 200;
-    public const double FastSecondsFirst = 20;       // the first player
-    public const double FastSecondsSecond = 25;      // the second, who has had longer to think about it
     public const int BoardsPerGame = 17;             // up to 12 regular rounds plus the 5 for Fast Money
     public const int ShortBoardAnswers = 4;          // a board with this many answers or fewer is a short one, saved for the triple rounds
     public const int ShortBoardsPerGame = 3;         // short boards dealt per game: two triple rounds at most, plus a spare for a skip

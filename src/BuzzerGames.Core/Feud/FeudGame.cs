@@ -20,7 +20,7 @@ public sealed class FeudGame
     private const int Struck = -2;
     private const string NoAnswer = "(no answer)";
 
-    private sealed record FastEntry(string Text, int Points, int Index);
+    private sealed record FastEntry(string Text, int Points, int Index, bool Resolved);
 
     /// <summary>Everything that changes during play, so Undo can put it all back by swapping one object.</summary>
     private sealed class State
@@ -42,14 +42,13 @@ public sealed class FeudGame
         public int Control = None;
         public int Stealer = None;
         public int RoundWinner = None;
+        public int RoundPoints;                                 // what the round was worth, paid to the winner the moment it was won
 
         public int FastTeam = None;
         public string[] FastNames = ["Player 1", "Player 2"];
         public int FastPlayer;
         public int FastQ;
         public FastEntry?[] FastEntries = new FastEntry?[FeudRules.FastQuestions * 2];   // [player * 5 + question]
-        public DateTime? FastStartedUtc;
-        public bool FastTimeUp;
         public int FastBuzzes;
         public int FastStep;
 
@@ -75,21 +74,17 @@ public sealed class FeudGame
     private readonly object _gate = new();
     private readonly IFeudContent _content;
     private readonly Random _rng;
-    private readonly double _firstSeconds;
-    private readonly double _secondSeconds;
     private readonly List<State> _history = [];
     private Guid? _emceeToken;
     private IReadOnlyList<FeudBoard> _rounds = [];
     private IReadOnlyList<FeudBoard> _fast = [];
     private State _s = new();
 
-    public FeudGame(string code, IFeudContent content, Random? rng = null, double firstSeconds = FeudRules.FastSecondsFirst, double secondSeconds = FeudRules.FastSecondsSecond)
+    public FeudGame(string code, IFeudContent content, Random? rng = null)
     {
         Code = code;
         _content = content;
         _rng = rng ?? new Random();
-        _firstSeconds = firstSeconds;
-        _secondSeconds = secondSeconds;
         CreatedAtUtc = DateTime.UtcNow;
     }
 
@@ -167,6 +162,7 @@ public sealed class FeudGame
         _s.Control = None;
         _s.Stealer = None;
         _s.RoundWinner = None;
+        _s.RoundPoints = 0;
         _s.Phase = FeudPhase.RoundIntro;
         var label = FeudRules.MultiplierLabel(_s.Round);
         _s.Message = label.Length > 0 ? $"Round {_s.Round}: {label}!" : $"Round {_s.Round}.";
@@ -329,9 +325,23 @@ public sealed class FeudGame
     private void EndRound(int winner, string how)
     {
         _s.RoundWinner = winner;
+        _s.RoundPoints = Bank();                         // fixed now: answers revealed afterwards are for show and don't change the pot
+        _s.Scores[winner] += _s.RoundPoints;             // paid at once; no waiting for the celebration
         _s.Phase = FeudPhase.RoundOver;
-        _s.Message = $"{Name(winner)} {how} and wins {Bank()} points!";
+        _s.Message = $"{Name(winner)} {how} and wins {_s.RoundPoints} points!";
     }
+
+    /// <summary>After a round is won the emcee shows what was left on the board, one answer per tap, from the bottom up.</summary>
+    public Result RevealRemaining(Guid token) => Run(() =>
+    {
+        if (!IsEmcee(token)) return Result.Fail(NotEmcee);
+        if (_s.Phase != FeudPhase.RoundOver) return Result.Fail("The round isn't over yet.");
+        var index = Array.FindLastIndex(_s.Revealed, r => !r);
+        if (index < 0) return Result.Fail("Every answer is already up.");
+        Remember();
+        _s.Revealed[index] = true;
+        return Result.Success;
+    });
 
     /// <summary>Skips a question the emcee doesn't like, before anyone has scored on it.</summary>
     public Result SkipQuestion(Guid token) => Run(() =>
@@ -347,13 +357,12 @@ public sealed class FeudGame
         return Result.Success;
     });
 
-    /// <summary>The celebration is over: the round's points go to the winner, and the game moves on.</summary>
+    /// <summary>The celebration is over, and the game moves on. The round's points were paid when it was won.</summary>
     public Result Continue(Guid token) => Run(() =>
     {
         if (!IsEmcee(token)) return Result.Fail(NotEmcee);
         if (_s.Phase != FeudPhase.RoundOver) return Result.Fail("The round isn't over yet.");
         Remember();
-        _s.Scores[_s.RoundWinner] += Bank();
 
         var leader = _s.Scores[0] == _s.Scores[1] ? None : _s.Scores[0] > _s.Scores[1] ? 0 : 1;
         var someoneHasIt = leader >= 0 && _s.Scores[leader] >= FeudRules.WinScore;
@@ -380,8 +389,6 @@ public sealed class FeudGame
         _s.FastPlayer = 0;
         _s.FastQ = 0;
         _s.FastEntries = new FastEntry?[FeudRules.FastQuestions * 2];
-        _s.FastStartedUtc = null;
-        _s.FastTimeUp = false;
         _s.FastStep = 0;
         _s.Phase = FeudPhase.FastIntro;
         _s.Message = reached
@@ -406,46 +413,25 @@ public sealed class FeudGame
         if (_s.Phase != FeudPhase.FastIntro) return Result.Fail("Fast Money has already started.");
         Remember();
         _s.Phase = FeudPhase.FastReady;
-        _s.Message = $"{_s.FastNames[0]}, you have {_firstSeconds:0} seconds. Player 2 stays out of earshot!";
+        _s.Message = $"{_s.FastNames[0]}, step up! {_s.FastNames[1]} stays out of earshot.";
         return Result.Success;
     });
 
-    public Result StartFastClock(Guid token) => Run(() =>
+    /// <summary>The emcee has read the first question and is ready to take answers. There is no clock: he types as fast as the player talks.</summary>
+    public Result StartFastTurn(Guid token) => Run(() =>
     {
         if (!IsEmcee(token)) return Result.Fail(NotEmcee);
-        if (_s.Phase != FeudPhase.FastReady) return Result.Fail("The clock can't start now.");
+        if (_s.Phase != FeudPhase.FastReady) return Result.Fail("Nobody is up yet.");
         Remember();
         _s.Phase = FeudPhase.FastPlay;
         _s.FastQ = 0;
-        _s.FastStartedUtc = DateTime.UtcNow;
-        _s.FastTimeUp = false;
         _s.Message = $"{_s.FastNames[_s.FastPlayer]}: go!";
         return Result.Success;
     });
 
     /// <summary>
-    /// The emcee taps the survey answer that counts for what the player said. Points are that answer's; if <paramref name="said"/> is given it
-    /// is what goes on the board ("Sofa" counting as "Couch"), otherwise the survey answer's own wording is.
-    /// </summary>
-    public Result FastPick(Guid token, int index, string? said = null) => Run(() =>
-    {
-        if (!IsEmcee(token)) return Result.Fail(NotEmcee);
-        if (_s.Phase != FeudPhase.FastPlay) return Result.Fail("Nobody is playing right now.");
-        var board = _fast[_s.FastQ];
-        if (index < 0 || index >= board.Answers.Count) return Result.Fail("There's no such answer.");
-        var answer = board.Answers[index];
-        var spoken = Clean(said, FeudRules.AnswerMaxLength);
-        var text = spoken.Length > 0 ? spoken : answer.Text;
-        var dup = FastDuplicate(text, index);
-        if (dup is not null) return Result.Fail(dup);
-        Remember();
-        RecordFast(new FastEntry(text, answer.Points, index));
-        return Result.Success;
-    });
-
-    /// <summary>
-    /// The emcee typed what the player said and no survey answer was tapped. An exact match with a survey answer scores its points; anything else
-    /// is a miss (the emcee taps the answer it counts as when it's close enough).
+    /// The emcee types what the player said. Nothing is scored yet: when the answers are revealed he taps the survey answer each one counts as
+    /// (or the zero), so "Potato" can count for "Potatoes".
     /// </summary>
     public Result FastType(Guid token, string? text) => Run(() =>
     {
@@ -453,20 +439,16 @@ public sealed class FeudGame
         if (_s.Phase != FeudPhase.FastPlay) return Result.Fail("Nobody is playing right now.");
         var clean = Clean(text, FeudRules.AnswerMaxLength);
         if (clean.Length == 0) return Result.Fail("Type what they said, or tap Pass.");
-
-        var board = _fast[_s.FastQ];
-        var key = FeudContentRules.Normalize(clean);
-        var match = board.Answers.Select((a, i) => (a, i)).FirstOrDefault(x => FeudContentRules.Normalize(x.a.Text) == key);
-        var dup = FastDuplicate(clean, match.a is null ? None : match.i);
+        var dup = FastDuplicate(clean);
         if (dup is not null) return Result.Fail(dup);
         Remember();
-        RecordFast(match.a is null ? new FastEntry(clean, 0, None) : new FastEntry(clean, match.a.Points, match.i));
+        RecordFast(new FastEntry(clean, 0, None, false));
         return Result.Success;
     });
 
     /// <summary>
     /// The emcee decides an answer isn't acceptable (a repeat, a non-answer) and hits the buzzer: the TV makes the noise and nothing is recorded,
-    /// so the player is asked again and the clock keeps running.
+    /// so the player is asked again.
     /// </summary>
     public Result FastBuzzer(Guid token) => Run(() =>
     {
@@ -482,21 +464,19 @@ public sealed class FeudGame
         if (!IsEmcee(token)) return Result.Fail(NotEmcee);
         if (_s.Phase != FeudPhase.FastPlay) return Result.Fail("Nobody is playing right now.");
         Remember();
-        RecordFast(new FastEntry(NoAnswer, 0, None));
+        RecordFast(new FastEntry(NoAnswer, 0, None, true));
         return Result.Success;
     });
 
-    /// <summary>The second player can't say what the first said, or anything that counts as the same survey answer.</summary>
-    private string? FastDuplicate(string text, int index)
+    /// <summary>The second player can't say what the first said, word for word. (Same survey answer in other words is for the emcee to catch.)</summary>
+    private string? FastDuplicate(string text)
     {
         if (_s.FastPlayer != 1) return null;
         var first = _s.FastEntries[_s.FastQ];
         if (first is null || first.Text == NoAnswer) return null;
-        if (FeudContentRules.Normalize(first.Text) == FeudContentRules.Normalize(text))
-            return $"\"{first.Text}\" was already said. Ask for another answer.";
-        if (index >= 0 && first.Index == index)
-            return $"That counts as the same survey answer as \"{first.Text}\". Ask for another answer.";
-        return null;
+        return FeudContentRules.Normalize(first.Text) == FeudContentRules.Normalize(text)
+            ? $"\"{first.Text}\" was already said. Ask for another answer."
+            : null;
     }
 
     private void RecordFast(FastEntry entry)
@@ -507,7 +487,7 @@ public sealed class FeudGame
         else _s.Message = $"Question {_s.FastQ + 1}.";
     }
 
-    /// <summary>Ends the player's turn early or after the buzzer: whatever hasn't been answered scores nothing.</summary>
+    /// <summary>Ends the player's turn early: whatever hasn't been answered scores nothing.</summary>
     public Result EndFastTurn(Guid token) => Run(() =>
     {
         if (!IsEmcee(token)) return Result.Fail(NotEmcee);
@@ -517,52 +497,75 @@ public sealed class FeudGame
         return Result.Success;
     });
 
+    /// <summary>The player is done: their answers are revealed right now, before the next player comes in.</summary>
     private void FinishFastTurn()
     {
         for (var q = 0; q < FeudRules.FastQuestions; q++)
         {
             var i = _s.FastPlayer * FeudRules.FastQuestions + q;
-            _s.FastEntries[i] ??= new FastEntry(NoAnswer, 0, None);
+            _s.FastEntries[i] ??= new FastEntry(NoAnswer, 0, None, true);
         }
-        _s.FastStartedUtc = null;
-        _s.FastTimeUp = false;
-
-        if (_s.FastPlayer == 0)
-        {
-            _s.FastPlayer = 1;
-            _s.FastQ = 0;
-            _s.Phase = FeudPhase.FastReady;
-            _s.Message = $"Bring in {_s.FastNames[1]}: {_secondSeconds:0} seconds, and no repeating {_s.FastNames[0]}'s answers.";
-        }
-        else
-        {
-            _s.Phase = FeudPhase.FastReveal;
-            _s.FastStep = 0;
-            _s.Message = "Let's see what we've got!";
-        }
+        _s.Phase = FeudPhase.FastReveal;
+        _s.FastStep = 0;
+        _s.Message = $"Let's see what {_s.FastNames[_s.FastPlayer]} got!";
     }
 
-    /// <summary>The TV reports the clock has run out. Cosmetic: the buzzer sounds and the emcee decides whether a last answer counts.</summary>
-    public Result FastTimeUp() => Run(() =>
-    {
-        if (_s.Phase != FeudPhase.FastPlay || _s.FastTimeUp || _s.FastStartedUtc is not { } started) return Result.Fail("The clock isn't running.");
-        var seconds = _s.FastPlayer == 0 ? _firstSeconds : _secondSeconds;
-        if (Elapsed(started) < seconds - Math.Min(0.25, seconds / 4)) return Result.Fail("There's still time.");
-        _s.FastTimeUp = true;
-        _s.Message = "Time!";
-        return Result.Success;
-    });
+    /// <summary>The reveal goes one question at a time: each has a step that shows what the player said and a step that scores it.</summary>
+    private const int RevealSteps = FeudRules.FastQuestions * 2;
 
-    /// <summary>One tap reveals one thing: a player's answer, then its points, then the next answer. At the end the total is on the board.</summary>
+    private FastEntry? RevealEntry(int step) => _s.FastEntries[_s.FastPlayer * FeudRules.FastQuestions + step / 2];
+
+    /// <summary>Step one of a question: show what the player said. A pass has nothing to match, so it shows its zero at once.</summary>
     public Result RevealNext(Guid token) => Run(() =>
     {
         if (!IsEmcee(token)) return Result.Fail(NotEmcee);
         if (_s.Phase != FeudPhase.FastReveal) return Result.Fail("There's nothing to reveal.");
+        if (_s.FastStep >= RevealSteps) return Result.Fail("That player is done. Move on.");
+        if (_s.FastStep % 2 == 1) return Result.Fail("Tap the survey answer it matches first, or the zero.");
         Remember();
+        var entry = RevealEntry(_s.FastStep)!;
+        if (entry.Text == NoAnswer) { _s.FastStep += 2; _s.Message = "Zero."; }
+        else { _s.FastStep++; _s.Message = $"{entry.Text}…"; }
+        return Result.Success;
+    });
+
+    /// <summary>
+    /// Step two: the emcee taps the survey answer what the player said counts as (an index), or -1 for no match. The points come from that
+    /// answer. The second player can't count for the same survey answer the first one did.
+    /// </summary>
+    public Result FastMatch(Guid token, int index) => Run(() =>
+    {
+        if (!IsEmcee(token)) return Result.Fail(NotEmcee);
+        if (_s.Phase != FeudPhase.FastReveal || _s.FastStep >= RevealSteps || _s.FastStep % 2 == 0) return Result.Fail("Reveal what they said first.");
+        var q = _s.FastStep / 2;
+        var board = _fast[q];
+        if (index < -1 || index >= board.Answers.Count) return Result.Fail("There's no such answer.");
+        var entry = RevealEntry(_s.FastStep)!;
+        if (index >= 0 && _s.FastPlayer == 1 && _s.FastEntries[q] is { Resolved: true, Index: var used } && used == index)
+            return Result.Fail($"{_s.FastNames[0]} already got that one. Ask for another answer, or tap the zero.");
+        Remember();
+        var points = index < 0 ? 0 : board.Answers[index].Points;
+        _s.FastEntries[_s.FastPlayer * FeudRules.FastQuestions + q] = entry with { Points = points, Index = index < 0 ? None : index, Resolved = true };
         _s.FastStep++;
-        var step = _s.FastStep;
-        var last = step >= RevealSteps;
-        if (last)
+        _s.Message = points > 0 ? $"{points}!" : "Zero.";
+        return Result.Success;
+    });
+
+    /// <summary>The player's answers are all up: the next player comes in, or the whole thing is added up.</summary>
+    public Result FastContinue(Guid token) => Run(() =>
+    {
+        if (!IsEmcee(token)) return Result.Fail(NotEmcee);
+        if (_s.Phase != FeudPhase.FastReveal || _s.FastStep < RevealSteps) return Result.Fail("There are answers still to reveal.");
+        Remember();
+        if (_s.FastPlayer == 0)
+        {
+            _s.FastPlayer = 1;
+            _s.FastQ = 0;
+            _s.FastStep = 0;
+            _s.Phase = FeudPhase.FastReady;
+            _s.Message = $"Bring in {_s.FastNames[1]}, and no repeating {_s.FastNames[0]}'s answers.";
+        }
+        else
         {
             _s.Phase = FeudPhase.FastOver;
             var total = FastTotal();
@@ -570,27 +573,25 @@ public sealed class FeudGame
                 ? $"{total} points! {Name(_s.FastTeam)} wins the big prize!"
                 : $"{total} points. So close, but {Name(_s.FastTeam)} fell short of {FeudRules.FastGoal}.";
         }
-        else
-        {
-            var p = (step - 1) / 10;
-            var row = ((step - 1) % 10) / 2;
-            var stage = (step - 1) % 2;
-            var entry = _s.FastEntries[p * FeudRules.FastQuestions + row];
-            _s.Message = stage == 0 ? $"{entry!.Text}…" : (entry!.Points > 0 ? $"{entry.Points}!" : "Zero.");
-        }
         return Result.Success;
     });
 
-    private const int RevealSteps = FeudRules.FastQuestions * 2 * 2;
+    private int FastTotal() => _s.FastEntries.Sum(e => e is { Resolved: true } ? e.Points : 0);
 
-    private int FastTotal() => _s.FastEntries.Sum(e => e?.Points ?? 0);
-
-    /// <summary>Total of what has been fully revealed so far (answer and points both showing).</summary>
+    /// <summary>Total of what has been fully revealed so far.</summary>
     private int FastTotalShown() => _s.FastEntries.Select((e, i) => (e, i)).Sum(x => x.e is not null && PointsShown(x.i) ? x.e.Points : 0);
 
-    private bool TextShown(int i) => _s.Phase is FeudPhase.FastOver || (_s.Phase == FeudPhase.FastReveal && _s.FastStep >= RowStart(i) + 1);
-    private bool PointsShown(int i) => _s.Phase is FeudPhase.FastOver || (_s.Phase == FeudPhase.FastReveal && _s.FastStep >= RowStart(i) + 2);
-    private static int RowStart(int i) => (i / FeudRules.FastQuestions) * 10 + (i % FeudRules.FastQuestions) * 2;
+    private bool TextShown(int i) => Shown(i, 1);
+    private bool PointsShown(int i) => Shown(i, 2);
+
+    /// <summary>Has a row got <paramref name="stage"/> steps in? Players who've been revealed are all up; the one being revealed is shown step by step.</summary>
+    private bool Shown(int i, int stage)
+    {
+        var player = i / FeudRules.FastQuestions;
+        var q = i % FeudRules.FastQuestions;
+        if (_s.Phase == FeudPhase.FastOver || (_s.Phase is FeudPhase.FastReady or FeudPhase.FastPlay or FeudPhase.FastReveal && player < _s.FastPlayer)) return true;
+        return _s.Phase == FeudPhase.FastReveal && player == _s.FastPlayer && _s.FastStep >= q * 2 + stage;
+    }
 
     // ---- Undo ----------------------------------------------------------------------------
 
@@ -629,7 +630,7 @@ public sealed class FeudGame
                 Enumerable.Range(0, FeudRules.Teams).Select(i => new FeudTeamInfo(i, s.Names[i], s.Scores[i])).ToList(),
                 s.Round, FeudRules.Multiplier(s.Round),
                 board is null ? "" : board.Question,
-                answers, inRound ? Bank() : 0, s.Strikes, s.StrikeEvents, s.Turn, s.Control, s.FaceWinner, s.Stealer, s.RoundWinner,
+                answers, !inRound ? 0 : s.Phase == FeudPhase.RoundOver ? s.RoundPoints : Bank(), s.Strikes, s.StrikeEvents, s.Turn, s.Control, s.FaceWinner, s.Stealer, s.RoundWinner,
                 FastInfo(), s.Message, _history.Count > 0 && s.Phase != FeudPhase.Lobby);
         }
     }
@@ -639,10 +640,10 @@ public sealed class FeudGame
         var s = _s;
         if (s.Phase is not (FeudPhase.FastIntro or FeudPhase.FastReady or FeudPhase.FastPlay or FeudPhase.FastReveal or FeudPhase.FastOver)) return null;
 
-        var seconds = s.FastPlayer == 0 ? _firstSeconds : _secondSeconds;
-        double? left = s.Phase == FeudPhase.FastPlay && s.FastStartedUtc is { } started ? Math.Max(0, seconds - Elapsed(started)) : null;
         var playing = s.Phase == FeudPhase.FastPlay && s.FastQ < FeudRules.FastQuestions;
-        var ready = s.Phase == FeudPhase.FastReady && s.FastQ < FeudRules.FastQuestions;   // the emcee reads question one before starting the clock
+        var ready = s.Phase == FeudPhase.FastReady && s.FastQ < FeudRules.FastQuestions;   // the emcee reads question one before taking answers
+        var matching = s.Phase == FeudPhase.FastReveal && s.FastStep < RevealSteps && s.FastStep % 2 == 1;   // a row's answer is up and needs its match
+        var matchRow = matching ? s.FastStep / 2 : -1;
         var entries = Enumerable.Range(0, 2).Select(p => (IReadOnlyList<FeudFastEntryInfo>)Enumerable.Range(0, FeudRules.FastQuestions).Select(q =>
         {
             var i = p * FeudRules.FastQuestions + q;
@@ -650,16 +651,21 @@ public sealed class FeudGame
             return new FeudFastEntryInfo(e is not null, e?.Text ?? "", e?.Points ?? 0, TextShown(i), PointsShown(i));
         }).ToList()).ToList();
 
-        IReadOnlyList<FeudAnswerInfo> boardInfo = playing
-            ? _fast[s.FastQ].Answers.Select((a, i) => new FeudAnswerInfo(i + 1, false, a.Text, a.Points)).ToList()
+        // While the emcee is matching an answer, he gets that question's survey answers (the ones the first player already got are marked taken).
+        IReadOnlyList<FeudAnswerInfo> boardInfo = matching
+            ? _fast[matchRow].Answers.Select((a, i) => new FeudAnswerInfo(i + 1,
+                s.FastPlayer == 1 && s.FastEntries[matchRow] is { Resolved: true, Index: var used } && used == i, a.Text, a.Points)).ToList()
             : [];
         var total = FastTotal();
+        var question = playing || ready ? _fast[s.FastQ].Question : matching ? _fast[matchRow].Question : "";
         return new FeudFastInfo(
-            s.FastTeam, s.FastNames, s.FastPlayer, s.FastQ, playing || ready ? _fast[s.FastQ].Question : "", boardInfo, entries,
-            seconds, left, s.FastStartedUtc?.Ticks.ToString() ?? "", s.FastTimeUp,
-            s.FastStep, s.Phase is FeudPhase.FastReveal or FeudPhase.FastOver ? FastTotalShown() : 0, total, FeudRules.FastGoal,
+            s.FastTeam, s.FastNames, s.FastPlayer, matching ? matchRow : s.FastQ, question, boardInfo, entries,
+            s.FastStep, s.Phase is FeudPhase.FastReveal or FeudPhase.FastOver ? FastTotalShown() : FastTotalShownBefore(), total, FeudRules.FastGoal,
             s.Phase == FeudPhase.FastOver && total >= FeudRules.FastGoal, s.FastBuzzes);
     }
+
+    /// <summary>The running total while the second player is up: the first player's points are already on the board.</summary>
+    private int FastTotalShownBefore() => _s.Phase is FeudPhase.FastReady or FeudPhase.FastPlay ? FastTotalShown() : 0;
 
     // ---- Plumbing ------------------------------------------------------------------------
 

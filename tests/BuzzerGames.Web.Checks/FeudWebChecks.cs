@@ -67,6 +67,47 @@ static class FeudWebChecks
             Check.Equal(1, Render.Count(html, "fd-slot  open"), "one slid open");
         });
 
+        run("feud tv and emcee: after a win the rest of the board stays hidden until the emcee reveals it, bottom first", () =>
+        {
+            var (game, emcee) = New();
+            game.ReadQuestion(emcee);
+            Check.Ok(game.Buzz(0));
+            Check.Ok(game.Right(emcee, 0));
+            Check.Ok(game.Choose(emcee, true));
+            Check.Ok(game.Strike(emcee)); Check.Ok(game.Strike(emcee)); Check.Ok(game.Strike(emcee));
+            Check.Ok(game.Strike(emcee));
+            Check.Equal(FeudPhase.RoundOver, game.Snapshot().Phase, "round over");
+            var html = Tv(game);
+            Check.True(!Render.Has(html, "Q1 answer 6") && !Render.Has(html, "Q1 answer 2"), "the TV isn't dumping the board");
+            Check.True(Render.Has(Emcee(game, emcee), "Reveal the next one up"), "the emcee has the button");
+            Check.Ok(game.RevealRemaining(emcee));
+            html = Tv(game);
+            Check.True(Render.Has(html, "Q1 answer 6") && !Render.Has(html, "Q1 answer 5"), "the bottom one came up first");
+        });
+
+        run("feud fast money: the TV only gets what the player said after the reveal, and the emcee gets the survey answers to match", () =>
+        {
+            var (game, emcee) = New();
+            for (var guard = 0; guard < 12 && game.Phase != FeudPhase.FastIntro; guard++)
+            {
+                var s = game.Snapshot();
+                game.ReadQuestion(emcee); game.Buzz(0); game.Right(emcee, 0); game.Choose(emcee, true);
+                for (var i = 1; i < game.Snapshot().Answers.Count; i++) game.Right(emcee, i);
+                game.Continue(emcee);
+            }
+            Check.Equal(FeudPhase.FastIntro, game.Phase, "fast money");
+            Check.Ok(game.BeginFastMoney(emcee)); Check.Ok(game.StartFastTurn(emcee));
+            for (var q = 0; q < FeudRules.FastQuestions; q++) Check.Ok(game.FastType(emcee, $"Potato{q}"));
+            Check.True(!Render.Has(Tv(game), "Potato0"), "the TV doesn't know yet");
+            Check.Ok(game.RevealNext(emcee));
+            var tv = Tv(game);
+            Check.True(Render.Has(tv, "Potato0") && !Render.Has(tv, "Potato1"), "just the one answer is up");
+            Check.True(!Render.Has(tv, "Q13 answer"), "the TV never gets survey answers");
+            var e = Emcee(game, emcee);
+            Check.True(Render.Has(e, "Q13 answer 1") && Render.Has(e, "no match"), "the emcee has the survey answers and the zero");
+            Dump("fast-match", e);
+        });
+
         run("feud emcee: sees every answer, and the revealed one is disabled", () =>
         {
             var (game, emcee) = New();
