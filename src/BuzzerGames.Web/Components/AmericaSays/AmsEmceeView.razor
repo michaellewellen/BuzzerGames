@@ -10,7 +10,7 @@
 
     <div class="as-e-status">
         <p>@Status</p>
-        @if (Snapshot.Phase is AmsPhase.Ready or AmsPhase.Peek or AmsPhase.Playing or AmsPhase.BonusReady or AmsPhase.BonusPeek or AmsPhase.BonusPlay)
+        @if (Snapshot.Phase is AmsPhase.Ready or AmsPhase.Peek or AmsPhase.Playing or AmsPhase.BonusReady or AmsPhase.BonusPeek or AmsPhase.BonusPlay or AmsPhase.BonusSolved)
         {
             <AmsClock Game="Game" Snapshot="Snapshot" />
         }
@@ -59,7 +59,7 @@
             </div>
             @if (Snapshot.Bonus is { CanPass: true })
             {
-                <button class="btn" @onclick="() => Do(g => g.Pass(Token))">Pass this one (only once)</button>
+                <button class="btn" @onclick="() => Do(g => g.Pass(Token))">Stop the clock and skip (their one pass)</button>
             }
             <button class="btn btn-quiet" @onclick="() => Do(g => g.PauseClock(Token))">@(Snapshot.ClockRunning ? "Pause" : "Resume the clock")</button>
             break;
@@ -111,8 +111,13 @@
             break;
 
         case AmsPhase.BonusPeek:
-            <p class="muted">It's on the TV. Read it, then start the clock.</p>
+            <p class="muted">It's on the TV and the clock is stopped. Read it, then start the clock.</p>
             <button class="btn btn-start" @onclick="() => Do(g => g.StartClock(Token))">START THE CLOCK</button>
+            break;
+
+        case AmsPhase.BonusSolved:
+            <p class="muted">Got it! The clock is stopped. Cheer them on.</p>
+            <button class="btn btn-start" @onclick="() => Do(g => g.NextBonus(Token))">Show the next puzzle</button>
             break;
 
         case AmsPhase.BonusOver:
@@ -160,7 +165,8 @@
                 AmsPhase.Ready or AmsPhase.Peek => $"Round {Snapshot.Round}: {team} is up",
                 AmsPhase.Playing => $"{team}, player {Snapshot.Player}",
                 AmsPhase.Steal => $"STEAL: {Snapshot.Teams[1 - Snapshot.Team]}, no clock",
-                AmsPhase.BonusReady or AmsPhase.BonusPeek => $"Bonus round: {team}",
+                AmsPhase.BonusReady => $"Bonus round: {team}",
+                AmsPhase.BonusPeek or AmsPhase.BonusSolved => $"Puzzle {Snapshot.Bonus!.Puzzle + 1} of 4",
                 AmsPhase.BonusPlay => $"Puzzle {Snapshot.Bonus!.Puzzle + 1} of 4, player {Snapshot.Player}",
                 _ => Snapshot.Message ?? ""
             };

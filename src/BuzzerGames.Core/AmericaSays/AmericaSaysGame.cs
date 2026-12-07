@@ -425,23 +425,36 @@ public sealed class AmericaSaysGame
             _s.Message = null;
             return Result.Success;
         }
-        var got = string.Join(", ", _s.Bonus[at].Answers.Take(Needed(at)));
-
-        // On to the next unsolved puzzle; the passed one waits until the others are done.
-        var next = Enumerable.Range(0, AmericaSaysRules.BonusPuzzles).Where(i => !Solved(i)).OrderBy(i => i == _s.Passed).ThenBy(i => i).Cast<int?>().FirstOrDefault();
-        if (next is null)
+        // The clock stops the moment a puzzle is finished.
+        StopClock();
+        if (NextUnsolved() is null)
         {
-            StopClock();
             _s.Phase = AmsPhase.BonusOver;
             _s.Message = $"All ten! {_s.Names[_s.Team]} wins ${AmericaSaysRules.BonusPrize:N0}!";
         }
         else
         {
-            GoToBonus(next.Value);
-            _s.Message = $"Got it: {got}!";     // the board has already moved on, so say what they got
+            _s.Phase = AmsPhase.BonusSolved;
+            _s.Message = "Got it!";
         }
         return Result.Success;
     }
+
+    /// <summary>The next puzzle still to solve, in order, with the passed one left until the others are done.</summary>
+    private int? NextUnsolved() => Enumerable.Range(0, AmericaSaysRules.BonusPuzzles)
+        .Where(i => !Solved(i)).OrderBy(i => i == _s.Passed).ThenBy(i => i).Cast<int?>().FirstOrDefault();
+
+    /// <summary>After a solved puzzle, put the next one up for a look. The clock stays stopped.</summary>
+    public Result NextBonus(Guid token) => Run(() =>
+    {
+        if (!IsEmcee(token)) return Result.Fail(NotEmcee);
+        if (_s.Phase != AmsPhase.BonusSolved || NextUnsolved() is not { } next) return Result.Fail("There's no next puzzle waiting.");
+        Remember();
+        GoToBonus(next);
+        _s.Phase = AmsPhase.BonusPeek;
+        _s.Message = null;
+        return Result.Success;
+    });
 
     private void GoToBonus(int puzzle)
     {
@@ -459,7 +472,11 @@ public sealed class AmericaSaysGame
         Remember();
         _s.PassUsed = true;
         _s.Passed = _s.BonusAt;
+        // Their one stop of the clock: the next puzzle goes up for a look, and waits.
+        StopClock();
         GoToBonus(_s.BonusAt + 1);
+        _s.Phase = AmsPhase.BonusPeek;
+        _s.Message = null;
         return Result.Success;
     });
 
@@ -546,7 +563,7 @@ public sealed class AmericaSaysGame
         lock (_gate)
         {
             var s = _s;
-            var bonus = s.Phase is AmsPhase.BonusReady or AmsPhase.BonusPeek or AmsPhase.BonusPlay or AmsPhase.BonusOver;
+            var bonus = s.Phase is AmsPhase.BonusReady or AmsPhase.BonusPeek or AmsPhase.BonusPlay or AmsPhase.BonusSolved or AmsPhase.BonusOver;
             var question = "";
             IReadOnlyList<AmsSlot> slots = [];
             if (bonus)

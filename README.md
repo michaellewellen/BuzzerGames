@@ -195,7 +195,7 @@ On your own computer neither variable is needed: pictures go in a `floor-data` f
 - **Turns:** the TV shows PLAYER 1 to 4. "Wrong, next player" moves it along. "Out of turn" takes 5 seconds.
 - **Steal:** when time runs out the other team guesses, untimed, until its first miss. "Beat the buzzer" credits an answer that was said in time but tapped late. Afterward the emcee taps the missed answers to reveal them one at a time (a lost bonus round works the same way).
 - **Tie:** one question, first letter of the top answer; left or right mouse button on the TV buzzes. A miss gives the game to the other team.
-- **Bonus:** the first puzzle goes up for a look before the clock starts. 60 seconds, four puzzles wanting the top 1, 2, 3 and 4 answers, one pass on the first three. All ten wins $15,000.
+- **Bonus:** every puzzle goes up for a look with the clock stopped, and the emcee starts it. Finishing a puzzle stops the clock; the emcee then shows the next one. The pass also stops the clock. 60 seconds, four puzzles wanting the top 1, 2, 3 and 4 answers, one pass on the first three. All ten wins $15,000.
 - **Puzzles** are added at `/america-says/questions` (admin passcode), one at a time or pasted: `level | question | seven answers`, most popular first. Level matches the round. Bonus puzzles are `B | question | one to four answers`. The bank starts empty; "Load practice puzzles" adds a few to try the game with.
 
 ## How a Wheel of Fortune game works

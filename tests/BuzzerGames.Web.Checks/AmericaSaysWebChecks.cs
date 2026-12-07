@@ -66,7 +66,7 @@ static class AmericaSaysWebChecks
             Check.True(Render.Has(tie, "Question 7") && !Render.Has(tie, "Xv1"), "question and first letter only");
             t.Game.Buzz(0);
             t.Game.JudgeTiebreaker(t.Emcee, true);
-            t.Go(); t.Tap(0); t.Tap(0); t.Tap(1); t.Tap(0);
+            t.Go(); t.Tap(0); t.Go(); t.Tap(0); t.Tap(1); t.Go(); t.Tap(0);
             var bonus = Tv(t.Game);
             Dump("tv-bonus", bonus);
             Check.True(Render.Has(bonus, "BONUS ROUND") && !Render.Has(bonus, "Xv2"), "hidden answers stay hidden");

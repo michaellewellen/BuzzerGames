@@ -36,6 +36,7 @@ static class AmericaSaysChecks
         public void Go()
         {
             if (Game.Phase is AmsPhase.Ready or AmsPhase.BonusReady) Check.Ok(Game.ShowPuzzle(Emcee));
+            if (Game.Phase == AmsPhase.BonusSolved) Check.Ok(Game.NextBonus(Emcee));
             Check.Ok(Game.StartClock(Emcee));
         }
         public void TimeOut() { Wait(61); Check.Ok(Game.TimeUp()); }
@@ -123,7 +124,7 @@ static class AmericaSaysChecks
             var t = new Table();
             t.MainGame(3, 1);
             t.Go(); t.Tap(0);                  // solves puzzle 1
-            t.Tap(1);                          // half of puzzle 2
+            t.Go(); t.Tap(1);                          // half of puzzle 2
             Check.True(!t.Game.Reveal(t.Emcee, 0).Ok, "not while the clock runs");
             t.TimeOut();
             Check.True(!t.S.Slots[0].Revealed && t.S.Slots[1].Revealed, "nothing shows by itself");
@@ -167,6 +168,19 @@ static class AmericaSaysChecks
             Check.True(!t.Game.Correct(t.Emcee, 0, AmsPhase.BonusPeek).Ok && !t.Game.Pass(t.Emcee).Ok, "nothing counts yet");
             Check.Ok(t.Game.StartClock(t.Emcee));
             Check.True(t.S.Phase == AmsPhase.BonusPlay && t.S.ClockRunning, "away they go");
+        });
+
+        run("america says: undoing the solving tap brings the puzzle back with the clock paused where it was", () =>
+        {
+            var t = new Table();
+            t.MainGame(3, 1);
+            t.Go(); t.Wait(8); t.Tap(0);
+            t.Wait(30);
+            Check.Ok(t.Game.Undo(t.Emcee));
+            Check.True(t.S.Phase == AmsPhase.BonusPlay && !t.S.ClockRunning && t.S.SecondsLeft == 52, "no time lost to the mistake");
+            Check.True(!t.S.Slots[0].Revealed, "the tap is off");
+            Check.Ok(t.Game.PauseClock(t.Emcee));
+            Check.True(t.S.ClockRunning, "resume");
         });
 
         run("america says: stealing everything left ends the turn with no clear bonus", () =>
@@ -250,14 +264,27 @@ static class AmericaSaysChecks
             Check.Equal(0, t.S.Team, "Team A led");
             t.Go();
             Check.Equal(1, t.S.Slots.Count, "puzzle one wants one answer");
+            t.Wait(5);
             t.Tap(0);
-            Check.Equal(2, t.S.Slots.Count, "puzzle two wants two");
+            t.Wait(100);
+            Check.True(t.S.Phase == AmsPhase.BonusSolved && !t.S.ClockRunning && t.S.SecondsLeft == 55, "the clock stops on the solve");
+            Check.True(t.S.Slots.Count == 1 && t.S.Slots[0].Revealed, "the solved puzzle stays up for the cheering");
+            Check.Fails(t.Game.StartClock(t.Emcee), "next puzzle first");
+            Check.Ok(t.Game.NextBonus(t.Emcee));
+            t.Wait(100);
+            Check.True(t.S.Phase == AmsPhase.BonusPeek && t.S.SecondsLeft == 55 && t.S.Slots.Count == 2, "a look at puzzle two, clock still stopped");
+            t.Go();
+            t.Wait(5);
             Check.Ok(t.Game.Pass(t.Emcee));
-            Check.Equal(3, t.S.Slots.Count, "on to puzzle three");
+            t.Wait(100);
+            Check.True(t.S.Phase == AmsPhase.BonusPeek && t.S.SecondsLeft == 50 && t.S.Slots.Count == 3, "the pass stops the clock and shows puzzle three");
+            t.Go();
             Check.Fails(t.Game.Pass(t.Emcee), "only one pass");
             t.Tap(0); t.Tap(1); t.Tap(2);
+            t.Go();
             Check.Equal(4, t.S.Slots.Count, "puzzle four before the passed one");
             t.Tap(0); t.Tap(1); t.Tap(2); t.Tap(3);
+            t.Go();
             Check.Equal(2, t.S.Slots.Count, "back to the passed puzzle");
             t.Tap(0); t.Tap(1);
             Check.Equal(AmsPhase.BonusOver, t.S.Phase, "done");

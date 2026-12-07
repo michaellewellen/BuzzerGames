@@ -12,8 +12,9 @@ public enum AmsPhase
     TieBuzz,
     TieAnswer,
     BonusReady,
-    BonusPeek,      // the first bonus puzzle is on the TV, clock not started
+    BonusPeek,      // a bonus puzzle is on the TV for a look, clock stopped
     BonusPlay,
+    BonusSolved,    // that puzzle is done and the clock is stopped; cheer, then bring up the next one
     BonusOver
 }
 
