@@ -5,6 +5,7 @@
 //   americasays-lasttick  each of the last three    americasays-timeup    the clock runs out
 //   americasays-penalty   answering out of turn     americasays-clear     board cleared, or bonus won
 //   americasays-buzzin    tiebreaker buzz           americasays-intro     game start (no built-in one)
+//   americasays-reveal    showing a missed answer
 // With no file, the clock sounds are made here with Web Audio, and the bing and celebrations are borrowed from feud.js and wheel.js.
 window.americasays = (function () {
   var ctx = null;
@@ -45,13 +46,15 @@ window.americasays = (function () {
     lasttick: function () { tone(1175, 0, 0.1, 'triangle', 0.2); tone(1175, 0.16, 0.1, 'triangle', 0.14); },
     // Time is up: a gentle falling chime, not a buzzer.
     timeup: function () { tone(659, 0, 0.7, 'sine', 0.2); tone(523, 0.35, 0.8, 'sine', 0.2); tone(392, 0.7, 1.4, 'sine', 0.2); },
+    // The emcee showing off one that nobody got.
+    reveal: function () { tone(523, 0, 0.25, 'sine', 0.18); tone(784, 0.1, 0.45, 'sine', 0.16); },
     // Out of turn.
     penalty: function () { tone(300, 0, 0.16, 'triangle', 0.22); tone(240, 0.18, 0.28, 'triangle', 0.22); }
   };
 
   // ---------- optional sound files ----------
 
-  var names = ['ding', 'tick', 'lasttick', 'timeup', 'penalty', 'clear', 'buzzin', 'intro'];
+  var names = ['ding', 'reveal', 'tick', 'lasttick', 'timeup', 'penalty', 'clear', 'buzzin', 'intro'];
   var files = {};
   var loading = null;
 

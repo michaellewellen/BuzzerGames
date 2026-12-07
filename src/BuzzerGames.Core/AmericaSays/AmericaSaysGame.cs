@@ -41,6 +41,7 @@ public sealed class AmericaSaysGame
 
         public List<AmsPuzzle> Bonus = [];
         public int[] BonusFound = new int[AmericaSaysRules.BonusPuzzles];   // bit mask of the slots found in each bonus puzzle
+        public int[] BonusShown = new int[AmericaSaysRules.BonusPuzzles];   // bit mask of the missed slots the emcee has revealed since
         public int BonusAt;
         public bool PassUsed;
         public int Passed = None;
@@ -55,6 +56,7 @@ public sealed class AmericaSaysGame
             copy.Found = (int[])Found.Clone();
             copy.Bonus = [.. Bonus];
             copy.BonusFound = (int[])BonusFound.Clone();
+            copy.BonusShown = (int[])BonusShown.Clone();
             return copy;
         }
     }
@@ -286,14 +288,40 @@ public sealed class AmericaSaysGame
         _s.Message = message;
     }
 
-    /// <summary>Show the lowest-ranked answer still hidden.</summary>
-    public Result RevealNext(Guid token) => Run(() =>
+    /// <summary>
+    /// Show off one answer nobody got, picked by the emcee: after a turn, or after a lost bonus round. It pays nothing.
+    /// </summary>
+    public Result Reveal(Guid token, int index) => Run(() =>
     {
         if (!IsEmcee(token)) return Result.Fail(NotEmcee);
-        if (_s.Phase != AmsPhase.TurnOver) return Result.Fail("Not yet.");
-        var index = Array.LastIndexOf(_s.Found, None);
-        if (index < 0) return Result.Fail("Everything is already up.");
-        _s.Found[index] = Shown;
+        if (_s.Phase == AmsPhase.TurnOver)
+        {
+            if (index < 0 || index >= _s.Found.Length || _s.Found[index] != None) return Result.Fail("That one is already up.");
+            _s.Found[index] = Shown;
+            return Result.Success;
+        }
+        if (_s.Phase != AmsPhase.BonusOver) return Result.Fail("Not yet.");
+        var at = _s.BonusAt;
+        if (index < 0 || index >= Needed(at) || !Hidden(at, index)) return Result.Fail("That one is already up.");
+        _s.BonusShown[at] |= 1 << index;
+        return Result.Success;
+    });
+
+    private bool Hidden(int puzzle, int index) => ((_s.BonusFound[puzzle] | _s.BonusShown[puzzle]) & (1 << index)) == 0;
+
+    /// <summary>The next bonus puzzle, going round from the one on screen, that still has something hidden. Null when there is none.</summary>
+    private int? NextToShow() => Enumerable.Range(1, AmericaSaysRules.BonusPuzzles - 1)
+        .Select(step => (_s.BonusAt + step) % AmericaSaysRules.BonusPuzzles)
+        .Where(puzzle => Enumerable.Range(0, Needed(puzzle)).Any(i => Hidden(puzzle, i)))
+        .Cast<int?>().FirstOrDefault();
+
+    /// <summary>After a lost bonus round, put the next puzzle with missed answers on the TV, still hidden.</summary>
+    public Result NextMissed(Guid token) => Run(() =>
+    {
+        if (!IsEmcee(token)) return Result.Fail(NotEmcee);
+        if (_s.Phase != AmsPhase.BonusOver) return Result.Fail("Not yet.");
+        if (NextToShow() is not { } next) return Result.Fail("There are no other missed answers.");
+        GoToBonus(next);
         return Result.Success;
     });
 
@@ -358,6 +386,7 @@ public sealed class AmericaSaysGame
         _s.Player = 1;
         _s.Bonus = Enumerable.Range(0, AmericaSaysRules.BonusPuzzles).Select(i => DrawBonus(Needed(i))).ToList();
         _s.BonusFound = new int[AmericaSaysRules.BonusPuzzles];
+        _s.BonusShown = new int[AmericaSaysRules.BonusPuzzles];
         _s.BonusAt = 0;
         _s.PassUsed = false;
         _s.Passed = None;
@@ -514,7 +543,7 @@ public sealed class AmericaSaysGame
                 var puzzle = s.Bonus[s.BonusAt];
                 question = puzzle.Question;
                 slots = puzzle.Answers.Take(Needed(s.BonusAt))
-                    .Select((a, i) => new AmsSlot(i, (s.BonusFound[s.BonusAt] & (1 << i)) != 0, s.Team, a, Hint(a))).ToList();
+                    .Select((a, i) => new AmsSlot(i, !Hidden(s.BonusAt, i), (s.BonusShown[s.BonusAt] & (1 << i)) != 0 ? Shown : s.Team, a, Hint(a))).ToList();
             }
             else if (s.Phase != AmsPhase.Lobby && s.Puzzle is { } p)
             {
@@ -533,7 +562,8 @@ public sealed class AmericaSaysGame
                 s.Phase == AmsPhase.Steal && !s.StealStarted, s.TieBuzzer, s.Winner,
                 bonus
                     ? new AmsBonusInfo(s.BonusAt, Enumerable.Range(0, AmericaSaysRules.BonusPuzzles).Sum(i => int.PopCount(s.BonusFound[i])),
-                        Needed(s.BonusAt), s.PassUsed, CanPass, Enumerable.Range(0, AmericaSaysRules.BonusPuzzles).All(Solved))
+                        Needed(s.BonusAt), s.PassUsed, CanPass, Enumerable.Range(0, AmericaSaysRules.BonusPuzzles).All(Solved),
+                        s.Phase == AmsPhase.BonusOver && NextToShow() is not null)
                     : null,
                 s.Message, _history.Count > 0 && s.Phase != AmsPhase.Lobby);
         }

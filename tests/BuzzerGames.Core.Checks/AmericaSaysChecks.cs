@@ -96,9 +96,47 @@ static class AmericaSaysChecks
             Check.Equal(200, t.S.Scores[1], "two stolen");
             Check.Ok(t.Game.Wrong(t.Emcee, AmsPhase.Steal));
             Check.Equal(AmsPhase.TurnOver, t.S.Phase, "one miss ends it");
-            Check.Ok(t.Game.RevealNext(t.Emcee));
-            Check.True(t.S.Slots[6].Revealed && !t.S.Slots[5].Revealed, "the bottom answer shows first");
+            Check.Ok(t.Game.Reveal(t.Emcee, 6));
+            Check.True(t.S.Slots[6].Revealed && !t.S.Slots[5].Revealed, "the one he picked shows");
             Check.Equal(200, t.S.Scores[1], "showing an answer pays nobody");
+        });
+
+        run("america says: after a turn the emcee shows the missed answers in any order", () =>
+        {
+            var t = new Table();
+            t.Go(); t.Tap(0); t.TimeOut();
+            Check.True(!t.Game.Reveal(t.Emcee, 3).Ok, "not during the steal");
+            Check.Ok(t.Game.Wrong(t.Emcee, AmsPhase.Steal));
+            Check.True(!t.Game.Reveal(Guid.NewGuid(), 3).Ok, "emcee only");
+            Check.Ok(t.Game.Reveal(t.Emcee, 3));
+            Check.True(t.S.Slots[3].Revealed && !t.S.Slots[6].Revealed, "just the one tapped");
+            Check.True(!t.Game.Reveal(t.Emcee, 3).Ok && !t.Game.Reveal(t.Emcee, 0).Ok, "already up");
+            Check.Equal(100, t.S.Scores[0] + t.S.Scores[1], "a reveal pays nobody");
+        });
+
+        run("america says: after a lost bonus the missed puzzles can be walked through", () =>
+        {
+            var t = new Table();
+            t.MainGame(3, 1);
+            t.Go(); t.Tap(0);                  // solves puzzle 1
+            t.Tap(1);                          // half of puzzle 2
+            Check.True(!t.Game.Reveal(t.Emcee, 0).Ok, "not while the clock runs");
+            t.TimeOut();
+            Check.True(!t.S.Slots[0].Revealed && t.S.Slots[1].Revealed, "nothing shows by itself");
+            Check.Ok(t.Game.Reveal(t.Emcee, 0));
+            Check.True(t.S.Slots[0].Revealed && t.S.Slots[0].Team == 9, "shown as a miss");
+            Check.Equal(2, t.S.Bonus!.Found, "not counted as found");
+
+            var walked = new List<int>();
+            while (t.S.Bonus!.CanShowNext)
+            {
+                Check.Ok(t.Game.NextMissed(t.Emcee));
+                walked.Add(t.S.Bonus!.Puzzle);
+                Check.True(t.S.Slots.All(x => !x.Revealed), "arrives hidden");
+                for (var i = 0; i < t.S.Slots.Count; i++) Check.Ok(t.Game.Reveal(t.Emcee, i));
+            }
+            Check.Equal("2,3", string.Join(',', walked), "puzzles 3 and 4, not the solved one");
+            Check.True(!t.S.Bonus!.Won && !t.Game.NextMissed(t.Emcee).Ok, "still lost, nothing left");
         });
 
         run("america says: stealing everything left ends the turn with no clear bonus", () =>

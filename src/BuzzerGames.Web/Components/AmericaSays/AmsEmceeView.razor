@@ -16,15 +16,23 @@
         }
     </div>
 
-    @if (Snapshot.Phase != AmsPhase.BonusOver)
+    @if (Snapshot.Bonus?.Won != true || Snapshot.Phase != AmsPhase.BonusOver)
     {
+        @if (Snapshot.Phase == AmsPhase.BonusOver)
+        {
+            <p class="muted">Puzzle @(Snapshot.Bonus!.Puzzle + 1) of 4</p>
+        }
         <p class="as-e-question">@Snapshot.Question</p>
+        @if (Revealing && Snapshot.Slots.Any(s => !s.Revealed))
+        {
+            <p class="muted">Tap an answer to show it off on the TV.</p>
+        }
 
         <div class="as-e-answers">
             @foreach (var slot in Snapshot.Slots)
             {
                 var i = slot.Index;
-                <button class="as-e-answer @(slot.Revealed ? "done" : "")" disabled="@(slot.Revealed || !Tappable)" @onclick="() => Do(g => g.Correct(Token, i, Snapshot.Phase))">
+                <button class="as-e-answer @(slot.Revealed ? "done" : "")" disabled="@(slot.Revealed || !(Tappable || Revealing))" @onclick="() => Tap(i)">
                     <span>@(i + 1).</span> @slot.Text
                 </button>
             }
@@ -67,10 +75,6 @@
             break;
 
         case AmsPhase.TurnOver:
-            @if (Snapshot.Slots.Any(s => !s.Revealed))
-            {
-                <button class="btn" @onclick="() => Do(g => g.RevealNext(Token))">Reveal the next one up</button>
-            }
             <button class="btn btn-start" @onclick="() => Do(g => g.Continue(Token))">Continue</button>
             break;
 
@@ -102,10 +106,10 @@
             break;
 
         case AmsPhase.BonusOver:
-            <p class="muted">@(Snapshot.Bonus?.Won == true ? "They did it!" : $"They found {Snapshot.Bonus?.Found} of 10. The answers for the last puzzle:")</p>
-            @if (Snapshot.Bonus?.Won != true)
+            <p class="muted">@(Snapshot.Bonus?.Won == true ? "They did it!" : $"They found {Snapshot.Bonus?.Found} of 10.")</p>
+            @if (Snapshot.Bonus is { Won: false, CanShowNext: true })
             {
-                <p>@string.Join(", ", Snapshot.Slots.Select(s => s.Text))</p>
+                <button class="btn" @onclick="() => Do(g => g.NextMissed(Token))">Next missed puzzle</button>
             }
             <button class="btn btn-start" @onclick="() => Do(g => g.PlayAgain(Token))">Play again, same teams</button>
             break;
@@ -126,6 +130,15 @@
     private string? _error;
 
     private bool Tappable => Snapshot.Phase is AmsPhase.Playing or AmsPhase.Steal or AmsPhase.BonusPlay;
+
+    private bool Revealing => Snapshot.Phase is AmsPhase.TurnOver or AmsPhase.BonusOver;
+
+    // The phase is the one this screen was drawn with, so a late tap during play can never turn into a reveal.
+    private void Tap(int index)
+    {
+        if (Revealing) Do(g => g.Reveal(Token, index));
+        else Do(g => g.Correct(Token, index, Snapshot.Phase));
+    }
 
     private string Status
     {

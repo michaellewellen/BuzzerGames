@@ -21,7 +21,7 @@ public sealed record AmsWordHint(char Initial, int Length);
 /// <summary>One slot on the board. <see cref="Text"/> is the full answer: only the emcee screen may show it while <see cref="Revealed"/> is false.</summary>
 public sealed record AmsSlot(int Index, bool Revealed, int Team, string Text, IReadOnlyList<AmsWordHint> Hint);
 
-public sealed record AmsBonusInfo(int Puzzle, int Found, int Needed, bool PassUsed, bool CanPass, bool Won);
+public sealed record AmsBonusInfo(int Puzzle, int Found, int Needed, bool PassUsed, bool CanPass, bool Won, bool CanShowNext);
 
 public sealed record AmsSnapshot(
     string Code, AmsPhase Phase, bool HasEmcee,

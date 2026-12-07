@@ -1652,7 +1652,7 @@ button.fd-e-ans { cursor: pointer; }
 .as-hint { display: inline-flex; align-items: flex-end; gap: .08em; }
 .as-hint i { display: inline-block; height: .12em; margin-bottom: .2em; background: #ffe500; }
 .as-slot.open .as-word { animation: as-pop .45s ease-out; }
-.as-slot.missed { opacity: .75; color: #ffe9a8; }
+.as-slot.missed { color: #ffe566; }
 @keyframes as-pop { from { transform: scale(1.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 /* The most popular answer sits big in the middle; the other six ring it. */
 .as-rank-1 { grid-area: 2 / 2; font-size: min(5vw, 9.2vh); }

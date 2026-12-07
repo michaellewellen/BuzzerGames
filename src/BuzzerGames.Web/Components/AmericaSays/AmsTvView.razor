@@ -134,6 +134,8 @@
                      || (s.Bonus is { } now && p.Bonus is { } before && now.Found > before.Found);
         if (gotOne) await Js("americasays.play", "ding");
 
+        if (sameBoard && s.Slots.Any(x => x.Revealed && x.Team == 9 && !p.Slots[x.Index].Revealed)) await Js("americasays.play", "reveal");
+
         if (s.Penalties > p.Penalties) await Js("americasays.play", "penalty");
 
         var ranOut = (s.Phase == AmsPhase.Steal && p.Phase == AmsPhase.Playing)
