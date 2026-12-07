@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="none">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1668"/><stop offset="1" stop-color="#1b2a9a"/></linearGradient>
+<radialGradient id="arch" cx="50%" cy="62%" r="62%"><stop offset="0" stop-color="#e06cff"/><stop offset=".5" stop-color="#9a45ee"/><stop offset="1" stop-color="#4a1fb5"/></radialGradient>
+<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="3.4" fill="#4f7dff" opacity=".55"/></pattern></defs>
+<rect width="1600" height="900" fill="url(#bg)"/><rect width="1600" height="900" fill="url(#dots)"/>
+<path d="M40 900 V620 C40 260 380 90 800 90 S1560 260 1560 620 V900 Z" fill="url(#arch)" stroke="#9fb4ff" stroke-width="14"/>
+<path d="M200 900 V300" stroke="#2d1478" stroke-width="3" opacity=".35"/>
+<path d="M400 900 V170" stroke="#2d1478" stroke-width="3" opacity=".35"/>
+<path d="M600 900 V108" stroke="#2d1478" stroke-width="3" opacity=".35"/>
+<path d="M800 900 V108" stroke="#2d1478" stroke-width="3" opacity=".35"/>
+<path d="M1000 900 V108" stroke="#2d1478" stroke-width="3" opacity=".35"/>
+<path d="M1200 900 V170" stroke="#2d1478" stroke-width="3" opacity=".35"/>
+<path d="M1400 900 V300" stroke="#2d1478" stroke-width="3" opacity=".35"/>
+</svg>

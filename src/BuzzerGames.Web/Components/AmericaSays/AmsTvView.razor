@@ -5,20 +5,24 @@
     The mouse is the tiebreaker buzzer (left for the first team, right for the second), and only on the board's own address.
 *@
 
-<div class="as-tv" @onmousedown="OnMouse" @oncontextmenu="NoOp" @oncontextmenu:preventDefault="true">
+<div class="as-tv @(BonusScreen ? "as-bonus" : "")" @onmousedown="OnMouse" @oncontextmenu="NoOp" @oncontextmenu:preventDefault="true">
     <button class="wf-sound" onclick="feud.enableSound()">Tap for sound</button>
 
-    <header class="as-head">
-        <div class="as-team @(Up(0) ? "up" : "")"><span>@Snapshot.Teams[0]</span><b>@Snapshot.Scores[0].ToString("N0")</b></div>
-        <div class="as-middle">
-            <span class="as-round">@Title</span>
-            @if (Snapshot.Phase is AmsPhase.Ready or AmsPhase.Playing or AmsPhase.BonusReady or AmsPhase.BonusPlay)
-            {
-                <AmsClock Game="Game" Snapshot="Snapshot" OnSecond="OnSecond" />
-            }
-        </div>
-        <div class="as-team @(Up(1) ? "up" : "")"><span>@Snapshot.Teams[1]</span><b>@Snapshot.Scores[1].ToString("N0")</b></div>
-    </header>
+    @* The bonus round fills the whole screen, as on the show: no scores, and the clock in a box in the corner. *@
+    @if (!BonusScreen)
+    {
+        <header class="as-head">
+            <div class="as-team @(Up(0) ? "up" : "")"><span>@Snapshot.Teams[0]</span><b>@Snapshot.Scores[0].ToString("N0")</b></div>
+            <div class="as-middle">
+                <span class="as-round">@Title</span>
+                @if (Snapshot.Phase is AmsPhase.Ready or AmsPhase.Playing or AmsPhase.BonusReady)
+                {
+                    <AmsClock Game="Game" Snapshot="Snapshot" OnSecond="OnSecond" />
+                }
+            </div>
+            <div class="as-team @(Up(1) ? "up" : "")"><span>@Snapshot.Teams[1]</span><b>@Snapshot.Scores[1].ToString("N0")</b></div>
+        </header>
+    }
 
     @if (BoardShown)
     {
@@ -50,13 +54,20 @@
     }
 
     <footer class="as-foot">
-        @if (Snapshot.Phase is AmsPhase.Playing or AmsPhase.BonusPlay)
+        @if (Snapshot.Phase == AmsPhase.Playing)
         {
             <div class="as-turn">PLAYER @Snapshot.Player</div>
         }
+        @if (Snapshot.Phase == AmsPhase.BonusPlay)
+        {
+            <div class="as-turnbox">
+                <span>PLAYER @Snapshot.Player</span>
+                <AmsClock Game="Game" Snapshot="Snapshot" OnSecond="OnSecond" />
+            </div>
+        }
         @if (Snapshot.Bonus is { } bonus)
         {
-            <p class="as-message">Answers found: @bonus.Found of 10@(bonus.PassUsed ? " · pass used" : "")</p>
+            <p class="as-message">BONUS ROUND · Answers found: @bonus.Found of 10@(bonus.PassUsed ? " · pass used" : "")</p>
         }
         @if (Snapshot.Message is not null)
         {
@@ -73,6 +84,8 @@
     private AmsSnapshot? _prev;
 
     private bool BoardShown => Snapshot.Phase is not (AmsPhase.Ready or AmsPhase.TieReady or AmsPhase.BonusReady);
+
+    private bool BonusScreen => Snapshot.Phase is AmsPhase.BonusPlay or AmsPhase.BonusOver;
 
     private string Title => Snapshot.Phase switch
     {

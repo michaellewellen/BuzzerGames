@@ -1617,24 +1617,30 @@ button.fd-e-ans { cursor: pointer; }
 .fd-e-recap-row.shown { background: rgba(255, 255, 255, .08); }
 
 /* ---------- America Says ---------- */
+/* Montserrat (SIL Open Font License, see fonts/OFL.txt): the closest free match for the show's lettering. */
+@font-face { font-family: "AmsShow"; font-weight: 800; font-style: normal; font-display: swap; src: url("fonts/montserrat-800.woff2") format("woff2"); }
+@font-face { font-family: "AmsShow"; font-weight: 800; font-style: italic; font-display: swap; src: url("fonts/montserrat-800-italic.woff2") format("woff2"); }
 .as-tv {
     position: fixed; inset: 0; overflow: hidden; user-select: none;
     display: flex; flex-direction: column; gap: 2vh; padding: 2vh 2vw;
-    background: url("images/americasays/bubbles.svg") center / cover no-repeat, radial-gradient(circle at 50% 40%, #2a86e0, #0b2d7a 78%);
+    font-family: "AmsShow", system-ui, sans-serif; font-weight: 800; color: #fff;
+    background: url("images/americasays/stage.svg") center / 100% 100% no-repeat, #141f80;
 }
+.as-tv.as-bonus { background: url("images/americasays/lights.svg") center / cover no-repeat, #0a55dc; }
 .as-head { display: grid; grid-template-columns: 1fr auto 1fr; gap: 2vw; align-items: start; }
-.as-team { display: flex; flex-direction: column; align-items: center; padding: 1vh 1vw; border-radius: 1.4vh; background: #14307a; border: .4vh solid transparent; }
-.as-team span { font-size: min(2vw, 3.6vh); font-weight: 800; text-transform: uppercase; }
-.as-team b { font-size: min(4vw, 7vh); color: var(--gold); }
-.as-team.up { background: #c8202f; border-color: #fff; }
+/* Team boxes look like the fronts of the show's desks: name on red, score on blue, both edged in yellow. */
+.as-team { display: flex; flex-direction: column; align-items: stretch; text-align: center; gap: .6vh; padding: .8vh; border-radius: 1vh; background: linear-gradient(#35b4ff, #1668d8); opacity: .75; }
+.as-team span { font-size: min(2vw, 3.6vh); text-transform: uppercase; background: #a81f3c; border: .35vh solid #ffe23d; }
+.as-team b { font-size: min(3.8vw, 6.6vh); border: .25vh solid #ffe23d; background: #1457c8; }
+.as-team.up { opacity: 1; box-shadow: 0 0 0 .5vh #fff, 0 0 4vh #ffe23d; }
 .as-middle { display: flex; flex-direction: column; align-items: center; min-width: 20vw; }
-.as-round { font-size: min(3vw, 5vh); font-weight: 900; letter-spacing: .08em; }
-.as-clock { font-size: min(5vw, 9vh); font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
-.as-clock.low { color: #ff6b6b; }
+.as-round { font-size: min(3vw, 5vh); letter-spacing: .06em; }
+.as-clock { font-size: min(5vw, 9vh); font-variant-numeric: tabular-nums; line-height: 1; }
+.as-clock.low { color: #ffe23d; }
 .as-clock.held { opacity: .6; }
 .as-question {
-    align-self: center; max-width: 90vw; text-align: center; padding: 1.4vh 3vw; border-radius: 1.2vh;
-    background: #c8202f; border: .5vh solid var(--gold); font-size: min(3.2vw, 5.6vh); font-weight: 900; text-transform: uppercase;
+    align-self: center; max-width: 86vw; text-align: center; text-wrap: balance; padding: 1.6vh 3vw; font-size: min(3.2vw, 5.6vh); line-height: 1.15; font-style: italic; text-transform: uppercase;
+    background: #bb0006; border: .6vh solid #ffe23d; transform: skewX(-5deg); box-shadow: 0 1vh 2.4vh rgba(0, 0, 40, .45);
 }
 .as-board {
     flex: 1; min-height: 0; display: grid; gap: 1vh 2vw; align-items: center; justify-items: center;
@@ -1642,14 +1648,14 @@ button.fd-e-ans { cursor: pointer; }
     /* the answers sit on a map of the country */
     background: url("images/americasays/usa.svg") center / 94% 100% no-repeat; padding: 2vh 2vw;
 }
-.as-slot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .6em; font-size: min(3.4vw, 6vh); font-weight: 900; text-transform: uppercase; text-align: center; text-shadow: 0 .3vh .6vh rgba(0, 0, 0, .55); }
+.as-slot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .6em; font-size: min(2.9vw, 5.4vh); text-transform: uppercase; text-align: center; text-shadow: 0 .3vh .6vh rgba(0, 0, 40, .55); }
 .as-hint { display: inline-flex; align-items: flex-end; gap: .08em; }
-.as-hint i { display: inline-block; height: .09em; margin-bottom: .22em; background: currentColor; }
+.as-hint i { display: inline-block; height: .12em; margin-bottom: .2em; background: #ffe500; }
 .as-slot.open .as-word { animation: as-pop .45s ease-out; }
-.as-slot.missed { opacity: .65; color: #ffe9a8; }
+.as-slot.missed { opacity: .75; color: #ffe9a8; }
 @keyframes as-pop { from { transform: scale(1.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 /* The most popular answer sits big in the middle; the other six ring it. */
-.as-rank-1 { grid-area: 2 / 2; font-size: min(5.4vw, 9.5vh); }
+.as-rank-1 { grid-area: 2 / 2; font-size: min(5vw, 9.2vh); }
 .as-rank-2 { grid-area: 1 / 1; }
 .as-rank-3 { grid-area: 1 / 3; }
 .as-rank-4 { grid-area: 2 / 1; }
@@ -1659,12 +1665,21 @@ button.fd-e-ans { cursor: pointer; }
 .as-count-2 .as-rank-2, .as-count-3 .as-rank-2, .as-count-4 .as-rank-2 { grid-area: 1 / 2; }
 .as-count-3 .as-rank-3, .as-count-4 .as-rank-3 { grid-area: 3 / 2; }
 .as-count-4 .as-rank-4 { grid-area: 2 / 3; }
-.as-curtain { flex: 1; display: flex; align-items: center; justify-content: center; }
-.as-logo { height: min(52vh, 44vw); border-radius: 3vh; box-shadow: 0 1.5vh 4vh rgba(0, 0, 0, .45); }
-.as-lobby .as-logo { height: min(40vh, 34vw); }
+.as-curtain { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: url("images/americasays/usa.svg") center / auto 100% no-repeat; }
+.as-logo { height: min(52vh, 44vw); max-height: 94%; filter: drop-shadow(0 1.5vh 2vh rgba(0, 0, 40, .55)); }
+.as-lobby .as-logo { height: min(44vh, 40vw); }
 .as-foot { min-height: 9vh; display: flex; flex-wrap: wrap; gap: 0 3vw; align-items: center; justify-content: center; }
-.as-turn { font-size: min(4vw, 7vh); font-weight: 900; color: #1c0a4a; background: var(--gold); border-radius: 1.2vh; padding: 0 2vw; }
-.as-message { margin: 0; font-size: min(2.4vw, 4.2vh); font-weight: 700; }
+.as-turn { font-size: min(3.6vw, 6.4vh); background: #bb0006; border: .5vh solid #ffe23d; padding: 0 2vw; }
+.as-message { margin: 0; font-size: min(2.4vw, 4.2vh); text-shadow: 0 .3vh .6vh rgba(0, 0, 40, .7); }
+/* Bonus round: the answers stacked down the left, all one size, and the clock boxed in the bottom corner. */
+.as-bonus .as-question { margin-top: 3vh; }
+.as-bonus .as-board { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 3vh; padding: 0 4vw 0 21vw; background: none; }
+.as-bonus .as-board .as-slot { justify-content: flex-start; text-align: left; font-size: min(5.2vw, 9.4vh); }
+.as-bonus .as-foot { justify-content: flex-start; min-height: 20vh; align-items: flex-end; }
+.as-turnbox { display: flex; flex-direction: column; align-items: center; min-width: 13vw; padding: 1vh 1vw; background: #bb0006; border: .5vh solid #ffe23d; }
+.as-turnbox span { font-size: min(1.8vw, 3.2vh); }
+.as-turnbox .as-clock { font-size: min(5.6vw, 10vh); }
+.as-turnbox .as-clock::before { content: ":"; }
 .as-lobby { align-items: center; justify-content: center; gap: 5vh; }
 .as-qr-wrap { display: flex; align-items: center; gap: 3vw; }
 .as-qr { background: #fff; padding: 1.5vh; border-radius: 1.5vh; }
