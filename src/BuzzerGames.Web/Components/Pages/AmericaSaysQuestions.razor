@@ -34,7 +34,8 @@
                     var counts = Store.Counts(level);
                     <p>Round @level: <strong>@counts.Total</strong> puzzles (@counts.Fresh fresh)</p>
                 }
-                <p class="muted">One game uses two puzzles from each level, plus five or so level 2s for the bonus and any tie. At least @AmericaSaysRules.MinPuzzles in all are needed to start.</p>
+                <p>Bonus: <strong>@Store.Counts(AmericaSaysRules.BonusLevel).Total</strong> puzzles (@Store.Counts(AmericaSaysRules.BonusLevel).Fresh fresh)</p>
+                <p class="muted">One game uses two puzzles from each level, one level 2 for any tie, and a bonus puzzle of each size (1 to 4 answers). At least @AmericaSaysRules.MinPuzzles round puzzles are needed to start.</p>
                 <button class="btn btn-quiet btn-small" @onclick="() => { Store.ClearUsed(); Refresh(); }">Make every puzzle fresh again</button>
                 <button class="btn btn-quiet btn-small" @onclick="LoadPractice">Load practice puzzles</button>
                 <button class="btn btn-quiet btn-small" @onclick="RemovePractice">Remove practice puzzles</button>
@@ -42,11 +43,12 @@
 
             <section class="card">
                 <h2>Add one</h2>
-                <label>Round (difficulty)
+                <label>Round (difficulty), or bonus
                     <select class="text-input" @bind="_level">
                         <option value="1">1: easy</option>
                         <option value="2">2: medium</option>
                         <option value="3">3: hard</option>
+                        <option value="0">Bonus (1 to 4 answers)</option>
                     </select>
                 </label>
                 <input class="text-input" placeholder="My neighbor has a nice ___ but mine is better" maxlength="@AmericaSaysRules.QuestionMaxLength" @bind="_question" />
@@ -63,7 +65,7 @@
 
         <section class="card">
             <h2>Paste a lot at once</h2>
-            <p class="muted">One puzzle per line: <code>level | question | answer | answer | answer | answer | answer | answer | answer</code></p>
+            <p class="muted">One puzzle per line: <code>level | question | seven answers</code> or <code>B | question | one to four answers</code>, with <code>|</code> between answers.</p>
             <textarea class="text-input fl-textarea" rows="8" placeholder="1 | My neighbor has a nice ___ but mine is better | Car | House | Yard | Lawn | Pool | Dog | Garden" @bind="_paste"></textarea>
             <button class="btn" @onclick="Import">Import</button>
             @if (_report is not null)
@@ -79,7 +81,7 @@
                 @foreach (var p in Store.Puzzles().Reverse())
                 {
                     <tr class="@(Store.IsUsed(p.Id) ? "wf-used" : "")">
-                        <td>@p.Level</td>
+                        <td>@(p.Level == AmericaSaysRules.BonusLevel ? "B" : p.Level.ToString())</td>
                         <td class="wf-text">@p.Question@(p.Practice ? " (practice)" : "")<br /><small>@string.Join(" · ", p.Answers)</small></td>
                         <td>@(Store.IsUsed(p.Id) ? "used" : "")</td>
                         <td><button class="btn btn-quiet btn-small" @onclick="() => Store.Delete(p.Id)">Delete</button></td>

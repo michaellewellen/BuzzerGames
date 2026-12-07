@@ -17,6 +17,7 @@ public static class AmericaSaysRules
     public const int BonusPrize = 15000;
     public const int MinPuzzles = Rounds * Teams + 1 + BonusPuzzles;   // the rounds, a tiebreaker and the bonus
     public const int Levels = 3;
+    public const int BonusLevel = 0;                 // how the bank marks a bonus puzzle
     public const int QuestionMaxLength = 140;
     public const int AnswerMaxLength = 30;
     public const int NameMaxLength = 20;

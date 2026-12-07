@@ -134,6 +134,14 @@ public sealed class AmericaSaysGame
         return puzzle;
     }
 
+    private AmsPuzzle DrawBonus(int answers)
+    {
+        var puzzle = _content.TakeBonus(_rng, answers, _seen);
+        if (puzzle is null) return Draw(2);
+        _seen.Add(puzzle.Id);
+        return puzzle;
+    }
+
     private void Load(AmsPuzzle puzzle)
     {
         _s.Puzzle = puzzle;
@@ -348,7 +356,7 @@ public sealed class AmericaSaysGame
         _s.Winner = team;
         _s.Team = team;
         _s.Player = 1;
-        _s.Bonus = Enumerable.Range(0, AmericaSaysRules.BonusPuzzles).Select(_ => Draw(2)).ToList();
+        _s.Bonus = Enumerable.Range(0, AmericaSaysRules.BonusPuzzles).Select(i => DrawBonus(Needed(i))).ToList();
         _s.BonusFound = new int[AmericaSaysRules.BonusPuzzles];
         _s.BonusAt = 0;
         _s.PassUsed = false;
@@ -533,6 +541,8 @@ public sealed class AmericaSaysGame
 
     public static IReadOnlyList<AmsWordHint> Hint(string answer) =>
         answer.Split([' ', '-'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(w => w.Where(char.IsLetterOrDigit).ToArray())      // a quote mark or an & is never the clue
+            .Where(w => w.Length > 0)
             .Select(w => new AmsWordHint(char.ToUpperInvariant(w[0]), w.Length)).ToList();
 
     // ---- Plumbing ------------------------------------------------------------------------

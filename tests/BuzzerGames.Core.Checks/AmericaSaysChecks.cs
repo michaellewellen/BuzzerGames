@@ -244,6 +244,44 @@ static class AmericaSaysChecks
             finally { Directory.Delete(dir, true); }
         });
 
+        run("america says bank: bonus puzzles are used as written, and never as a round puzzle", () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "ams-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var bank = new FolderAmericaSaysContent(dir);
+                var report = bank.Import("B|One|a\nb|Two|a|b\nB|Three|a|b|c\nB|Four|a|b|c|d\nB|Five|a|b|c|d|e\n0|Zero|a");
+                Check.Equal(4, report.Added, "four bonus puzzles");
+                Check.Equal(2, report.Problems.Count, "five answers and a level 0 are refused");
+                Check.Equal(0, bank.Count, "none of them is a round puzzle");
+                Check.True(bank.Take(new Random(1), 1, []) is null, "no round puzzle to take");
+                for (var n = 1; n <= 4; n++) Check.Equal(n, bank.TakeBonus(new Random(1), n, [])!.Answers.Count, "the right size");
+
+                for (var i = 0; i < 11; i++) bank.Add(1, $"Round {i}", ["a", "b", "c", "d", "e", "f", "g"]);
+                var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+                var game = new AmericaSaysGame("TEST", bank, new Random(1), () => now);
+                var emcee = game.JoinEmcee().Token;
+                Check.Ok(game.Start(emcee));
+                for (var turn = 0; turn < 6; turn++)
+                {
+                    Check.Ok(game.StartClock(emcee));
+                    if (turn == 0) Check.Ok(game.Correct(emcee, 0, AmsPhase.Playing));   // so Team A leads
+                    now = now.AddSeconds(31);
+                    Check.Ok(game.TimeUp());
+                    Check.Ok(game.Wrong(emcee, AmsPhase.Steal));
+                    Check.Ok(game.Continue(emcee));
+                }
+                Check.Equal("One", game.Snapshot().Question, "the bonus opens on the one-answer puzzle");
+            }
+            finally { Directory.Delete(dir, true); }
+        });
+
+        run("america says: quote marks and ampersands are never the clue letter", () =>
+        {
+            var hint = AmericaSaysGame.Hint("\u201cTom & Jerry\u201d");
+            Check.True(hint.Count == 2 && hint[0].Initial == 'T' && hint[1].Initial == 'J', "T and J");
+        });
+
         run("america says bank: rounds get their own level while it lasts", () =>
         {
             var dir = Path.Combine(Path.GetTempPath(), "ams-" + Guid.NewGuid().ToString("N"));

@@ -3,7 +3,10 @@ using BuzzerGames.Core.Pyramid;
 
 namespace BuzzerGames.Core.AmericaSays;
 
-/// <summary>A fill-in-the-blank survey puzzle: seven answers, the most popular first. Level 1 is easy, 3 is hard.</summary>
+/// <summary>
+/// A fill-in-the-blank survey puzzle. A round puzzle has seven answers, the most popular first, and a level from 1 (easy) to 3 (hard).
+/// A bonus puzzle has level <see cref="AmericaSaysRules.BonusLevel"/> and one to four answers.
+/// </summary>
 public sealed record AmsPuzzle(string Id, int Level, string Question, IReadOnlyList<string> Answers, bool Practice = false);
 
 public readonly record struct AmsOpResult(bool Ok, string? Error = null, bool Duplicate = false)
@@ -22,6 +25,9 @@ public interface IAmericaSaysContent
     AmsPuzzle? Take(Random rng, int level, ICollection<string> exclude);
 
     void MarkUsed(string id);
+
+    /// <summary>A bonus puzzle with exactly this many answers, unused ones first. Null if the bank has none, and a round puzzle stands in.</summary>
+    AmsPuzzle? TakeBonus(Random rng, int answers, ICollection<string> exclude) => null;
 }
 
 /// <summary>
@@ -57,7 +63,8 @@ public sealed class FolderAmericaSaysContent : IAmericaSaysContent
         catch (JsonException) { File.Move(_path, _path + ".broken-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss")); }
     }
 
-    public int Count { get { lock (_gate) return _bank.Puzzles.Count; } }
+    /// <summary>The round puzzles; bonus puzzles are counted apart.</summary>
+    public int Count { get { lock (_gate) return _bank.Puzzles.Count(p => p.Level != AmericaSaysRules.BonusLevel); } }
     public IReadOnlyList<AmsPuzzle> Puzzles() { lock (_gate) return [.. _bank.Puzzles]; }
     public bool IsUsed(string id) { lock (_gate) return _bank.Used.Contains(id); }
 
@@ -80,7 +87,9 @@ public sealed class FolderAmericaSaysContent : IAmericaSaysContent
         }
     }
 
-    /// <summary>One puzzle per line: <c>level | question | answer | answer ...</c> with seven answers, most popular first.</summary>
+    /// <summary>
+    /// One puzzle per line: <c>level | question | seven answers</c>, most popular first, or <c>B | question | one to four answers</c> for the bonus.
+    /// </summary>
     public AmsImportReport Import(string? pasted) => Import(pasted, practice: false);
 
     private AmsImportReport Import(string? pasted, bool practice)
@@ -96,9 +105,10 @@ public sealed class FolderAmericaSaysContent : IAmericaSaysContent
                 if (line.Length == 0 || line.StartsWith('#')) continue;
 
                 var parts = line.Split('|', StringSplitOptions.TrimEntries);
-                if (parts.Length < 3 || !int.TryParse(parts[0], out var level))
+                var level = AmericaSaysRules.BonusLevel;
+                if (parts.Length < 3 || (!parts[0].Equals("B", StringComparison.OrdinalIgnoreCase) && (!int.TryParse(parts[0], out level) || level == AmericaSaysRules.BonusLevel)))
                 {
-                    problems.Add($"Line {lineNumber}: use level | question | seven answers.");
+                    problems.Add($"Line {lineNumber}: use level | question | seven answers, or B | question | one to four answers.");
                     continue;
                 }
                 var result = TryAdd(level, parts[1], parts.Skip(2), practice);
@@ -156,9 +166,21 @@ public sealed class FolderAmericaSaysContent : IAmericaSaysContent
         {
             // Fresh before used; within that, the asked-for level, then the closest one.
             return _bank.Puzzles
-                .Where(p => !exclude.Contains(p.Id))
+                .Where(p => p.Level != AmericaSaysRules.BonusLevel && !exclude.Contains(p.Id))
                 .OrderBy(p => _bank.Used.Contains(p.Id))
                 .ThenBy(p => Math.Abs(p.Level - level))
+                .ThenBy(_ => rng.Next())
+                .FirstOrDefault();
+        }
+    }
+
+    public AmsPuzzle? TakeBonus(Random rng, int answers, ICollection<string> exclude)
+    {
+        lock (_gate)
+        {
+            return _bank.Puzzles
+                .Where(p => p.Level == AmericaSaysRules.BonusLevel && p.Answers.Count == answers && !exclude.Contains(p.Id))
+                .OrderBy(p => _bank.Used.Contains(p.Id))
                 .ThenBy(_ => rng.Next())
                 .FirstOrDefault();
         }
@@ -176,14 +198,18 @@ public sealed class FolderAmericaSaysContent : IAmericaSaysContent
 
     private AmsOpResult TryAdd(int level, string? rawQuestion, IEnumerable<string?> rawAnswers, bool practice)
     {
-        if (level is < 1 or > AmericaSaysRules.Levels) return AmsOpResult.Fail("The level is 1, 2 or 3.");
+        if (level is < AmericaSaysRules.BonusLevel or > AmericaSaysRules.Levels) return AmsOpResult.Fail("The level is 1, 2 or 3, or B for the bonus.");
         var question = PyramidContentRules.Clean(rawQuestion, AmericaSaysRules.QuestionMaxLength, keepCommas: true);
         if (question.Length == 0) return AmsOpResult.Fail("Give it a question.");
         var answers = rawAnswers
             .Select(a => PyramidContentRules.Clean(a, AmericaSaysRules.AnswerMaxLength, keepCommas: true))
             .Where(a => a.Length > 0)
             .ToList();
-        if (answers.Count != AmericaSaysRules.Answers) return AmsOpResult.Fail($"A puzzle needs exactly {AmericaSaysRules.Answers} answers; this has {answers.Count}.");
+        if (level == AmericaSaysRules.BonusLevel)
+        {
+            if (answers.Count is < 1 or > AmericaSaysRules.BonusPuzzles) return AmsOpResult.Fail($"A bonus puzzle has one to four answers; this has {answers.Count}.");
+        }
+        else if (answers.Count != AmericaSaysRules.Answers) return AmsOpResult.Fail($"A puzzle needs exactly {AmericaSaysRules.Answers} answers; this has {answers.Count}.");
         if (answers.Distinct(StringComparer.OrdinalIgnoreCase).Count() != answers.Count) return AmsOpResult.Fail("An answer appears twice.");
         if (_bank.Puzzles.Any(p => string.Equals(p.Question, question, StringComparison.OrdinalIgnoreCase)))
             return AmsOpResult.Fail("That question is already in the bank.", duplicate: true);
