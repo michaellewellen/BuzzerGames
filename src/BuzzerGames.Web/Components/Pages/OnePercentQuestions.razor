@@ -1,0 +1,246 @@
+@page "/one-percent/questions"
+@inject FolderOnePercentContent Store
+@inject FloorAdminAccess Access
+@inject IJSRuntime JS
+
+<PageTitle>1% Club · Question maker</PageTitle>
+
+<main class="fl-admin">
+    <header class="fl-admin-head">
+        <h1>1% Club · Question maker</h1>
+        <a href="/one-percent">Back to the game</a>
+    </header>
+
+    @if (Access.Problem is not null)
+    {
+        <section class="card"><p class="error">@Access.Problem</p></section>
+    }
+    else if (!_unlocked)
+    {
+        <section class="card">
+            <h2>Passcode</h2>
+            <input class="text-input" type="password" placeholder="Passcode" @bind="_pass" @bind:event="oninput" @onkeydown="OnPassKey" />
+            <button class="btn" @onclick="Unlock">Unlock</button>
+            @if (_passError is not null) { <p class="error">@_passError</p> }
+        </section>
+    }
+    else
+    {
+        <div class="fl-admin-grid">
+            <section class="card">
+                <h2>@(_editing is null ? "New question" : "Editing a question")</h2>
+                <label>How hard (the percent who'd get it)
+                    <select class="text-input" @bind="_percent">
+                        @foreach (var percent in OnePercentRules.Ladder)
+                        {
+                            <option value="@percent">@percent%</option>
+                        }
+                    </select>
+                </label>
+                <textarea class="text-input fl-textarea" rows="4" placeholder="The question" maxlength="@OnePercentRules.QuestionMaxLength" @bind="_text"></textarea>
+
+                <label>Picture (optional)
+                    <InputFile @key="_fileKey" OnChange="OnFile" accept="image/jpeg,image/png,image/webp,image/gif" class="text-input" />
+                </label>
+                @if (_upload is not null) { <img class="op-picture op-preview" src="@_preview" alt="The new picture" /> }
+                else if (_currentPicture is not null)
+                {
+                    <img class="op-picture op-preview" src="one-percent/i/@_currentPicture" alt="The current picture" />
+                    <button class="btn btn-quiet btn-small" @onclick="RemovePicture">Remove the picture</button>
+                }
+
+                <label>Choices (optional, one per line; leave empty and players type)
+                    <textarea class="text-input" rows="3" @bind="_choices"></textarea>
+                </label>
+                <input class="text-input" placeholder="The answer" maxlength="@OnePercentRules.AnswerMaxLength" @bind="_answer" />
+                <input class="text-input" placeholder="Also accept (optional, separate with ;)" @bind="_accept" />
+                <input class="text-input" placeholder="Why that's the answer (shown on the TV)" maxlength="@OnePercentRules.WhyMaxLength" @bind="_why" />
+                <button class="btn" disabled="@_busy" @onclick="Save">@(_editing is null ? "Save" : "Save changes")</button>
+                @if (_editing is not null) { <button class="btn btn-quiet" @onclick="Clear">Cancel</button> }
+                @if (_message is not null) { <p class="@(_messageIsError ? "error" : "hint")">@_message</p> }
+            </section>
+
+            <section class="card">
+                <h2>The bank: @Store.Count</h2>
+                <ul class="op-counts">
+                    @foreach (var percent in OnePercentRules.Ladder)
+                    {
+                        var counts = Store.Counts(percent);
+                        <li><b>@percent%</b> @counts.Total <small>(@counts.Fresh fresh)</small></li>
+                    }
+                </ul>
+                <p class="muted">A game plays one at each level. If a level runs short it borrows from the nearest one, and fresh questions always come first.</p>
+                <button class="btn btn-quiet btn-small" @onclick="LoadStarters">Load the 60 starter puzzles</button>
+                <button class="btn btn-quiet btn-small" @onclick="RemoveStarters">Remove the starters</button>
+                <button class="btn btn-quiet btn-small" @onclick="Freshen">Make every question fresh again</button>
+            </section>
+        </div>
+
+        <section class="card">
+            <h2>Paste a lot at once</h2>
+            <p class="muted">One per line: <code>percent | question | answer | also accept | choices | why</code>. The last three are optional. Separate several with <code>;</code> and write <code>\n</code> for a new line. Add pictures afterwards with Edit.</p>
+            <textarea class="text-input fl-textarea" rows="6" placeholder="50 | Mary's mother has four daughters: April, May, June and who? | Mary" @bind="_paste"></textarea>
+            <button class="btn" @onclick="Import">Import</button>
+            @if (_report is not null)
+            {
+                <p class="hint">Added @_report.Added, skipped @_report.Duplicates already in the bank, @_report.Problems.Count need fixing.</p>
+                <ul>@foreach (var problem in _report.Problems) { <li class="error">@problem</li> }</ul>
+            }
+        </section>
+
+        <section class="card">
+            <h2>What's in the bank</h2>
+            <p class="muted">Answers are hidden so you can browse without spoiling yourself. <label><input type="checkbox" @bind="_showAnswers" /> Show them</label></p>
+            <table class="wf-table">
+                @foreach (var q in Store.Questions().Reverse())
+                {
+                    <tr @key="q.Id" class="@(Store.IsUsed(q.Id) ? "wf-used" : "")">
+                        <td>@q.Percent%</td>
+                        <td class="wf-text">@(q.Picture is null ? "" : "🖼 ")@q.Text@(q.Starter ? " (starter)" : "")@if (_showAnswers) { <br /><small>@q.Answer</small> }</td>
+                        <td>@(Store.IsUsed(q.Id) ? "used" : "")</td>
+                        <td>
+                            <button class="btn btn-quiet btn-small" @onclick="() => Edit(q)">Edit</button>
+                            <button class="btn btn-quiet btn-small" @onclick="() => Delete(q.Id)">Delete</button>
+                        </td>
+                    </tr>
+                }
+            </table>
+        </section>
+    }
+</main>
+
+@code {
+    private bool _unlocked;
+    private string _pass = "";
+    private string? _passError;
+    private int _percent = 50;
+    private string _text = "", _answer = "", _accept = "", _choices = "", _why = "", _paste = "";
+    private string? _editing;
+    private string? _currentPicture;
+    private byte[]? _upload;
+    private string _preview = "";
+    private int _fileKey;
+    private bool _busy;
+    private bool _showAnswers;
+    private string? _message;
+    private bool _messageIsError;
+    private OpImportReport? _report;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || Access.Problem is not null) return;
+        var saved = await JS.InvokeAsync<string?>("bg.getItem", "bg.floor.pass");
+        if (!Access.IsAllowed(saved)) return;
+        _unlocked = true;
+        StateHasChanged();
+    }
+
+    private async Task Unlock()
+    {
+        if (!Access.IsAllowed(_pass)) { _passError = "That isn't the passcode."; return; }
+        _passError = null;
+        _unlocked = true;
+        await JS.InvokeVoidAsync("bg.setItem", "bg.floor.pass", _pass);
+    }
+
+    private async Task OnPassKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Unlock();
+    }
+
+    private void Say(string text, bool error = false) => (_message, _messageIsError) = (text, error);
+
+    private async Task OnFile(InputFileChangeEventArgs e)
+    {
+        _upload = null;
+        _busy = true;
+        try
+        {
+            var file = e.File;
+            var type = file.ContentType;
+            // A phone photo is far bigger than a TV needs, so shrink big ones in the browser before they're sent.
+            if (file.Size > 1_500_000 && type != "image/gif")
+            {
+                file = await file.RequestImageFileAsync("image/jpeg", 1600, 1600);
+                type = "image/jpeg";
+            }
+            using var stream = file.OpenReadStream(OnePercentRules.MaxPictureBytes);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            _upload = memory.ToArray();
+            _preview = $"data:{type};base64,{Convert.ToBase64String(_upload)}";
+            _message = null;
+        }
+        catch (Exception ex) when (ex is IOException or JSException or InvalidOperationException or TaskCanceledException)
+        {
+            _upload = null;
+            Say("Couldn't read that picture. Use a JPG, PNG, WEBP or GIF under 6 MB.", true);
+        }
+        finally { _busy = false; }
+    }
+
+    private void Save()
+    {
+        var draft = new OpDraft(_percent, _text, _answer,
+            _accept.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
+            _choices.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), _why);
+        var result = _editing is null ? Store.Add(draft) : Store.Update(_editing, draft);
+        if (!result.Ok) { Say(result.Error!, true); return; }
+
+        if (_upload is not null && Store.SetPicture(result.Id!, _upload) is { Ok: false } bad)
+        {
+            // The words are saved; stay on this question so the picture can be tried again.
+            Edit(Store.Questions().Single(q => q.Id == result.Id));
+            Say($"Saved without the picture. {bad.Error}", true);
+            return;
+        }
+        Clear();
+        Say("Saved.");
+    }
+
+    private void Edit(OpQuestion q)
+    {
+        Clear();
+        _editing = q.Id;
+        (_percent, _text, _answer, _why, _currentPicture) = (q.Percent, q.Text, q.Answer, q.Why, q.Picture);
+        _accept = string.Join("; ", q.Accept);
+        _choices = string.Join('\n', q.Choices);
+    }
+
+    // The percent stays put, since questions tend to be written a level at a time.
+    private void Clear()
+    {
+        _editing = _currentPicture = _message = null;
+        _upload = null;
+        _text = _answer = _accept = _choices = _why = "";
+        _fileKey++;
+    }
+
+    private void RemovePicture()
+    {
+        Store.RemovePicture(_editing!);
+        _currentPicture = null;
+    }
+
+    private void Delete(string id)
+    {
+        Store.Delete(id);
+        if (id == _editing) Clear();
+    }
+
+    private void Import()
+    {
+        _report = Store.Import(_paste);
+        if (_report.Problems.Count == 0) _paste = "";
+    }
+
+    private void LoadStarters() => Say($"Loaded {Store.LoadStarters().Added} starter puzzles.");
+
+    private void RemoveStarters() => Say($"Removed {Store.RemoveStarters()} starter puzzles.");
+
+    private void Freshen()
+    {
+        Store.ClearUsed();
+        Say("Every question is fresh again.");
+    }
+}

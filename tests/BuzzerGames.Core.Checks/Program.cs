@@ -598,6 +598,7 @@ WheelChecks.Run(Run);
 PyramidChecks.Run(Run);
 FeudChecks.Run(Run);
 AmericaSaysChecks.Run(Run);
+OnePercentChecks.Run(Run);
 
 Console.WriteLine();
 Console.WriteLine($"{passed} passed, {failed} failed");

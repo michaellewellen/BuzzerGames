@@ -64,6 +64,9 @@ builder.Services.AddFeud();
 // America Says keeps its puzzles in the same data folder (an americasays/ sub-folder) and uses the same admin passcode.
 builder.Services.AddAmericaSays();
 
+// The 1% Club keeps its questions and their pictures in the same data folder, and takes any number of players.
+builder.Services.AddOnePercent();
+
 var app = builder.Build();
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
@@ -79,6 +82,7 @@ app.MapStaticAssets();
 app.MapGet("/healthz", () => Results.Ok("ok"));
 
 app.MapFloor();
+app.MapOnePercent();
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

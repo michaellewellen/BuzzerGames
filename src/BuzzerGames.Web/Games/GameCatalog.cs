@@ -23,5 +23,6 @@ public static class GameCatalog
         new("Family Feud", "/family-feud", "Two families, one survey board: name the top answers, dodge the strikes, and race to 300 before Fast Money.", IsPlayable: true, Logo: "family-feud.jpg"),
         new("$100,000 Pyramid", "/pyramid", "Two teams, six topics, seven words in thirty seconds. Win the game and take the bonus pyramid.", IsPlayable: true, Logo: "pyramid.jpg"),
         new("America Says", "/america-says", "Seven answers, first letters only. Beat the clock, steal what they miss, then play for $15,000.", IsPlayable: true, Logo: "america-says.png", Fit: "contain", Backdrop: "radial-gradient(circle at 50% 55%, #b455f5, #2b1a8c 75%)"),
+        new("The 1% Club", "/one-percent", "Everyone plays. Fifteen brain teasers, from ones 90% get to one that only 1% do.", IsPlayable: true),
     ];
 }

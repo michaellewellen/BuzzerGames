@@ -1,0 +1,160 @@
+<main class="op-p">
+    @if (Me is { } me)
+    {
+        <header class="op-p-head">
+            <strong>@me.Name</strong>
+            <span class="op-tag @me.Standing.ToString().ToLowerInvariant()">@(me.Standing switch { OpStanding.In => "IN", OpStanding.Bought => "TOOK THE MONEY", _ => "playing for pride" })</span>
+            <span>@Snapshot.Percent%</span>
+        </header>
+
+        @switch (Snapshot.Phase)
+        {
+            case OpPhase.Ready:
+                <p class="op-p-big">Next up: the @Snapshot.Percent% question.</p>
+                <p class="muted">Watch the TV.</p>
+                break;
+
+            case OpPhase.Reading:
+            case OpPhase.Answering:
+                var open = Snapshot.Phase == OpPhase.Answering;
+                @if (open) { <OpClock Game="Game" Snapshot="Snapshot" /> }
+                <p class="op-p-question">@Snapshot.Question</p>
+                @if (Snapshot.Picture is not null) { <img class="op-picture" src="one-percent/i/@Snapshot.Picture" alt="" /> }
+
+                @if (me.Passing)
+                {
+                    <p class="op-p-big">You passed. You're safe.</p>
+                }
+                else if (me.Locked)
+                {
+                    <p class="op-p-big">Locked in: <b>@_text</b></p>
+                }
+                else
+                {
+                    @if (Snapshot.Choices.Count > 0)
+                    {
+                        <div class="op-p-choices">
+                            @for (var i = 0; i < Snapshot.Choices.Count; i++)
+                            {
+                                var choice = Snapshot.Choices[i];
+                                <button class="@(_text == choice ? "picked" : "")" disabled="@(!open)" @onclick="() => Pick(choice)"><i>@((char)('A' + i))</i> @choice</button>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <input class="text-input op-p-input" placeholder="@(open ? "Your answer" : "Wait for the clock…")" disabled="@(!open)"
+                               maxlength="@OnePercentRules.AnswerMaxLength" autocomplete="off" autocapitalize="off" enterkeyhint="send"
+                               @bind:get="_text" @bind:set="OnInput" @bind:event="oninput" @onkeydown="OnKey" />
+                    }
+                    <button class="btn btn-start btn-wide" disabled="@(!open || string.IsNullOrWhiteSpace(_text))" @onclick="LockIn">Lock it in</button>
+                    @if (Snapshot.PassAllowed && me.Standing == OpStanding.In && !me.PassUsed)
+                    {
+                        @if (_confirmPass)
+                        {
+                            <button class="btn btn-wide btn-no" disabled="@(!open)" @onclick="Pass">Yes, spend my pass (it costs my $1,000)</button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-quiet btn-wide" disabled="@(!open)" @onclick="() => _confirmPass = true">Use my pass</button>
+                        }
+                    }
+                }
+                break;
+
+            case OpPhase.Review:
+                <p class="op-p-question">@Snapshot.Question</p>
+                <p class="op-p-big">@(me.Passing ? "You passed." : _text.Length == 0 ? "No answer from you." : $"You said: {_text}")</p>
+                <p class="muted">Checking…</p>
+                break;
+
+            case OpPhase.Reveal:
+                <p class="op-p-verdict @(me.LastRight == true ? "right" : me.Passing ? "" : "wrong")">
+                    @(me.Passing ? "PASSED" : me.LastRight == true ? "CORRECT" : "NOT THIS TIME")
+                </p>
+                <p class="op-p-big">The answer: <b>@Snapshot.Answer</b></p>
+                @if (!string.IsNullOrEmpty(Snapshot.Why)) { <p class="muted">@Snapshot.Why</p> }
+                @if (me.JustOut) { <p class="op-p-big">You're out of the money. Keep answering for the glory.</p> }
+                else if (Snapshot.Wipeout && me.Standing == OpStanding.In) { <p class="op-p-big">Everyone missed, so you survive.</p> }
+                if (Snapshot.IsFinal && me.Winnings > 0) { <p class="op-p-verdict right">You win @me.Winnings.ToString("$#,0")!</p> }
+                break;
+
+            case OpPhase.FinalChoice:
+                @if (me.Standing == OpStanding.In)
+                {
+                    <p class="op-p-big">You made it to the 1% question!</p>
+                    <button class="btn btn-wide op-p-choose @(me.Choice == OpChoice.Buyout ? "picked" : "")" @onclick="() => Game.Choose(Token, OpChoice.Buyout)">
+                        Take @Snapshot.BuyoutOffer.ToString("$#,0") and stop
+                    </button>
+                    <button class="btn btn-wide op-p-choose @(me.Choice == OpChoice.Play ? "picked" : "")" @onclick="() => Game.Choose(Token, OpChoice.Play)">
+                        Play the 1% for the pot
+                    </button>
+                    <p class="muted">Pot: @Snapshot.Pot.ToString("$#,0") now, plus the $1,000 of anyone who plays and hasn't passed. Winners split it; miss and you get nothing. If you don't choose, you play.</p>
+                }
+                else
+                {
+                    <p class="op-p-big">The finalists are deciding.</p>
+                    <p class="muted">You still get a go at the 1% question.</p>
+                }
+                break;
+
+            case OpPhase.Over:
+                <p class="op-p-big">@(me.Winnings > 0 ? $"You're taking home {me.Winnings:$#,0}!" : "Game over.")</p>
+                <p class="muted">You got @me.RightCount right.</p>
+                break;
+        }
+
+        @if (_error is not null) { <p class="error">@_error</p> }
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public OnePercentGame Game { get; set; } = default!;
+    [Parameter, EditorRequired] public OpSnapshot Snapshot { get; set; } = default!;
+    [Parameter] public Guid Token { get; set; }
+    [Parameter] public Guid PlayerId { get; set; }
+
+    private string _text = "";
+    private string? _question;
+    private bool _confirmPass;
+    private string? _error;
+
+    private OpPlayerInfo? Me => Snapshot.Players.FirstOrDefault(p => p.Id == PlayerId);
+
+    // Other people locking in redraws this screen, so what's being typed is only reset when the question changes.
+    protected override void OnParametersSet()
+    {
+        var question = $"{Snapshot.Step}|{Snapshot.Question}";
+        if (question == _question) return;
+        _question = question;
+        _text = Game.MyAnswer(Token);
+        _confirmPass = false;
+        _error = null;
+    }
+
+    private void Pick(string choice)
+    {
+        _text = choice;
+        Game.Typing(Token, _text);
+    }
+
+    private void OnInput(string? value)
+    {
+        _text = value ?? "";
+        Game.Typing(Token, _text);
+    }
+
+    private void OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(_text)) LockIn();
+    }
+
+    private void LockIn() => _error = Game.LockIn(Token, _text).Error;
+
+    private void Pass()
+    {
+        var result = Game.Pass(Token);
+        _error = result.Error;
+        if (result.Ok) _text = "";
+    }
+}

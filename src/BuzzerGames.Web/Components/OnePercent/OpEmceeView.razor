@@ -1,0 +1,121 @@
+<main class="op-e">
+    <header class="op-e-head">
+        <span>Question @(Snapshot.Step + 1) of @OnePercentRules.Ladder.Length: <b>@Snapshot.Percent%</b></span>
+        <span>@Snapshot.InCount in · pot @Snapshot.Pot.ToString("$#,0")</span>
+    </header>
+
+    @if (Snapshot.Phase == OpPhase.Answering) { <OpClock Game="Game" Snapshot="Snapshot" /> }
+
+    @if (Game.Key(Token) is { } key && Snapshot.Phase != OpPhase.Over)
+    {
+        <section class="card op-e-key">
+            @if (Snapshot.Phase == OpPhase.FinalChoice) { <p class="muted">The 1% question. Don't read it out until everyone has chosen.</p> }
+            <p class="op-e-question">@key.Question</p>
+            @if (key.Picture is not null) { <img class="op-picture" src="one-percent/i/@key.Picture" alt="" /> }
+            <p class="op-e-answer">@key.Answer</p>
+            @if (key.Accept.Count > 0) { <p class="muted">Also fine: @string.Join(", ", key.Accept)</p> }
+            @if (key.Why.Length > 0) { <p class="muted">@key.Why</p> }
+            @if (key.SeenBefore) { <p class="error">Careful: this one has been played before. Swap it if they've seen it.</p> }
+        </section>
+    }
+
+    @switch (Snapshot.Phase)
+    {
+        case OpPhase.Ready:
+            <button class="btn btn-start btn-wide" @onclick="() => Do(Game.ShowQuestion(Token))">Show the question</button>
+            <button class="btn btn-quiet btn-wide" @onclick="() => Do(Game.Swap(Token))">Swap for another</button>
+            break;
+
+        case OpPhase.Reading:
+            <p class="muted">Read it out, then:</p>
+            <button class="btn btn-start btn-wide" @onclick="() => Do(Game.StartClock(Token))">Your time starts now</button>
+            break;
+
+        case OpPhase.Answering:
+            var waiting = Snapshot.Players.Where(p => p.Standing == OpStanding.In && !p.Locked).Select(p => p.Name).ToList();
+            var pride = Snapshot.Players.Count(p => p.Standing != OpStanding.In && !p.Locked);
+            <p>Waiting for: @(waiting.Count == 0 ? "nobody still in" : string.Join(", ", waiting))@(pride > 0 ? $" (and {pride} playing for pride)" : "")</p>
+            <button class="btn btn-quiet btn-wide" @onclick="() => Do(Game.CloseAnswers(Token))">Close answers now</button>
+            break;
+
+        case OpPhase.Review:
+            var rows = Game.Review(Token);
+            var playing = rows.Where(r => r.Standing == OpStanding.In).ToList();
+            var missed = playing.Count(r => !r.Right && !r.Passing);
+            <p class="muted">Tap an answer to overrule it. Nobody is out until you reveal.</p>
+            @Marking(playing)
+            @if (rows.Any(r => r.Standing != OpStanding.In))
+            {
+                <details class="op-e-pride">
+                    <summary>Playing for pride (@rows.Count(r => r.Standing != OpStanding.In))</summary>
+                    @Marking(rows.Where(r => r.Standing != OpStanding.In).ToList())
+                </details>
+            }
+            <p class="op-e-outlook">
+                @(Snapshot.IsFinal ? $"{playing.Count(r => r.Right)} of {playing.Count} finalists have it."
+                    : missed == 0 ? "Nobody goes out."
+                    : missed == playing.Count ? "Everyone still in missed, so nobody goes out."
+                    : $"{missed} will go out.")
+            </p>
+            <button class="btn btn-start btn-wide" @onclick="() => Do(Game.Reveal(Token))">Reveal the answer</button>
+            break;
+
+        case OpPhase.Reveal:
+            <button class="btn btn-start btn-wide" @onclick="() => Do(Game.Next(Token))">@(Snapshot.IsFinal ? "Final results" : "Next question")</button>
+            @if (Snapshot.CanSkipToFinal)
+            {
+                <button class="btn btn-wide" @onclick="() => Do(Game.SkipToFinal(Token))">One left: jump to the 1%</button>
+            }
+            <button class="btn btn-quiet btn-wide" @onclick="() => Do(Game.BackToChecking(Token))">Wait, go back and re-check</button>
+            break;
+
+        case OpPhase.FinalChoice:
+            <ul class="op-e-list">
+                @foreach (var p in Snapshot.Players.Where(p => p.Standing == OpStanding.In))
+                {
+                    <li><b>@p.Name</b> <span>@(p.Choice switch { OpChoice.Play => "playing", OpChoice.Buyout => $"taking {Snapshot.BuyoutOffer:$#,0}", _ => "deciding…" })</span></li>
+                }
+            </ul>
+            <button class="btn btn-start btn-wide" @onclick="() => Do(Game.ShowQuestion(Token))">Lock the choices and show the 1%</button>
+            <button class="btn btn-quiet btn-wide" @onclick="() => Do(Game.Swap(Token))">Swap for another</button>
+            break;
+
+        case OpPhase.Over:
+            <ul class="op-e-list">
+                @foreach (var p in Snapshot.Players.OrderByDescending(p => p.Winnings).ThenByDescending(p => p.RightCount))
+                {
+                    <li><b>@p.Name</b> <span>@p.Winnings.ToString("$#,0") · @p.RightCount right</span></li>
+                }
+            </ul>
+            <button class="btn btn-start btn-wide" @onclick="() => Do(Game.PlayAgain(Token))">Play again, same players</button>
+            break;
+    }
+
+    @if (_error is not null) { <p class="error">@_error</p> }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public OnePercentGame Game { get; set; } = default!;
+    [Parameter, EditorRequired] public OpSnapshot Snapshot { get; set; } = default!;
+    [Parameter] public Guid Token { get; set; }
+
+    private string? _error;
+
+    private void Do(Result result) => _error = result.Error;
+
+    // Identical answers are one button, so one tap rules on everyone who gave it. The order never changes, so nothing jumps under a thumb.
+    private RenderFragment Marking(IReadOnlyList<OpReviewRow> rows) => @<div class="op-e-marks">
+        @foreach (var group in rows.GroupBy(r => r.Passing ? "pass " + r.Id : r.Group))
+        {
+            var first = group.First();
+            var right = group.All(r => r.Right);
+            var ids = group.Select(r => r.Id).ToList();
+            <button @key="group.Key" class="@(first.Passing ? "passed" : right ? "right" : "wrong")" disabled="@first.Passing"
+                    @onclick="() => Do(Game.SetMark(Token, ids, !right))">
+                <span class="mark">@(first.Passing ? "PASS" : right ? "✓" : "✗")</span>
+                <span class="typed">@(first.Passing ? "passed" : first.Typed.Length == 0 ? "(no answer)" : first.Typed)</span>
+                <small>@string.Join(", ", group.Select(r => r.Name))</small>
+            </button>
+        }
+    </div>;
+}

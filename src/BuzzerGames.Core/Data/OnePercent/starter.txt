@@ -1,0 +1,61 @@
+# percent | question | answer | also accept (;) | choices (;) | why
+90 | Ben is taller than Sam. Sam is taller than Kim.\nWho is the shortest? | Kim |  | Ben; Sam; Kim | Kim is shorter than Sam, who is shorter than Ben.
+90 | Which word is spelled the same backwards? | LEVEL |  | LEVEL; LEMON; LEDGE | L-E-V-E-L reads the same both ways.
+90 | What comes next?\n▲ ● ▲ ● ▲ ? | ● |  | ▲; ●; ■ | The shapes take turns.
+90 | A cow, a pig and a hen stand in a line. The pig is in the middle and the cow is at the front.\nWho is at the back? | Hen | chicken |  | Cow, pig, hen.
+80 | Today is Monday. What day will it be in 8 days? | Tuesday | tue; tues |  | Seven days brings you back to Monday, then one more.
+80 | Which number is the odd one out?\n12   18   24   31   36 | 31 |  |  | The others are all in the six times table.
+80 | Rearrange these letters to make a farm animal:\nS  E  H  E  P | Sheep |  |  | 
+80 | Tom has three sisters. Each sister has exactly one brother.\nHow many children are in the family? | 4 |  |  | Tom is the one brother they all share.
+70 | What number comes next?\n2   4   8   16   ? | 32 |  |  | Each number doubles.
+70 | What comes next?\nJanuary, March, May, July, ? | September | sept; sep |  | Every other month.
+70 | What is the next letter?\nA   C   E   G   ? | I |  |  | Skip one letter each time.
+70 | Which word can go in front of all three?\n___BALL   ___PRINT   ___STEP | Foot |  |  | Football, footprint, footstep.
+60 | In a race you pass the person in second place.\nWhat place are you in now? | Second | 2nd; 2 |  | You took their spot. First place is still ahead.
+60 | Which word has its letters in alphabetical order? | ALMOST |  | ALMOST; ALWAYS; ABOUT | A, L, M, O, S, T.
+60 | A farmer has 17 sheep. All but 9 run away.\nHow many are left? | 9 |  |  | "All but 9" means 9 stayed.
+60 | What number is hidden inside the word OFTEN? | 10 | ten |  | ofTEN.
+50 | Mary's mother has four daughters: April, May, June and who? | Mary |  |  | It's Mary's mother.
+50 | How many months of the year have at least 28 days? | 12 | all; all of them; all 12; every month; every one |  | Every month does.
+50 | Today is Wednesday.\nWhat day is two days after the day before yesterday? | Wednesday | today; wed |  | The day before yesterday was Monday. Two days after that is today.
+50 | What number comes next?\n1   4   9   16   25   ? | 36 |  |  | Square numbers: 6 x 6.
+45 | What letter comes next?\nJ   F   M   A   M   J   J   ? | A |  |  | The first letters of the months. August.
+45 | If you write every number from 1 to 20, how many times do you write the digit 1? | 12 | 12 times |  | 1, 10, 11 (twice) and 12 to 19.
+45 | A square table has four corners. You saw one corner off.\nHow many corners does it have now? | 5 |  |  | Cutting one off leaves two where there was one.
+45 | Which of these is the odd one out? | TENNIS |  | LISTEN; SILENT; TINSEL; TENNIS; ENLIST | The others all use the same six letters.
+40 | Which animal is hidden in this sentence?\n"I wish I could go at noon." | Goat |  |  | could GO AT noon.
+40 | Which of these capital letters looks the same upside down? | H |  | A; H; T; M | Turn H over and it is still H.
+40 | What do you get if you divide 30 by a half and then add 10? | 70 |  |  | 30 divided by a half is 60.
+40 | The day after tomorrow is Saturday.\nWhat day was yesterday? | Wednesday | wed |  | Today is Thursday.
+35 | If 5 cats catch 5 mice in 5 minutes, how many minutes does it take 1 cat to catch 1 mouse? | 5 | 5 minutes; five minutes; 5 mins |  | Each cat takes 5 minutes for its own mouse.
+35 | What letter comes next?\nZ   X   V   T   ? | R |  |  | Backwards, skipping one each time.
+35 | It is dark and your drawer has only black socks and white socks.\nWhat is the fewest you must take to be sure of a matching pair? | 3 | 3 socks; three socks |  | With three socks and two colors, two must match.
+35 | If CAB equals 6, what does BED equal? | 11 |  |  | Add up the letters' places in the alphabet: 2 + 5 + 4.
+30 | A boat has a ladder with 10 rungs, one foot apart. The bottom rung just touches the water.\nThe tide rises 3 feet. How many rungs are under water? | 0 | none; no rungs |  | The boat rises with the tide.
+30 | A clock takes 6 seconds to strike 4 o'clock.\nHow many seconds does it take to strike 8 o'clock? | 14 | 14 seconds; 14 secs |  | 4 strikes have 3 gaps of 2 seconds. 8 strikes have 7 gaps.
+30 | You fold a square of paper in half, then in half again, and punch one hole through the middle of what you're holding.\nHow many holes are there when you unfold it? | 4 |  |  | You punched through four layers.
+30 | What letter comes next?\nQ   W   E   R   T   ? | Y |  |  | The top row of a keyboard.
+25 | A pen and a notebook cost $3.00 together. The notebook costs $2.00 more than the pen.\nHow many cents is the pen? | 50 | 50 cents; 50c; $0.50 |  | 50 cents and $2.50.
+25 | A snail is at the bottom of a 10 foot well. Each day it climbs 3 feet and each night it slides back 2.\nOn which day does it get out? | 8 | day 8; 8th; the 8th; eighth; 8th day |  | After 7 days and nights it is at 7 feet. On day 8 it reaches the top.
+25 | What letter comes next?\nU   O   I   E   ? | A |  |  | The vowels backwards.
+25 | How many letter Fs are in this sentence?\nTHE CHIEF OF STAFF IS OFF FOR FIVE DAYS OF FUN | 10 |  |  | CHIEF, OF, STAFF (2), OFF (2), FOR, FIVE, OF, FUN.
+20 | A man points at a photo and says: "Brothers and sisters I have none, but that man's father is my father's son."\nWho is in the photo? | His son |  | Himself; His son; His father; His nephew | "My father's son" is the speaker, so the speaker is that man's father.
+20 | What letter comes next?\nM   V   E   M   J   S   U   ? | N |  |  | The planets in order. Neptune.
+20 | A train one mile long goes 60 miles an hour through a tunnel one mile long.\nHow many minutes from the front going in until the back comes out? | 2 | 2 minutes; 2 mins |  | It has to travel 2 miles at a mile a minute.
+20 | Eight people each shake hands once with everyone else.\nHow many handshakes is that? | 28 |  |  | 7 + 6 + 5 + 4 + 3 + 2 + 1.
+15 | Jack is looking at Anne, and Anne is looking at George. Jack is married. George is not.\nIs a married person looking at an unmarried person? | Yes |  | Yes; No; Can't tell | If Anne is married she is looking at George. If she isn't, Jack is looking at her.
+15 | A girl has as many brothers as sisters. Each of her brothers has half as many brothers as sisters.\nHow many children are there? | 7 |  |  | Four girls and three boys.
+15 | 3 → 5\n4 → 4\n5 → 4\n6 → ? | 3 |  |  | The number of letters: THREE has 5, SIX has 3.
+15 | Mold on a slice of bread doubles in size every day and covers it all on day 10.\nOn which day did it cover a quarter? | 8 | day 8; 8th; eighth; 8th day |  | Half on day 9, a quarter on day 8.
+10 | What number comes next?\n8   5   4   9   1   7   6   ? | 3 |  |  | The digits in alphabetical order: eight, five, four, nine, one, seven, six, three.
+10 | A drawer has 10 black socks and 10 white socks. In the dark, what is the fewest you must take to be sure of two BLACK socks? | 12 | 12 socks |  | The first ten could all be white.
+10 | What is the only number that, spelled out in English, has its letters in alphabetical order? | 40 | forty |  | F, O, R, T, Y.
+10 | Three ordinary dice are stacked in a tower on a table and the top face shows 4. Opposite faces of a die add to 7.\nWhat do the five hidden top and bottom faces add up to? | 17 |  |  | All six top and bottom faces total 21. Take away the 4 you can see.
+5 | What comes next?\n1\n11\n21\n1211\n111221\n? | 312211 |  |  | Each line reads out the one above: three 1s, two 2s, one 1.
+5 | If 8809 = 6, 1111 = 0, 0000 = 4, 6666 = 4 and 2222 = 0,\nwhat does 2581 equal? | 2 |  |  | Count the closed loops in the digits.
+5 | Spell out the numbers one, two, three and so on, never using the word "and".\nWhat is the first number with a letter A in it? | 1000 | thousand; one thousand; a thousand |  | No number below one thousand has an A.
+5 | Of all the numbers from 1 to 100, which comes last in alphabetical order when spelled out? | 2 | two |  | TWO comes after TWELVE and TWENTY-anything.
+1 | What number comes next?\n6   2   5   5   4   5   ? | 6 |  |  | The number of lit bars in a digital 0, 1, 2, 3, 4, 5, 6.
+1 | Rearrange the letters of NEW DOOR to make one word. | ONE WORD | oneword |  | The letters spell "one word".
+1 | What number comes next?\n1   2   4   6   10   12   16   18   ? | 22 |  |  | Each prime number minus one: 23 - 1.
+1 | In 24 hours, from one midnight up to the next, how many times do a clock's hour and minute hands overlap? | 22 | 22 times |  | They meet 11 times every 12 hours, not 12.

@@ -1,0 +1,163 @@
+@inject IJSRuntime JS
+
+<div class="op-tv">
+    @if (Interactive) { <button class="wf-sound" onclick="onepercent.play('start')">Tap for sound</button> }
+
+    <ol class="op-ladder">
+        @for (var i = OnePercentRules.FinalStep; i >= 0; i--)
+        {
+            <li class="@(i == Snapshot.Step && Snapshot.Phase != OpPhase.Over ? "on" : i < Snapshot.Step ? "done" : "")">@OnePercentRules.Ladder[i]%</li>
+        }
+    </ol>
+
+    <section class="op-stage">
+        <header class="op-bar">
+            <span><b>@Snapshot.InCount</b> still in</span>
+            <span class="op-percent">@Snapshot.Percent%</span>
+            <span>Pot <b>@Snapshot.Pot.ToString("$#,0")</b></span>
+        </header>
+
+        @switch (Snapshot.Phase)
+        {
+            case OpPhase.Ready:
+                <div class="op-middle">
+                    <p class="op-huge">@Snapshot.Percent%</p>
+                    <p class="op-big">@(Snapshot.Percent)% of people can answer the next one. Can you?</p>
+                    @if (Snapshot.Step == OnePercentRules.PassFromStep) { <p class="op-note">From here you have one PASS. It costs your $1,000.</p> }
+                </div>
+                break;
+
+            case OpPhase.Reading:
+            case OpPhase.Answering:
+            case OpPhase.Review:
+                <div class="op-middle">
+                    @Puzzle
+                </div>
+                <footer class="op-foot">
+                    @if (Snapshot.Phase == OpPhase.Answering)
+                    {
+                        <OpClock Game="Game" Snapshot="Snapshot" OnSecond="OnSecond" />
+                        <span>@Snapshot.Players.Count(p => p.Standing == OpStanding.In && p.Locked) of @Snapshot.InCount locked in</span>
+                    }
+                    else
+                    {
+                        <span>@(Snapshot.Phase == OpPhase.Reading ? "Get ready…" : "Time's up. Checking answers…")</span>
+                    }
+                </footer>
+                break;
+
+            case OpPhase.Reveal:
+                var gone = Snapshot.Players.Where(p => p.JustOut).ToList();
+                var passed = Snapshot.Players.Where(p => p.Passing && p.Standing == OpStanding.In).ToList();
+                <div class="op-middle revealed">
+                    @Puzzle
+                    @if (Snapshot.Choices.Count == 0) { <p class="op-answer">@Snapshot.Answer</p> }
+                    @if (!string.IsNullOrEmpty(Snapshot.Why)) { <p class="op-why">@Snapshot.Why</p> }
+                </div>
+                <footer class="op-foot op-tally">
+                    @if (Snapshot.IsFinal)
+                    {
+                        var winners = Snapshot.Players.Where(p => p.Standing == OpStanding.In && p.LastRight == true).ToList();
+                        <span>@(winners.Count == 0 ? "Nobody cracked the 1%." : $"{string.Join(", ", winners.Select(p => p.Name))} cracked the 1%!")</span>
+                    }
+                    else if (Snapshot.Wipeout)
+                    {
+                        <span>Everyone missed it, so everyone survives!</span>
+                    }
+                    else
+                    {
+                        <span class="@(gone.Count > 0 ? "op-gone" : "")">@(gone.Count == 0 ? "Nobody's out!" : $"Out: {string.Join(", ", gone.Select(p => p.Name))}")</span>
+                        @if (passed.Count > 0) { <span>Passed: @string.Join(", ", passed.Select(p => p.Name))</span> }
+                    }
+                </footer>
+                break;
+
+            case OpPhase.FinalChoice:
+                <div class="op-middle">
+                    <p class="op-huge">1%</p>
+                    <p class="op-big">Take @Snapshot.BuyoutOffer.ToString("$#,0"), or play the 1% question for the pot?</p>
+                    <ul class="op-finalists">
+                        @foreach (var p in Snapshot.Players.Where(p => p.Standing == OpStanding.In))
+                        {
+                            <li class="@p.Choice.ToString().ToLowerInvariant()">
+                                <b>@p.Name</b>
+                                <span>@(p.Choice switch { OpChoice.Play => "PLAYING", OpChoice.Buyout => "TAKING THE MONEY", _ => "deciding…" })</span>
+                            </li>
+                        }
+                    </ul>
+                </div>
+                break;
+
+            case OpPhase.Over:
+                var paid = Snapshot.Players.Where(p => p.Winnings > 0).OrderByDescending(p => p.Winnings).ToList();
+                var sharp = Snapshot.Players.Max(p => p.RightCount);
+                <div class="op-middle">
+                    <p class="op-big">@(paid.Count == 0 ? "The 1% question wins this time." : "Going home with money:")</p>
+                    <ul class="op-finalists">
+                        @foreach (var p in paid)
+                        {
+                            <li class="play"><b>@p.Name</b><span>@p.Winnings.ToString("$#,0")</span></li>
+                        }
+                    </ul>
+                    <p class="op-note">Most right answers: @string.Join(", ", Snapshot.Players.Where(p => p.RightCount == sharp).Select(p => p.Name)) (@sharp of 15 possible)</p>
+                </div>
+                break;
+        }
+
+        <ul class="op-players">
+            @foreach (var p in Snapshot.Players)
+            {
+                <li class="@p.Standing.ToString().ToLowerInvariant() @(Snapshot.Phase == OpPhase.Answering && p.Locked ? "locked" : "") @(p.JustOut ? "justout" : "")">@p.Name</li>
+            }
+        </ul>
+    </section>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public OnePercentGame Game { get; set; } = default!;
+    [Parameter, EditorRequired] public OpSnapshot Snapshot { get; set; } = default!;
+    [Parameter] public bool Interactive { get; set; }
+
+    private OpPhase? _prev;
+
+    // A puzzle stacked on many lines needs smaller type to leave room for the answer under it.
+    private bool Tall => Snapshot.Question?.Count(c => c == '\n') >= 4;
+
+    private RenderFragment Puzzle => @<text>
+        <p class="op-question @(Tall ? "tall" : "")">@Snapshot.Question</p>
+        @if (Snapshot.Picture is not null) { <img class="op-picture" src="one-percent/i/@Snapshot.Picture" alt="" /> }
+        @if (Snapshot.Choices.Count > 0)
+        {
+            <ul class="op-choices">
+                @for (var i = 0; i < Snapshot.Choices.Count; i++)
+                {
+                    <li class="@(Snapshot.Answer == Snapshot.Choices[i] ? "right" : "")"><i>@((char)('A' + i))</i> @Snapshot.Choices[i]</li>
+                }
+            </ul>
+        }
+    </text>;
+
+    private async Task OnSecond(int left)
+    {
+        if (left <= 10) await Play("tick");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var before = _prev;
+        _prev = Snapshot.Phase;
+        if (before is null || before == Snapshot.Phase) return;
+        if (Snapshot.Phase == OpPhase.Answering) { await Play("start"); await Play("think"); }
+        else if (Snapshot.Phase == OpPhase.Review && before == OpPhase.Answering) await Play("timeup");
+        else if (Snapshot.Phase == OpPhase.Reveal) await Play("reveal");
+    }
+
+    private async Task Play(string name)
+    {
+        if (!Interactive) return;
+        try { await JS.InvokeVoidAsync("onepercent.play", name); }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+        catch (JSException) { }
+    }
+}

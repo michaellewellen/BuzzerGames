@@ -2,7 +2,7 @@
 
 Making our favorite game shows playable, on phones, with a big screen in the middle of the room.
 
-Right now there are ten games: **Jeopardy**, **Press Your Luck**, **Password Plus**, **Match Game**, **Card Sharks**, **The Floor**, **Wheel of Fortune**, **$100,000 Pyramid**, **Family Feud** and **America Says**. The site opens on a
+Right now there are eleven games: **Jeopardy**, **Press Your Luck**, **Password Plus**, **Match Game**, **Card Sharks**, **The Floor**, **Wheel of Fortune**, **$100,000 Pyramid**, **Family Feud**, **America Says** and **The 1% Club**. The site opens on a
 "pick a game" page.
 
 ## How a Jeopardy game works
@@ -197,6 +197,20 @@ On your own computer neither variable is needed: pictures go in a `floor-data` f
 - **Tie:** one question, first letter of the top answer; left or right mouse button on the TV buzzes. A miss gives the game to the other team.
 - **Bonus:** every puzzle goes up for a look with the clock stopped, and the emcee starts it. Finishing a puzzle stops the clock; the emcee then shows the next one. The pass also stops the clock. 60 seconds, four puzzles wanting the top 1, 2, 3 and 4 answers, one pass on the first three. All ten wins $15,000.
 - **Puzzles** are added at `/america-says/questions` (admin passcode), one at a time or pasted: `level | question | seven answers`, most popular first. Level matches the round. Bonus puzzles are `B | question | one to four answers`. The bank starts empty; "Load practice puzzles" adds a few to try the game with.
+
+## How a 1% Club game works
+
+Create it on the TV at `/one-percent`. Any number of players scan the QR code and type a name; the emcee scans the same code and taps **I'm the emcee**.
+
+- **Fifteen questions**, from the 90% one down to the 1% one. For each, the emcee taps **Show the question**, reads it out, then **Your time starts now** for 30 seconds. Players type (or tap a choice) on their phones.
+- **The emcee has the last word.** Before anything is revealed, the emcee sees every answer, with identical ones grouped, and can tap to overrule. Marking already forgives capitals, spacing, "the", and numbers written as words. **Wait, go back and re-check** undoes a reveal.
+- **Money.** Everyone starts with $1,000. Miss a question and yours goes in the pot; you keep answering for pride. From the 50% question each player has **one pass**, which also costs their $1,000 but keeps them in.
+- **If everyone still in misses, nobody goes out**, so somebody always reaches the 1%.
+- **The 1%.** Each finalist takes the buyout ($200 for every player who started, split between the finalists) or plays for the pot. Playing puts their own unspent $1,000 in. Those who get it right split the pot.
+
+**Question maker** at `/one-percent/questions` (admin passcode). **Load the 60 starter puzzles** first, or write your own: a difficulty, the question, an optional picture, optional multiple choice, and the answer. Big phone photos are shrunk before upload. There is also a paste-import box.
+
+**Sound.** Built-in beeps. To use your own, add `onepercent-start`, `onepercent-think` (plays under the 30 seconds), `onepercent-tick`, `onepercent-timeup` and `onepercent-reveal` to `wwwroot/sounds/` as `.mp3`, `.wav` or `.ogg`.
 
 ## How a Wheel of Fortune game works
 

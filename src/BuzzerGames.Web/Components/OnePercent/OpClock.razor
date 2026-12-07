@@ -1,0 +1,50 @@
+@implements IDisposable
+
+@*
+    The 30 seconds. The game keeps the real time; this counts down from what the last snapshot said, so it needs no messages between
+    changes. When it reaches zero it tells the game, which ignores anyone who is early.
+*@
+
+<div class="op-clock @(_shown <= 10 && Snapshot.ClockRunning ? "low" : "")">@_shown</div>
+
+@code {
+    [Parameter, EditorRequired] public OnePercentGame Game { get; set; } = default!;
+    [Parameter, EditorRequired] public OpSnapshot Snapshot { get; set; } = default!;
+    [Parameter] public EventCallback<int> OnSecond { get; set; }
+
+    private readonly System.Diagnostics.Stopwatch _since = new();
+    private OpSnapshot? _seen;
+    private int _shown;
+    private Timer? _timer;
+
+    private double Left => Math.Max(0, Snapshot.SecondsLeft - (Snapshot.ClockRunning ? _since.Elapsed.TotalSeconds : 0));
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_seen, Snapshot))
+        {
+            _seen = Snapshot;
+            _since.Restart();
+        }
+        _shown = (int)Math.Ceiling(Left - 0.05);
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender) _timer = new Timer(_ => _ = InvokeAsync(TickAsync), null, 200, 200);
+    }
+
+    private async Task TickAsync()
+    {
+        if (!Snapshot.ClockRunning) return;
+        var left = Left;
+        if (left <= 0.05) Game.TimeUp();
+        var now = (int)Math.Ceiling(left - 0.05);
+        if (now == _shown) return;
+        _shown = now;
+        StateHasChanged();
+        if (now > 0) await OnSecond.InvokeAsync(now);
+    }
+
+    public void Dispose() => _timer?.Dispose();
+}

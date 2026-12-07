@@ -1,0 +1,180 @@
+@page "/one-percent/{Code}"
+@page "/one-percent/{Code}/board"
+@implements IDisposable
+@inject OnePercentRoomManager Rooms
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+<PageTitle>1% Club · @Code.ToUpperInvariant()</PageTitle>
+
+@* /one-percent/ABCD is a phone (a player or the emcee); /one-percent/ABCD/board is the TV, which never joins. *@
+
+@if (_game is null)
+{
+    <main class="card center">
+        <h1>Game not found</h1>
+        <p>There's no game with the code <strong>@Code.ToUpperInvariant()</strong>. It may have ended, or the server may have restarted.</p>
+        <a class="btn" href="/one-percent">Start or join a game</a>
+    </main>
+}
+else if (!_ready)
+{
+    <main class="card center"><p class="muted">Connecting…</p></main>
+}
+else if (_snapshot.Phase == OpPhase.Lobby && _boardMode)
+{
+    <div class="op-tv op-lobby">
+        <h1 class="op-title">THE <b>1%</b> CLUB</h1>
+        <div class="op-qr-wrap">
+            <div id="qr-@_snapshot.Code" class="qr op-qr"></div>
+            <div class="op-qr-text">
+                <b>Scan to join</b>
+                <span>or go to <em>@_joinUrl</em></span>
+                <span>Room <strong>@_snapshot.Code</strong></span>
+                <span>@(_snapshot.HasEmcee ? "✓ The emcee is here" : "Waiting for the emcee")</span>
+            </div>
+        </div>
+        <ul class="op-players">
+            @foreach (var p in _snapshot.Players) { <li @key="p.Id" class="in">@p.Name</li> }
+        </ul>
+    </div>
+}
+else if (_boardMode)
+{
+    <OpTvView Game="_game" Snapshot="_snapshot" Interactive="true" />
+}
+else if (_seat.Role == Role.Emcee && _snapshot.Phase != OpPhase.Lobby)
+{
+    <OpEmceeView Game="_game" Snapshot="_snapshot" Token="_token" />
+}
+else if (_seat is { Role: Role.Player, PlayerId: not null } && _snapshot.Phase != OpPhase.Lobby)
+{
+    <OpPlayerView Game="_game" Snapshot="_snapshot" Token="_token" PlayerId="MyId" />
+}
+else
+{
+    <main class="lobby">
+        <header class="lobby-header">
+            <h1 class="logo">THE 1% CLUB</h1>
+            <p class="room-line">Room <span class="room-code">@_snapshot.Code</span></p>
+        </header>
+        <section class="card">
+            @if (_seat.Role == Role.Emcee)
+            {
+                <h2>You're the emcee</h2>
+                <p>@_snapshot.Players.Count @(_snapshot.Players.Count == 1 ? "player" : "players") in:</p>
+                <ul class="op-e-list">
+                    @foreach (var p in _snapshot.Players)
+                    {
+                        <li @key="p.Id"><b>@p.Name</b> <button class="btn btn-quiet btn-small" @onclick="() => _game.Remove(_token, p.Id)">Remove</button></li>
+                    }
+                </ul>
+                <button class="btn btn-start btn-wide" disabled="@(_snapshot.Players.Count == 0)" @onclick="Start">Start Game</button>
+            }
+            else if (_seat.Role == Role.Player)
+            {
+                <h2>You're in, @_snapshot.Players.FirstOrDefault(p => p.Id == MyId)?.Name!</h2>
+                <p class="muted">Watch the TV. The game starts when the emcee says so.</p>
+            }
+            else
+            {
+                <h2>Join the game</h2>
+                <input class="text-input" placeholder="Your name" maxlength="@OnePercentRules.NameMaxLength" @bind="_name" @bind:event="oninput" @onkeydown="OnNameKey" />
+                <button class="btn btn-start btn-wide" @onclick="JoinPlayerAsync">Join</button>
+                @if (!_snapshot.HasEmcee)
+                {
+                    <button class="btn btn-quiet btn-wide" @onclick="JoinEmceeAsync">I'm the emcee</button>
+                }
+            }
+            @if (_error is not null) { <p class="error">@_error</p> }
+        </section>
+    </main>
+}
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "seat")] public string? SeatName { get; set; }
+
+    private OnePercentGame? _game;
+    private OpSnapshot _snapshot = default!;
+    private Seat _seat = new(Role.Spectator);
+    private Guid _token;
+    private bool _ready;
+    private bool _boardMode;
+    private bool _qrDrawn;
+    private string _joinUrl = "";
+    private string _name = "";
+    private string? _error;
+
+    // ?seat=2 is a testing aid: it gives a browser tab its own seat, so one computer can be several players.
+    private string StorageKey => $"bg.op.{Code.ToUpperInvariant()}{(string.IsNullOrEmpty(SeatName) ? "" : "." + SeatName)}";
+
+    // The snapshot lists players by id, never by the secret token that is their seat.
+    private Guid MyId => _seat.PlayerId ?? Guid.Empty;
+
+    protected override void OnInitialized()
+    {
+        _boardMode = new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/').EndsWith("/board", StringComparison.OrdinalIgnoreCase);
+        _game = Rooms.Find(Code);
+        if (_game is null) return;
+        _snapshot = _game.Snapshot();
+        _game.Changed += OnGameChanged;
+        if (_boardMode) _ready = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_game is null) return;
+        if (_boardMode)
+        {
+            if (_qrDrawn || _snapshot.Phase != OpPhase.Lobby) return;
+            _qrDrawn = true;
+            _joinUrl = await JS.InvokeAsync<string>("bg.renderQr", $"qr-{_snapshot.Code}", $"/one-percent/{_snapshot.Code}");
+            StateHasChanged();
+            return;
+        }
+        if (!firstRender) return;
+
+        var saved = await JS.InvokeAsync<string?>("bg.getItem", StorageKey);
+        if (Guid.TryParse(saved, out var token))
+        {
+            _token = token;
+            _seat = _game.GetSeat(token);
+        }
+        _ready = true;
+        StateHasChanged();
+    }
+
+    private void OnGameChanged() => _ = InvokeAsync(() =>
+    {
+        _snapshot = _game!.Snapshot();
+        if (_token != Guid.Empty) _seat = _game.GetSeat(_token);
+        StateHasChanged();
+    });
+
+    private async Task JoinAsync(JoinResult result)
+    {
+        _error = result.Error;
+        if (!result.Ok) return;
+        _token = result.Token;
+        _seat = _game!.GetSeat(_token);
+        _snapshot = _game.Snapshot();
+        await JS.InvokeVoidAsync("bg.setItem", StorageKey, _token.ToString());
+    }
+
+    private Task JoinPlayerAsync() => JoinAsync(_game!.JoinPlayer(_name));
+
+    private Task JoinEmceeAsync() => JoinAsync(_game!.JoinEmcee());
+
+    private async Task OnNameKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await JoinPlayerAsync();
+    }
+
+    private void Start() => _error = _game!.Start(_token).Error;
+
+    public void Dispose()
+    {
+        if (_game is not null) _game.Changed -= OnGameChanged;
+    }
+}
