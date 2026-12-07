@@ -51,7 +51,9 @@ static class AmericaSaysWebChecks
             var t = new AmericaSaysChecks.Table();
             var html = Emcee(t);
             Check.True(Render.Has(html, "Zq1 Xv1") && Render.Has(html, "Zq1 Xv7"), "all seven");
-            Check.True(Render.Has(html, "START THE CLOCK"), "the start button");
+            Check.True(Render.Has(html, "Start the game") && !Render.Has(html, "START THE CLOCK"), "the start button, no clock yet");
+            t.Game.ShowPuzzle(t.Emcee);
+            Check.True(Render.Has(Emcee(t), "START THE CLOCK"), "then the clock button");
         });
 
         run("america says tv: the tiebreaker and bonus hide what they should", () =>

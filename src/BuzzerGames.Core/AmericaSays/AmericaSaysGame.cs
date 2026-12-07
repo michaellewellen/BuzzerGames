@@ -159,16 +159,24 @@ public sealed class AmericaSaysGame
         return Result.Success;
     });
 
+    /// <summary>Put the puzzle on the TV for the team to look at while the emcee reads it. The clock waits.</summary>
+    public Result ShowPuzzle(Guid token) => Run(() =>
+    {
+        if (!IsEmcee(token)) return Result.Fail(NotEmcee);
+        if (_s.Phase != AmsPhase.Ready) return Result.Fail("There's no puzzle waiting.");
+        Remember();
+        _s.Phase = AmsPhase.Peek;
+        _content.MarkUsed(_s.Puzzle!.Id);
+        _s.Message = null;
+        return Result.Success;
+    });
+
     public Result StartClock(Guid token) => Run(() =>
     {
         if (!IsEmcee(token)) return Result.Fail(NotEmcee);
-        if (_s.Phase is not (AmsPhase.Ready or AmsPhase.BonusReady)) return Result.Fail("The clock can't start now.");
+        if (_s.Phase is not (AmsPhase.Peek or AmsPhase.BonusReady)) return Result.Fail("The clock can't start now.");
         Remember();
-        if (_s.Phase == AmsPhase.Ready)
-        {
-            _s.Phase = AmsPhase.Playing;
-            _content.MarkUsed(_s.Puzzle!.Id);
-        }
+        if (_s.Phase == AmsPhase.Peek) _s.Phase = AmsPhase.Playing;
         else
         {
             _s.Phase = AmsPhase.BonusPlay;

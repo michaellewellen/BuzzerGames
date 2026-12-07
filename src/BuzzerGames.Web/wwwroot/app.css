@@ -1642,39 +1642,52 @@ button.fd-e-ans { cursor: pointer; }
     align-self: center; max-width: 86vw; text-align: center; text-wrap: balance; padding: 1.6vh 3vw; font-size: min(3.2vw, 5.6vh); line-height: 1.15; font-style: italic; text-transform: uppercase;
     background: #bb0006; border: .6vh solid #ffe23d; transform: skewX(-5deg); box-shadow: 0 1vh 2.4vh rgba(0, 0, 40, .45);
 }
-.as-board {
-    flex: 1; min-height: 0; display: grid; gap: 1vh 2vw; align-items: center; justify-items: center;
-    grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
-    /* the answers sit on a map of the country */
-    background: url("images/americasays/usa.svg") center / 94% 100% no-repeat; padding: 2vh 2vw;
+/* The map is never stretched: .as-map is as big as it can be at the country's own proportions, and the answers are placed on it. */
+.as-board { flex: 1; min-width: 0; min-height: 0; container-type: size; display: flex; align-items: center; justify-content: center; }
+.as-map {
+    position: relative; width: min(100cqw, 100cqh * 1019 / 649); aspect-ratio: 1019 / 649; container-type: inline-size;
+    background: url("images/americasays/usa.svg") center / 100% 100% no-repeat;
 }
-.as-slot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .6em; font-size: min(2.9vw, 5.4vh); text-transform: uppercase; text-align: center; text-shadow: 0 .3vh .6vh rgba(0, 0, 40, .55); }
+.as-slot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .45em; font-size: 4.1cqw; line-height: 1.1; text-transform: uppercase; text-align: center; text-shadow: 0 .3vh .6vh rgba(0, 0, 40, .55); }
 .as-hint { display: inline-flex; align-items: flex-end; gap: .08em; }
 .as-hint i { display: inline-block; height: .12em; margin-bottom: .2em; background: #ffe500; }
 .as-slot.open .as-word { animation: as-pop .45s ease-out; }
 .as-slot.missed { color: #ffe566; }
 @keyframes as-pop { from { transform: scale(1.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-/* The most popular answer sits big in the middle; the other six ring it. */
-.as-rank-1 { grid-area: 2 / 2; font-size: min(5vw, 9.2vh); }
-.as-rank-2 { grid-area: 1 / 1; }
-.as-rank-3 { grid-area: 1 / 3; }
-.as-rank-4 { grid-area: 2 / 1; }
-.as-rank-5 { grid-area: 2 / 3; }
-.as-rank-6 { grid-area: 3 / 1; }
-.as-rank-7 { grid-area: 3 / 3; }
-.as-count-2 .as-rank-2, .as-count-3 .as-rank-2, .as-count-4 .as-rank-2 { grid-area: 1 / 2; }
-.as-count-3 .as-rank-3, .as-count-4 .as-rank-3 { grid-area: 3 / 2; }
-.as-count-4 .as-rank-4 { grid-area: 2 / 3; }
-.as-curtain { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: url("images/americasays/usa.svg") center / auto 100% no-repeat; }
-.as-logo { height: min(52vh, 44vw); max-height: 94%; filter: drop-shadow(0 1.5vh 2vh rgba(0, 0, 40, .55)); }
+/* The most popular answer sits big in the middle; the other six ring it, each spot chosen to land inside the country. */
+.as-map .as-slot { position: absolute; transform: translate(-50%, -50%); width: 29%; }
+.as-map .as-rank-1 { left: 50%; top: 48%; width: 34%; font-size: 6.4cqw; }
+.as-map .as-rank-2 { left: 24%; top: 23%; }
+.as-map .as-rank-3 { left: 69%; top: 24%; }
+.as-map .as-rank-4 { left: 20%; top: 48%; }
+.as-map .as-rank-5 { left: 79%; top: 48%; }
+.as-map .as-rank-6 { left: 34%; top: 73%; }
+.as-map .as-rank-7 { left: 66%; top: 72%; }
+/* Long answers shrink so they never run into their neighbours. */
+.as-map .as-slot.long { font-size: 3.3cqw; }
+.as-map .as-rank-1.long { font-size: 4.6cqw; }
+/* Main game: question across the top, the country in the middle, scores and clock down the sides so they don't crowd it. */
+.as-tv:not(.as-bonus):not(.as-lobby) {
+    display: grid; grid-template-columns: 15vw minmax(0, 1fr) 15vw; grid-template-rows: auto minmax(0, 1fr) auto; gap: 1.5vh 1vw;
+}
+.as-tv:not(.as-bonus) .as-head { display: contents; }
+.as-tv:not(.as-bonus) .as-question { grid-area: 1 / 1 / 2 / -1; justify-self: center; }
+.as-tv:not(.as-bonus) .as-head .as-team:first-child { grid-area: 2 / 1; align-self: start; }
+.as-tv:not(.as-bonus) .as-head .as-team:last-child { grid-area: 2 / 3; align-self: start; }
+.as-tv:not(.as-bonus) .as-middle { grid-area: 2 / 1; align-self: end; min-width: 0; text-align: center; }
+.as-tv:not(.as-bonus):not(.as-lobby) > .as-board, .as-tv:not(.as-bonus):not(.as-lobby) > .as-curtain { grid-area: 2 / 2; }
+.as-tv:not(.as-bonus):not(.as-lobby) > .as-foot { grid-area: 3 / 1 / 4 / -1; }
+.as-curtain { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; background: url("images/americasays/usa.svg") center / contain no-repeat; }
+.as-logo { height: min(44vh, 30vw); max-height: 94%; max-width: 100%; object-fit: contain; filter: drop-shadow(0 1.5vh 2vh rgba(0, 0, 40, .55)); }
 .as-lobby .as-logo { height: min(44vh, 40vw); }
-.as-foot { min-height: 9vh; display: flex; flex-wrap: wrap; gap: 0 3vw; align-items: center; justify-content: center; }
+.as-foot { min-height: 8vh; display: flex; flex-wrap: wrap; gap: 0 3vw; align-items: center; justify-content: center; }
 .as-turn { font-size: min(3.6vw, 6.4vh); background: #bb0006; border: .5vh solid #ffe23d; padding: 0 2vw; }
 .as-message { margin: 0; font-size: min(2.4vw, 4.2vh); text-shadow: 0 .3vh .6vh rgba(0, 0, 40, .7); }
 /* Bonus round: the answers stacked down the left, all one size, and the clock boxed in the bottom corner. */
 .as-bonus .as-question { margin-top: 3vh; }
-.as-bonus .as-board { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 3vh; padding: 0 4vw 0 21vw; background: none; }
-.as-bonus .as-board .as-slot { justify-content: flex-start; text-align: left; font-size: min(5.2vw, 9.4vh); }
+.as-bonus .as-board { container-type: normal; justify-content: flex-start; }
+.as-bonus .as-map { width: 100%; height: 100%; aspect-ratio: auto; container-type: normal; background: none; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 3vh; padding: 0 4vw 0 21vw; }
+.as-bonus .as-map .as-slot { position: static; transform: none; width: auto; justify-content: flex-start; text-align: left; font-size: min(5.2vw, 9.4vh); }
 .as-bonus .as-foot { justify-content: flex-start; min-height: 20vh; align-items: flex-end; }
 .as-turnbox { display: flex; flex-direction: column; align-items: center; min-width: 13vw; padding: 1vh 1vw; background: #bb0006; border: .5vh solid #ffe23d; }
 .as-turnbox span { font-size: min(1.8vw, 3.2vh); }

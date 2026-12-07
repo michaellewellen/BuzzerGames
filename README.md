@@ -191,8 +191,9 @@ On your own computer neither variable is needed: pictures go in a `floor-data` f
 
 - Only an **emcee** (one phone) and a **TV**. Create the game on the TV (`/america-says`); the emcee scans the QR code, names the teams, picks the clock (30, 45 or 60 seconds) and starts.
 - Three rounds. Each team gets its own puzzle each round: a fill-in-the-blank with **seven answers**, shown as first letters and a line. The emcee taps each answer he hears. Answers are worth 100, 200, 300; all seven in time adds 1,000, 2,000, 3,000.
+- **Starting a turn:** the emcee taps **Start the game** (later turns: **Show the puzzle**) to put it on the TV, reads the question while the team looks, then taps **Start the clock**.
 - **Turns:** the TV shows PLAYER 1 to 4. "Wrong, next player" moves it along. "Out of turn" takes 5 seconds.
-- **Steal:** when time runs out the other team guesses, untimed, until its first miss. "Beat the buzzer" credits an answer that was said in time but tapped late.
+- **Steal:** when time runs out the other team guesses, untimed, until its first miss. "Beat the buzzer" credits an answer that was said in time but tapped late. Afterward the emcee taps the missed answers to reveal them one at a time (a lost bonus round works the same way).
 - **Tie:** one question, first letter of the top answer; left or right mouse button on the TV buzzes. A miss gives the game to the other team.
 - **Bonus:** 60 seconds, four puzzles wanting the top 1, 2, 3 and 4 answers, one pass on the first three. All ten wins $15,000.
 - **Puzzles** are added at `/america-says/questions` (admin passcode), one at a time or pasted: `level | question | seven answers`, most popular first. Level matches the round. Bonus puzzles are `B | question | one to four answers`. The bank starts empty; "Load practice puzzles" adds a few to try the game with.

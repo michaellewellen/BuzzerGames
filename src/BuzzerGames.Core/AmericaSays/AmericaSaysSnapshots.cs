@@ -4,6 +4,7 @@ public enum AmsPhase
 {
     Lobby,
     Ready,          // a puzzle is waiting; the emcee has it, the TV doesn't
+    Peek,           // the puzzle is on the TV while the emcee reads it; the clock hasn't started
     Playing,        // the clock is on (or paused)
     Steal,          // time ran out: the other team picks off what's left
     TurnOver,       // the emcee shows what was missed, then moves on

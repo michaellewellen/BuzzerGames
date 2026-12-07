@@ -15,7 +15,7 @@
             <div class="as-team @(Up(0) ? "up" : "")"><span>@Snapshot.Teams[0]</span><b>@Snapshot.Scores[0].ToString("N0")</b></div>
             <div class="as-middle">
                 <span class="as-round">@Title</span>
-                @if (Snapshot.Phase is AmsPhase.Ready or AmsPhase.Playing or AmsPhase.BonusReady)
+                @if (Snapshot.Phase is AmsPhase.Ready or AmsPhase.Peek or AmsPhase.Playing or AmsPhase.BonusReady)
                 {
                     <AmsClock Game="Game" Snapshot="Snapshot" OnSecond="OnSecond" />
                 }
@@ -28,22 +28,24 @@
     {
         <div class="as-question">@Snapshot.Question</div>
         <div class="as-board as-count-@Snapshot.Slots.Count">
-            @foreach (var slot in Snapshot.Slots)
-            {
-                <div class="as-slot as-rank-@(slot.Index + 1) @(slot.Revealed ? "open" : "") @(slot.Team == 9 ? "missed" : "")" @key="(Snapshot.Question, slot.Index)">
-                    @if (slot.Revealed)
-                    {
-                        <span class="as-word">@slot.Text</span>
-                    }
-                    else
-                    {
-                        @foreach (var word in slot.Hint)
+            <div class="as-map">
+                @foreach (var slot in Snapshot.Slots)
+                {
+                    <div class="as-slot as-rank-@(slot.Index + 1) @(slot.Revealed ? "open" : "") @(slot.Team == 9 ? "missed" : "") @(slot.Text.Length > 11 ? "long" : "")" @key="(Snapshot.Question, slot.Index)">
+                        @if (slot.Revealed)
                         {
-                            <span class="as-hint">@word.Initial<i style="width:@(Math.Clamp(word.Length - 1, 1, 10) * 0.55)em"></i></span>
+                            <span class="as-word">@slot.Text</span>
                         }
-                    }
-                </div>
-            }
+                        else
+                        {
+                            @foreach (var word in slot.Hint)
+                            {
+                                <span class="as-hint">@word.Initial<i style="width:@(Math.Clamp(word.Length - 1, 1, 10) * 0.55)em"></i></span>
+                            }
+                        }
+                    </div>
+                }
+            </div>
         </div>
     }
     else
