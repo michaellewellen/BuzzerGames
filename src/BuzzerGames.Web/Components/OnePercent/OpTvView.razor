@@ -20,11 +20,11 @@
         @switch (Snapshot.Phase)
         {
             case OpPhase.Ready:
-                <div class="op-middle">
-                    <p class="op-huge">@Snapshot.Percent%</p>
-                    <p class="op-big">@(Snapshot.Percent)% of people can answer the next one. Can you?</p>
-                    @if (Snapshot.Step == OnePercentRules.PassFromStep) { <p class="op-note">From here you have one PASS. It costs your $1,000.</p> }
-                </div>
+                <OpStage Players="Snapshot.Players">
+                    <img src="images/onepercent/logo.png" alt="The 1% Club" />
+                    <p class="op-floor-line">@Snapshot.Percent% of people can answer the next one.</p>
+                    @if (Snapshot.Step == OnePercentRules.PassFromStep) { <p class="op-floor-note">From here you have one PASS. It costs your $1,000.</p> }
+                </OpStage>
                 break;
 
             case OpPhase.Reading:
@@ -66,7 +66,7 @@
                     }
                     else
                     {
-                        <span class="@(gone.Count > 0 ? "op-gone" : "")">@(gone.Count == 0 ? "Nobody's out!" : $"Out: {string.Join(", ", gone.Select(p => p.Name))}")</span>
+                        <span class="@(gone.Count > 0 ? "op-gone" : "")">@(gone.Count == 0 ? "Nobody's out!" : gone.Count > 8 ? $"{gone.Count} players are out" : $"Out: {string.Join(", ", gone.Select(p => p.Name))}")</span>
                         @if (passed.Count > 0) { <span>Passed: @string.Join(", ", passed.Select(p => p.Name))</span> }
                     }
                 </footer>
@@ -104,12 +104,15 @@
                 break;
         }
 
-        <ul class="op-players">
-            @foreach (var p in Snapshot.Players)
-            {
-                <li class="@p.Standing.ToString().ToLowerInvariant() @(Snapshot.Phase == OpPhase.Answering && p.Locked ? "locked" : "") @(p.JustOut ? "justout" : "")">@p.Name</li>
-            }
-        </ul>
+        @if (Snapshot.Phase != OpPhase.Ready)
+        {
+            <ul class="op-players">
+                @foreach (var p in Snapshot.Players.OrderBy(p => p.Number))
+                {
+                    <li class="@p.Standing.ToString().ToLowerInvariant() @(Snapshot.Phase == OpPhase.Answering && p.Locked ? "locked" : "") @(p.JustOut ? "justout" : "")"><i>@p.Number</i> @p.Name</li>
+                }
+            </ul>
+        }
     </section>
 </div>
 
@@ -124,14 +127,16 @@
     private bool Tall => Snapshot.Question?.Count(c => c == '\n') >= 4;
 
     private RenderFragment Puzzle => @<text>
-        <p class="op-question @(Tall ? "tall" : "")">@Snapshot.Question</p>
+        <p class="op-box op-question @(Tall ? "tall" : "")">@Snapshot.Question</p>
         @if (Snapshot.Picture is not null) { <img class="op-picture" src="one-percent/i/@Snapshot.Picture" alt="" /> }
         @if (Snapshot.Choices.Count > 0)
         {
-            <ul class="op-choices">
+            <ul class="op-choices @(Snapshot.ChoicePictures.Any(p => p is not null) ? "pictures" : "")">
                 @for (var i = 0; i < Snapshot.Choices.Count; i++)
                 {
-                    <li class="@(Snapshot.Answer == Snapshot.Choices[i] ? "right" : "")"><i>@((char)('A' + i))</i> @Snapshot.Choices[i]</li>
+                    <li class="@(Snapshot.Answer == Snapshot.Choices[i] ? "right" : "")">
+                        <OpChoiceBody Index="i" Text="@Snapshot.Choices[i]" Picture="@Snapshot.ChoicePictures[i]" />
+                    </li>
                 }
             </ul>
         }

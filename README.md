@@ -202,13 +202,14 @@ On your own computer neither variable is needed: pictures go in a `floor-data` f
 
 Create it on the TV at `/one-percent`. Any number of players scan the QR code and type a name; the emcee scans the same code and taps **I'm the emcee**.
 
+- **The stage.** Everyone gets a number, shown on their phone and on a lit seat on the TV. Between questions the TV shows the studio, and the lights of anyone just knocked out switch off one by one.
 - **Fifteen questions**, from the 90% one down to the 1% one. For each, the emcee taps **Show the question**, reads it out, then **Your time starts now** for 30 seconds. Players type (or tap a choice) on their phones.
 - **The emcee has the last word.** Before anything is revealed, the emcee sees every answer, with identical ones grouped, and can tap to overrule. Marking already forgives capitals, spacing, "the", and numbers written as words. **Wait, go back and re-check** undoes a reveal.
 - **Money.** Everyone starts with $1,000. Miss a question and yours goes in the pot; you keep answering for pride. From the 50% question each player has **one pass**, which also costs their $1,000 but keeps them in.
 - **If everyone still in misses, nobody goes out**, so somebody always reaches the 1%.
 - **The 1%.** Each finalist takes the buyout ($200 for every player who started, split between the finalists) or plays for the pot. Playing puts their own unspent $1,000 in. Those who get it right split the pot.
 
-**Question maker** at `/one-percent/questions` (admin passcode). **Load the 60 starter puzzles** first, or write your own: a difficulty, the question, an optional picture, optional multiple choice, and the answer. Big phone photos are shrunk before upload. There is also a paste-import box.
+**Question maker** at `/one-percent/questions` (admin passcode). **Load the 60 starter puzzles** first, or write your own: a difficulty, the question, an optional picture, and either a typed answer or two to six choices. Each choice can be words, a picture or both. Big phone photos are shrunk before upload. There is also a paste-import box.
 
 **Sound.** Built-in beeps. To use your own, add `onepercent-start`, `onepercent-think` (plays under the 30 seconds), `onepercent-tick`, `onepercent-timeup` and `onepercent-reveal` to `wwwroot/sounds/` as `.mp3`, `.wav` or `.ogg`.
 

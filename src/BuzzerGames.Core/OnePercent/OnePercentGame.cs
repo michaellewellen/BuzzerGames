@@ -14,12 +14,14 @@ public sealed class OnePercentGame
     {
         public required Guid Id;
         public required Guid Token;
+        public required int Number;      // their seat on the stage
         public required string Name;
         public OpStanding Standing = OpStanding.In;
         public bool PassUsed;
         public OpChoice Choice;
         public int RightCount;
         public int Winnings;
+        public bool DroppedLast;         // went out on the question just gone: their light goes out on the stage
 
         // this question only
         public string Typed = "";
@@ -81,7 +83,8 @@ public sealed class OnePercentGame
         if (clean.Length == 0) return new JoinResult(false, "Type your name.");
         if (_players.Any(p => string.Equals(p.Name, clean, StringComparison.OrdinalIgnoreCase)))
             return new JoinResult(false, "Someone already has that name.");
-        var player = new Player { Id = Guid.NewGuid(), Token = Guid.NewGuid(), Name = clean };
+        var number = Enumerable.Range(1, _players.Count + 1).First(n => _players.All(p => p.Number != n));
+        var player = new Player { Id = Guid.NewGuid(), Token = Guid.NewGuid(), Number = number, Name = clean };
         if (_phase != OpPhase.Lobby) player.Standing = OpStanding.Out;      // latecomers play for pride
         _players.Add(player);
         return new JoinResult(true, Token: player.Token);
@@ -127,6 +130,7 @@ public sealed class OnePercentGame
             p.Choice = OpChoice.Undecided;
             p.RightCount = 0;
             p.Winnings = 0;
+            p.JustOut = false;
         }
         _starters = _players.Count;
         _pot = 0;
@@ -142,6 +146,7 @@ public sealed class OnePercentGame
         _beforeReveal = null;
         foreach (var p in _players)
         {
+            p.DroppedLast = p.JustOut;
             p.Typed = "";
             p.Locked = p.Passing = p.JustOut = false;
             p.Mark = p.LastRight = null;
@@ -388,7 +393,7 @@ public sealed class OnePercentGame
         lock (_gate)
         {
             if (!IsEmcee(token) || _question is not { } q || _phase == OpPhase.Lobby) return null;
-            return new OpKey(q.Text, q.Answer, q.Accept, q.Why, q.Picture, _seenBefore);
+            return new OpKey(q.Text, q.Answer, q.Accept, q.Why, q.Picture, _seenBefore, q.Choices, Pictures(q));
         }
     }
 
@@ -400,7 +405,7 @@ public sealed class OnePercentGame
             return _players.Select(p => new OpReviewRow(
                 p.Id, p.Name, p.Typed, IsRight(p), p.Standing, p.Passing,
                 // identical answers are ruled on together; people who typed nothing are ruled on one by one
-                OnePercentAnswers.Normalize(p.Typed) is { Length: > 0 } n ? n : p.Id.ToString())).ToList();
+                (_question!.Choices.Count > 0 ? p.Typed : OnePercentAnswers.Normalize(p.Typed)) is { Length: > 0 } n ? n : p.Id.ToString())).ToList();
         }
     }
 
@@ -418,16 +423,18 @@ public sealed class OnePercentGame
             var revealed = _phase == OpPhase.Reveal;
             return new OpSnapshot(
                 Code, _phase, _emceeToken is not null,
-                _players.Select(p => new OpPlayerInfo(p.Id, p.Name, p.Standing, p.Locked, p.Passing, p.PassUsed, p.Choice,
-                    p.RightCount, p.Winnings, p.LastRight, p.JustOut)).ToList(),
+                _players.Select(p => new OpPlayerInfo(p.Id, p.Number, p.Name, p.Standing, p.Locked, p.Passing, p.PassUsed, p.Choice,
+                    p.RightCount, p.Winnings, p.LastRight, p.JustOut, p.DroppedLast)).ToList(),
                 _step, OnePercentRules.Ladder[_step],
-                shown ? _question!.Text : null, shown ? _question!.Picture : null, shown ? _question!.Choices : [],
+                shown ? _question!.Text : null, shown ? _question!.Picture : null, shown ? _question!.Choices : [], shown ? Pictures(_question!) : [],
                 _phase == OpPhase.Answering ? Left() : OnePercentRules.Seconds, _phase == OpPhase.Answering,
                 _pot, _offer,
                 revealed ? _question!.Answer : null, revealed ? _question!.Why : null,
                 PassAllowed, _wipeout, CanSkipToFinal);
         }
     }
+
+    private static IReadOnlyList<string?> Pictures(OpQuestion q) => Enumerable.Range(0, q.Choices.Count).Select(q.ChoicePicture).ToArray();
 
     // ---- Plumbing --------------------------------------------------------------------------
 

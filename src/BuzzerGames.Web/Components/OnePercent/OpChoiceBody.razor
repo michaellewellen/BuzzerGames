@@ -1,0 +1,13 @@
+@* The inside of one choice: its picture, its words, or both. A picture labelled only with its letter doesn't repeat the letter. *@
+
+<i>@Letter</i>
+@if (Picture is not null) { <img src="one-percent/i/@Picture" alt="Choice @Letter" /> }
+@if (Picture is null || Text != Letter) { <span>@Text</span> }
+
+@code {
+    [Parameter] public int Index { get; set; }
+    [Parameter] public string Text { get; set; } = "";
+    [Parameter] public string? Picture { get; set; }
+
+    private string Letter => ((char)('A' + Index)).ToString();
+}

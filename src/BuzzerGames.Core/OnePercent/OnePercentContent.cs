@@ -6,13 +6,18 @@ namespace BuzzerGames.Core.OnePercent;
 /// <summary>
 /// One puzzle. <see cref="Percent"/> is its rung on the ladder. With <see cref="Choices"/>, players tap one; without, they type.
 /// <see cref="Picture"/> is the key of an uploaded picture. <see cref="Why"/> is shown with the answer.
+/// <see cref="ChoicePictures"/>, when present, lines up with the choices: a picture key, or null for a choice that is only words.
 /// </summary>
 public sealed record OpQuestion(
     string Id, int Percent, string Text, string Answer, IReadOnlyList<string> Accept, IReadOnlyList<string> Choices,
-    string Why = "", string? Picture = null, bool Starter = false);
+    string Why = "", string? Picture = null, bool Starter = false, IReadOnlyList<string?>? ChoicePictures = null)
+{
+    public string? ChoicePicture(int index) => ChoicePictures is { } p && index < p.Count ? p[index] : null;
+}
 
 public sealed record OpDraft(
-    int Percent, string? Text, string? Answer, IReadOnlyList<string> Accept, IReadOnlyList<string> Choices, string? Why = null);
+    int Percent, string? Text, string? Answer, IReadOnlyList<string> Accept, IReadOnlyList<string> Choices, string? Why = null,
+    IReadOnlyList<string?>? ChoicePictures = null);
 
 public readonly record struct OpOpResult(bool Ok, string? Error = null, string? Id = null, bool Duplicate = false)
 {
@@ -94,7 +99,7 @@ public sealed class FolderOnePercentContent : IOnePercentContent
         }
     }
 
-    /// <summary>Rewrite a question, keeping its picture. An edited question counts as fresh again.</summary>
+    /// <summary>Rewrite a question, keeping its picture. Choice pictures not named in the draft are thrown away. An edited question counts as fresh again.</summary>
     public OpOpResult Update(string id, OpDraft draft)
     {
         lock (_gate)
@@ -103,7 +108,9 @@ public sealed class FolderOnePercentContent : IOnePercentContent
             if (at < 0) return OpOpResult.Fail("That question is gone.");
             var result = TryBuild(draft, _bank.Questions[at], out var question);
             if (!result.Ok) return result;
-            _bank.Questions[at] = question!;
+            foreach (var dropped in (_bank.Questions[at].ChoicePictures ?? []).Except(question!.ChoicePictures ?? []))
+                DeletePictureFile(dropped);
+            _bank.Questions[at] = question;
             _bank.Used.Remove(id);
             Save();
             return result;
@@ -185,6 +192,7 @@ public sealed class FolderOnePercentContent : IOnePercentContent
         _bank.Questions.Remove(question);
         _bank.Used.Remove(question.Id);
         DeletePictureFile(question.Picture);
+        foreach (var key in question.ChoicePictures ?? []) DeletePictureFile(key);
     }
 
     // ---- Pictures --------------------------------------------------------------------------
@@ -196,18 +204,45 @@ public sealed class FolderOnePercentContent : IOnePercentContent
         {
             var at = _bank.Questions.FindIndex(q => q.Id == id);
             if (at < 0) return OpOpResult.Fail("That question is gone.");
-            if (data.Length > OnePercentRules.MaxPictureBytes) return OpOpResult.Fail("That picture is too big (6 MB is the limit).");
-            var extension = FloorText.DetectImageExtension(data);
-            if (extension is null) return OpOpResult.Fail("That isn't a picture this can show. Use JPG, PNG, WEBP or GIF.");
-
-            // A new key each time, so no screen shows a stale copy, and the address says nothing about the answer.
-            var key = Guid.NewGuid().ToString("N")[..16];
-            File.WriteAllBytes(Path.Combine(_pictures, key + extension), data);
+            var result = Store(data, out var key);
+            if (!result.Ok) return result;
             DeletePictureFile(_bank.Questions[at].Picture);
             _bank.Questions[at] = _bank.Questions[at] with { Picture = key };
             Save();
             return OpOpResult.Success(id);
         }
+    }
+
+    /// <summary>Put a picture on one of a question's choices, replacing any it had.</summary>
+    public OpOpResult SetChoicePicture(string id, int index, byte[] data)
+    {
+        lock (_gate)
+        {
+            var at = _bank.Questions.FindIndex(q => q.Id == id);
+            if (at < 0) return OpOpResult.Fail("That question is gone.");
+            var question = _bank.Questions[at];
+            if (index < 0 || index >= question.Choices.Count) return OpOpResult.Fail("There's no such choice.");
+            var result = Store(data, out var key);
+            if (!result.Ok) return result;
+            var pictures = Enumerable.Range(0, question.Choices.Count).Select(question.ChoicePicture).ToArray();
+            DeletePictureFile(pictures[index]);
+            pictures[index] = key;
+            _bank.Questions[at] = question with { ChoicePictures = pictures };
+            Save();
+            return OpOpResult.Success(id);
+        }
+    }
+
+    // A new key each time, so no screen shows a stale copy, and the address says nothing about the answer.
+    private OpOpResult Store(byte[] data, out string? key)
+    {
+        key = null;
+        if (data.Length > OnePercentRules.MaxPictureBytes) return OpOpResult.Fail("That picture is too big (6 MB is the limit).");
+        var extension = FloorText.DetectImageExtension(data);
+        if (extension is null) return OpOpResult.Fail("That isn't a picture this can show. Use JPG, PNG, WEBP or GIF.");
+        key = Guid.NewGuid().ToString("N")[..16];
+        File.WriteAllBytes(Path.Combine(_pictures, key + extension), data);
+        return OpOpResult.Success(key);
     }
 
     public void RemovePicture(string id)
@@ -285,19 +320,26 @@ public sealed class FolderOnePercentContent : IOnePercentContent
         var choices = draft.Choices.Select(a => Clip(a, OnePercentRules.AnswerMaxLength)).Where(a => a.Length > 0).ToList();
         if (choices.Count == 1 || choices.Count > OnePercentRules.MaxChoices)
             return OpOpResult.Fail($"Give two to {OnePercentRules.MaxChoices} choices, or none so players type.");
+        if (choices.Distinct(StringComparer.OrdinalIgnoreCase).Count() != choices.Count)
+            return OpOpResult.Fail("Two of the choices are the same.");
+
+        // Only pictures this question already has can be carried over; new ones arrive through SetChoicePicture.
+        var pictures = choices.Select((_, i) => draft.ChoicePictures is { } p && i < p.Count && replacing?.ChoicePictures?.Contains(p[i]) == true ? p[i] : null).ToArray();
         if (choices.Count > 0)
         {
-            var right = choices.FirstOrDefault(c => OnePercentAnswers.Normalize(c) == OnePercentAnswers.Normalize(answer));
+            var right = choices.FirstOrDefault(c => string.Equals(c, answer, StringComparison.OrdinalIgnoreCase));
             if (right is null) return OpOpResult.Fail("The answer has to be one of the choices, spelled the same.");
             answer = right;
             accept = [];
         }
-        if (_bank.Questions.Any(q => q.Id != replacing?.Id && string.Equals(q.Text, text, StringComparison.OrdinalIgnoreCase)
+        // Picture choices are often just labelled A, B, C, so two of those puzzles can share words and answer.
+        if (pictures.All(p => p is null) && _bank.Questions.Any(q => q.Id != replacing?.Id && q.ChoicePictures is null && q.Picture is null && string.Equals(q.Text, text, StringComparison.OrdinalIgnoreCase)
                                      && string.Equals(q.Answer, answer, StringComparison.OrdinalIgnoreCase)))
             return OpOpResult.Fail("That question is already in the bank.", duplicate: true);
 
         question = new OpQuestion(replacing?.Id ?? Guid.NewGuid().ToString("N")[..8], draft.Percent, text, answer, accept, choices,
-            Clip(draft.Why, OnePercentRules.WhyMaxLength), replacing?.Picture);
+            Clip(draft.Why, OnePercentRules.WhyMaxLength), replacing?.Picture,
+            ChoicePictures: pictures.Any(p => p is not null) ? pictures : null);
         return OpOpResult.Success(question.Id);
 
         static string Clip(string? raw, int max)

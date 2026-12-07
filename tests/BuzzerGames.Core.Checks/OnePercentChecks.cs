@@ -240,6 +240,41 @@ static class OnePercentChecks
             Check.True(t.Game.Key(t.Emcee)!.Question != first, "swapped");
         });
 
+        run("1%: choices of symbols are told apart, and picture choices are kept with their question", () =>
+        {
+            var dir = Directory.CreateTempSubdirectory("op").FullName;
+            var bank = new FolderOnePercentContent(dir);
+            var added = bank.Add(new OpDraft(50, "Which grade?", "A-", [], ["A+", "A-", "++--"]));
+            Check.True(added.Ok, added.Error ?? "");
+            var q = bank.Questions()[0];
+            Check.True(OnePercentAnswers.Matches(q, "A-") && !OnePercentAnswers.Matches(q, "A+"), "plus is not minus");
+            Check.True(!bank.Add(new OpDraft(50, "Twice", "x", [], ["x", "X"])).Ok, "same choice twice");
+
+            byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0];
+            Check.True(bank.SetChoicePicture(q.Id, 1, png).Ok && bank.SetChoicePicture(q.Id, 2, png).Ok, "pictures on choices");
+            var keys = bank.Questions()[0].ChoicePictures!;
+            Check.True(keys[0] is null && keys[1] is not null && keys[2] != keys[1], "one each");
+
+            // keep B's picture, drop C's
+            Check.True(bank.Update(q.Id, new OpDraft(50, "Which grade?", "A-", [], ["A+", "A-", "++--"], ChoicePictures: [null, keys[1], null])).Ok, "edit");
+            Check.True(bank.TryGetPicture(keys[1]!, out _, out _) && !bank.TryGetPicture(keys[2]!, out _, out _), "dropped one is deleted");
+            var other = bank.Add(new OpDraft(50, "Thief", "a", [], ["a", "b"], ChoicePictures: [keys[1], null]));
+            Check.True(other.Ok && bank.Questions().Single(x => x.Id == other.Id).ChoicePictures is null, "can't take another question's picture");
+            bank.Delete(q.Id);
+            Check.True(!bank.TryGetPicture(keys[1]!, out _, out _), "deleted with the question");
+            Directory.Delete(dir, true);
+        });
+
+        run("1%: everyone has a seat number, and a light goes out on the stage after the question that lost it", () =>
+        {
+            var t = new Table();
+            Check.Equal("1,2,3", string.Join(',', t.S.Players.Select(p => p.Number)), "numbered as they join");
+            t.Question(true, false, true);
+            Check.True(t.S.Players[1].DroppedLast && !t.S.Players[0].DroppedLast, "just dropped");
+            t.Question(true, false, true);
+            Check.True(!t.S.Players[1].DroppedLast, "only the once");
+        });
+
         run("1%: the bank saves, edits, imports, keeps pictures, and loads the starters", () =>
         {
             var dir = Directory.CreateTempSubdirectory("op").FullName;

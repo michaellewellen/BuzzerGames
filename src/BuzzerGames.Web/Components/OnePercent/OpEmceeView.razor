@@ -12,6 +12,15 @@
             @if (Snapshot.Phase == OpPhase.FinalChoice) { <p class="muted">The 1% question. Don't read it out until everyone has chosen.</p> }
             <p class="op-e-question">@key.Question</p>
             @if (key.Picture is not null) { <img class="op-picture" src="one-percent/i/@key.Picture" alt="" /> }
+            @if (key.Choices.Count > 0)
+            {
+                <ul class="op-e-choices">
+                    @for (var i = 0; i < key.Choices.Count; i++)
+                    {
+                        <li class="@(key.Choices[i] == key.Answer ? "right" : "")"><OpChoiceBody Index="i" Text="@key.Choices[i]" Picture="@key.ChoicePictures[i]" /></li>
+                    }
+                </ul>
+            }
             <p class="op-e-answer">@key.Answer</p>
             @if (key.Accept.Count > 0) { <p class="muted">Also fine: @string.Join(", ", key.Accept)</p> }
             @if (key.Why.Length > 0) { <p class="muted">@key.Why</p> }

@@ -2,7 +2,7 @@
     @if (Me is { } me)
     {
         <header class="op-p-head">
-            <strong>@me.Name</strong>
+            <strong><i class="op-num @(me.Standing == OpStanding.Out ? "dark" : "")">@me.Number</i> @me.Name</strong>
             <span class="op-tag @me.Standing.ToString().ToLowerInvariant()">@(me.Standing switch { OpStanding.In => "IN", OpStanding.Bought => "TOOK THE MONEY", _ => "playing for pride" })</span>
             <span>@Snapshot.Percent%</span>
         </header>
@@ -10,6 +10,8 @@
         @switch (Snapshot.Phase)
         {
             case OpPhase.Ready:
+                <p class="op-p-seat @(me.Standing == OpStanding.Out ? "dark" : "")">@me.Number</p>
+                <p class="muted">@(me.Standing == OpStanding.Out ? "Your light is out." : "That's your light on the TV.")</p>
                 <p class="op-p-big">Next up: the @Snapshot.Percent% question.</p>
                 <p class="muted">Watch the TV.</p>
                 break;
@@ -33,11 +35,14 @@
                 {
                     @if (Snapshot.Choices.Count > 0)
                     {
-                        <div class="op-p-choices">
+                        <div class="op-p-choices @(Snapshot.ChoicePictures.Any(p => p is not null) ? "pictures" : "")">
                             @for (var i = 0; i < Snapshot.Choices.Count; i++)
                             {
+                                var n = i;
                                 var choice = Snapshot.Choices[i];
-                                <button class="@(_text == choice ? "picked" : "")" disabled="@(!open)" @onclick="() => Pick(choice)"><i>@((char)('A' + i))</i> @choice</button>
+                                <button class="@(_text == choice ? "picked" : "")" disabled="@(!open)" @onclick="() => Pick(choice)">
+                                    <OpChoiceBody Index="n" Text="@choice" Picture="@Snapshot.ChoicePictures[n]" />
+                                </button>
                             }
                         </div>
                     }

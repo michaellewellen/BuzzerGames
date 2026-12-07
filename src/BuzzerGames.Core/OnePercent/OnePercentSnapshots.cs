@@ -18,14 +18,14 @@ public enum OpStanding { In, Out, Bought }
 public enum OpChoice { Undecided, Play, Buyout }
 
 public sealed record OpPlayerInfo(
-    Guid Id, string Name, OpStanding Standing, bool Locked, bool Passing, bool PassUsed, OpChoice Choice,
-    int RightCount, int Winnings, bool? LastRight, bool JustOut);
+    Guid Id, int Number, string Name, OpStanding Standing, bool Locked, bool Passing, bool PassUsed, OpChoice Choice,
+    int RightCount, int Winnings, bool? LastRight, bool JustOut, bool DroppedLast);
 
 /// <summary>Everything the screens may see. The answer is only here once it has been revealed.</summary>
 public sealed record OpSnapshot(
     string Code, OpPhase Phase, bool HasEmcee, IReadOnlyList<OpPlayerInfo> Players,
     int Step, int Percent,
-    string? Question, string? Picture, IReadOnlyList<string> Choices,
+    string? Question, string? Picture, IReadOnlyList<string> Choices, IReadOnlyList<string?> ChoicePictures,
     double SecondsLeft, bool ClockRunning,
     int Pot, int BuyoutOffer,
     string? Answer, string? Why,
@@ -36,7 +36,9 @@ public sealed record OpSnapshot(
 }
 
 /// <summary>For the emcee only.</summary>
-public sealed record OpKey(string Question, string Answer, IReadOnlyList<string> Accept, string Why, string? Picture, bool SeenBefore);
+public sealed record OpKey(
+    string Question, string Answer, IReadOnlyList<string> Accept, string Why, string? Picture, bool SeenBefore,
+    IReadOnlyList<string> Choices, IReadOnlyList<string?> ChoicePictures);
 
 /// <summary>For the emcee only: what one player answered and how it is marked.</summary>
 public sealed record OpReviewRow(Guid Id, string Name, string Typed, bool Right, OpStanding Standing, bool Passing, string Group);

@@ -78,6 +78,8 @@ public static class OnePercentAnswers
 
     public static bool Matches(OpQuestion question, string? typed)
     {
+        // A tapped choice has to be that exact choice: "A+" and "A-" would otherwise read the same.
+        if (question.Choices.Count > 0) return string.Equals(typed?.Trim(), question.Answer, StringComparison.OrdinalIgnoreCase);
         var given = Normalize(typed);
         return given.Length > 0 && question.Accept.Prepend(question.Answer).Any(a => Normalize(a) == given);
     }

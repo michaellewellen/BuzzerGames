@@ -49,11 +49,40 @@
                     <button class="btn btn-quiet btn-small" @onclick="RemovePicture">Remove the picture</button>
                 }
 
-                <label>Choices (optional, one per line; leave empty and players type)
-                    <textarea class="text-input" rows="3" @bind="_choices"></textarea>
+                <label>Players answer by
+                    <select class="text-input" value="@(_multiple ? "choose" : "type")" @onchange="OnHow">
+                        <option value="type">typing it</option>
+                        <option value="choose">picking a choice (words or pictures)</option>
+                    </select>
                 </label>
-                <input class="text-input" placeholder="The answer" maxlength="@OnePercentRules.AnswerMaxLength" @bind="_answer" />
-                <input class="text-input" placeholder="Also accept (optional, separate with ;)" @bind="_accept" />
+                @if (_multiple)
+                {
+                    <p class="muted">Fill two to @OnePercentRules.MaxChoices. Each can have words, a picture or both. Tick the right one.</p>
+                    @for (var i = 0; i < _rows.Count; i++)
+                    {
+                        var row = _rows[i];
+                        var letter = (char)('A' + i);
+                        <div @key="row.Key" class="op-row">
+                            <input type="radio" name="op-right" checked="@(_right == row)" @onchange="() => _right = row" title="This is the answer" />
+                            <b>@letter</b>
+                            <input class="text-input" placeholder="@($"Choice {letter}")" maxlength="@OnePercentRules.AnswerMaxLength" @bind="row.Text" />
+                            <label class="btn btn-quiet btn-small">
+                                Picture
+                                <InputFile OnChange="e => OnChoiceFile(row, e)" accept="image/jpeg,image/png,image/webp,image/gif" hidden />
+                            </label>
+                            @if (row.Upload is not null || row.Picture is not null)
+                            {
+                                <img src="@(row.Upload is not null ? row.Preview : "one-percent/i/" + row.Picture)" alt="Choice @letter" />
+                                <button class="btn btn-quiet btn-small" @onclick="() => { row.Upload = null; row.Picture = null; }">✕</button>
+                            }
+                        </div>
+                    }
+                }
+                else
+                {
+                    <input class="text-input" placeholder="The answer" maxlength="@OnePercentRules.AnswerMaxLength" @bind="_answer" />
+                    <input class="text-input" placeholder="Also accept (optional, separate with ;)" @bind="_accept" />
+                }
                 <input class="text-input" placeholder="Why that's the answer (shown on the TV)" maxlength="@OnePercentRules.WhyMaxLength" @bind="_why" />
                 <button class="btn" disabled="@_busy" @onclick="Save">@(_editing is null ? "Save" : "Save changes")</button>
                 @if (_editing is not null) { <button class="btn btn-quiet" @onclick="Clear">Cancel</button> }
@@ -114,7 +143,10 @@
     private string _pass = "";
     private string? _passError;
     private int _percent = 50;
-    private string _text = "", _answer = "", _accept = "", _choices = "", _why = "", _paste = "";
+    private string _text = "", _answer = "", _accept = "", _why = "", _paste = "";
+    private bool _multiple;
+    private List<Row> _rows = NewRows();
+    private Row? _right;
     private string? _editing;
     private string? _currentPicture;
     private byte[]? _upload;
@@ -125,6 +157,17 @@
     private string? _message;
     private bool _messageIsError;
     private OpImportReport? _report;
+
+    private sealed class Row
+    {
+        public readonly Guid Key = Guid.NewGuid();
+        public string Text = "";
+        public string? Picture;        // already saved
+        public byte[]? Upload;         // chosen, not saved yet
+        public string Preview = "";
+    }
+
+    private static List<Row> NewRows() => Enumerable.Range(0, OnePercentRules.MaxChoices).Select(_ => new Row()).ToList();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -150,13 +193,21 @@
 
     private void Say(string text, bool error = false) => (_message, _messageIsError) = (text, error);
 
-    private async Task OnFile(InputFileChangeEventArgs e)
+    private void OnHow(ChangeEventArgs e) => _multiple = e.Value?.ToString() == "choose";
+
+    private async Task OnFile(InputFileChangeEventArgs e) => (_upload, _preview) = await ReadPicture(e.File);
+
+    private async Task OnChoiceFile(Row row, InputFileChangeEventArgs e)
     {
-        _upload = null;
+        var (data, preview) = await ReadPicture(e.File);
+        if (data is not null) (row.Upload, row.Preview) = (data, preview);
+    }
+
+    private async Task<(byte[]? Data, string Preview)> ReadPicture(IBrowserFile file)
+    {
         _busy = true;
         try
         {
-            var file = e.File;
             var type = file.ContentType;
             // A phone photo is far bigger than a TV needs, so shrink big ones in the browser before they're sent.
             if (file.Size > 1_500_000 && type != "image/gif")
@@ -167,31 +218,47 @@
             using var stream = file.OpenReadStream(OnePercentRules.MaxPictureBytes);
             using var memory = new MemoryStream();
             await stream.CopyToAsync(memory);
-            _upload = memory.ToArray();
-            _preview = $"data:{type};base64,{Convert.ToBase64String(_upload)}";
-            _message = null;
+            var data = memory.ToArray();
+            if (FloorText.DetectImageExtension(data) is not null)
+            {
+                _message = null;
+                return (data, $"data:{type};base64,{Convert.ToBase64String(data)}");
+            }
         }
-        catch (Exception ex) when (ex is IOException or JSException or InvalidOperationException or TaskCanceledException)
-        {
-            _upload = null;
-            Say("Couldn't read that picture. Use a JPG, PNG, WEBP or GIF under 6 MB.", true);
-        }
+        catch (Exception ex) when (ex is IOException or JSException or InvalidOperationException or TaskCanceledException) { }
         finally { _busy = false; }
+        Say("Couldn't read that picture. Use a JPG, PNG, WEBP or GIF under 6 MB.", true);
+        return (null, "");
     }
 
     private void Save()
     {
-        var draft = new OpDraft(_percent, _text, _answer,
-            _accept.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
-            _choices.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), _why);
+        var used = new List<Row>();
+        var choices = new List<string>();
+        var answer = _answer;
+        if (_multiple)
+        {
+            used = _rows.Where(r => r.Text.Trim().Length > 0 || r.Upload is not null || r.Picture is not null).ToList();
+            if (used.Count < 2) { Say("Fill in at least two choices.", true); return; }
+            if (_right is null || !used.Contains(_right)) { Say("Tick the right choice.", true); return; }
+            // A choice that is only a picture goes by its letter.
+            choices = used.Select((r, i) => r.Text.Trim().Length > 0 ? r.Text.Trim() : ((char)('A' + i)).ToString()).ToList();
+            answer = choices[used.IndexOf(_right)];
+        }
+        var draft = new OpDraft(_percent, _text, answer,
+            _multiple ? [] : _accept.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
+            choices, _why, used.Select(r => r.Upload is null ? r.Picture : null).ToList());
         var result = _editing is null ? Store.Add(draft) : Store.Update(_editing, draft);
         if (!result.Ok) { Say(result.Error!, true); return; }
 
-        if (_upload is not null && Store.SetPicture(result.Id!, _upload) is { Ok: false } bad)
+        var problem = _upload is null ? null : Store.SetPicture(result.Id!, _upload).Error;
+        for (var i = 0; i < used.Count; i++)
+            if (used[i].Upload is { } data) problem ??= Store.SetChoicePicture(result.Id!, i, data).Error;
+        if (problem is not null)
         {
             // The words are saved; stay on this question so the picture can be tried again.
             Edit(Store.Questions().Single(q => q.Id == result.Id));
-            Say($"Saved without the picture. {bad.Error}", true);
+            Say($"Saved, but a picture didn't make it. {problem}", true);
             return;
         }
         Clear();
@@ -204,7 +271,15 @@
         _editing = q.Id;
         (_percent, _text, _answer, _why, _currentPicture) = (q.Percent, q.Text, q.Answer, q.Why, q.Picture);
         _accept = string.Join("; ", q.Accept);
-        _choices = string.Join('\n', q.Choices);
+        _multiple = q.Choices.Count > 0;
+        if (!_multiple) return;
+        for (var i = 0; i < q.Choices.Count; i++)
+        {
+            var letter = ((char)('A' + i)).ToString();
+            _rows[i].Picture = q.ChoicePicture(i);
+            _rows[i].Text = _rows[i].Picture is not null && q.Choices[i] == letter ? "" : q.Choices[i];
+            if (q.Choices[i] == q.Answer) _right = _rows[i];
+        }
     }
 
     // The percent stays put, since questions tend to be written a level at a time.
@@ -212,7 +287,9 @@
     {
         _editing = _currentPicture = _message = null;
         _upload = null;
-        _text = _answer = _accept = _choices = _why = "";
+        _text = _answer = _accept = _why = "";
+        _rows = NewRows();
+        _right = null;
         _fileKey++;
     }
 

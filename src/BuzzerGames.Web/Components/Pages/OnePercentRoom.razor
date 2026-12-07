@@ -24,19 +24,18 @@ else if (!_ready)
 else if (_snapshot.Phase == OpPhase.Lobby && _boardMode)
 {
     <div class="op-tv op-lobby">
-        <h1 class="op-title">THE <b>1%</b> CLUB</h1>
-        <div class="op-qr-wrap">
-            <div id="qr-@_snapshot.Code" class="qr op-qr"></div>
-            <div class="op-qr-text">
-                <b>Scan to join</b>
-                <span>or go to <em>@_joinUrl</em></span>
-                <span>Room <strong>@_snapshot.Code</strong></span>
+        <section class="op-stage">
+            <header class="op-bar">
+                <span>@_snapshot.Players.Count in</span>
                 <span>@(_snapshot.HasEmcee ? "✓ The emcee is here" : "Waiting for the emcee")</span>
-            </div>
-        </div>
-        <ul class="op-players">
-            @foreach (var p in _snapshot.Players) { <li @key="p.Id" class="in">@p.Name</li> }
-        </ul>
+            </header>
+            <OpStage Players="_snapshot.Players">
+                <img src="images/onepercent/logo.png" alt="The 1% Club" />
+                <div id="qr-@_snapshot.Code" class="qr op-qr"></div>
+                <p class="op-floor-line">Scan to join · room <b>@_snapshot.Code</b></p>
+                <p class="op-floor-note">@_joinUrl</p>
+            </OpStage>
+        </section>
     </div>
 }
 else if (_boardMode)
@@ -53,7 +52,7 @@ else if (_seat is { Role: Role.Player, PlayerId: not null } && _snapshot.Phase !
 }
 else
 {
-    <main class="lobby">
+    <main class="lobby op-join">
         <header class="lobby-header">
             <h1 class="logo">THE 1% CLUB</h1>
             <p class="room-line">Room <span class="room-code">@_snapshot.Code</span></p>
@@ -66,7 +65,7 @@ else
                 <ul class="op-e-list">
                     @foreach (var p in _snapshot.Players)
                     {
-                        <li @key="p.Id"><b>@p.Name</b> <button class="btn btn-quiet btn-small" @onclick="() => _game.Remove(_token, p.Id)">Remove</button></li>
+                        <li @key="p.Id"><b>@p.Number. @p.Name</b> <button class="btn btn-quiet btn-small" @onclick="() => _game.Remove(_token, p.Id)">Remove</button></li>
                     }
                 </ul>
                 <button class="btn btn-start btn-wide" disabled="@(_snapshot.Players.Count == 0)" @onclick="Start">Start Game</button>
@@ -74,6 +73,8 @@ else
             else if (_seat.Role == Role.Player)
             {
                 <h2>You're in, @_snapshot.Players.FirstOrDefault(p => p.Id == MyId)?.Name!</h2>
+                <p class="op-p-seat">@_snapshot.Players.FirstOrDefault(p => p.Id == MyId)?.Number</p>
+                <p class="muted">That's your number. Find your light on the TV.</p>
                 <p class="muted">Watch the TV. The game starts when the emcee says so.</p>
             }
             else

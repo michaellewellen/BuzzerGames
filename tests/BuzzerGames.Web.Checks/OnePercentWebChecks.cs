@@ -37,6 +37,27 @@ static class OnePercentWebChecks
             Check.True(Render.Has(Phone(t, 0), "NOT THIS TIME") && Render.Has(Phone(t, 1), "CORRECT"), "each phone's verdict");
         });
 
+        run("1%: between questions the TV is the stage, with a numbered light for everyone", () =>
+        {
+            var t = new OnePercentChecks.Table();
+            Check.Equal(3, Render.Count(Tv(t), "op-seat in"), "all lit");
+            t.Question(true, false, true);
+            var html = Tv(t);
+            Check.True(Render.Count(html, "op-seat in") == 2 && Render.Has(html, "op-seat out dropped"), "one light going out");
+            Check.True(Render.Has(Phone(t, 1), "Your light is out."), "their phone says so");
+        });
+
+        run("1%: a crowd is spread over the tiers and stays on the stage", () =>
+        {
+            foreach (var n in new[] { 1, 2, 12, 13, 28, 29, 48, 100 })
+            {
+                var places = OpStageLayout.Positions(n);
+                Check.Equal(n, places.Count, $"{n} seats");
+                Check.True(places.All(p => p.X is > 2 and < 98 && p.Y is > 2 and < 98), $"{n} players fit");
+                Check.Equal(n, places.Distinct().Count(), $"{n} players don't share a seat");
+            }
+        });
+
         run("1%: the 1% question stays hidden while the finalists choose", () =>
         {
             var t = new OnePercentChecks.Table();

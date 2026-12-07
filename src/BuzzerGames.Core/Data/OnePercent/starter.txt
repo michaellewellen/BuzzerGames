@@ -2,19 +2,19 @@
 90 | Ben is taller than Sam. Sam is taller than Kim.\nWho is the shortest? | Kim |  | Ben; Sam; Kim | Kim is shorter than Sam, who is shorter than Ben.
 90 | Which word is spelled the same backwards? | LEVEL |  | LEVEL; LEMON; LEDGE | L-E-V-E-L reads the same both ways.
 90 | What comes next?\n▲ ● ▲ ● ▲ ? | ● |  | ▲; ●; ■ | The shapes take turns.
-90 | A cow, a pig and a hen stand in a line. The pig is in the middle and the cow is at the front.\nWho is at the back? | Hen | chicken |  | Cow, pig, hen.
-80 | Today is Monday. What day will it be in 8 days? | Tuesday | tue; tues |  | Seven days brings you back to Monday, then one more.
-80 | Which number is the odd one out?\n12   18   24   31   36 | 31 |  |  | The others are all in the six times table.
-80 | Rearrange these letters to make a farm animal:\nS  E  H  E  P | Sheep |  |  | 
-80 | Tom has three sisters. Each sister has exactly one brother.\nHow many children are in the family? | 4 |  |  | Tom is the one brother they all share.
-70 | What number comes next?\n2   4   8   16   ? | 32 |  |  | Each number doubles.
-70 | What comes next?\nJanuary, March, May, July, ? | September | sept; sep |  | Every other month.
-70 | What is the next letter?\nA   C   E   G   ? | I |  |  | Skip one letter each time.
-70 | Which word can go in front of all three?\n___BALL   ___PRINT   ___STEP | Foot |  |  | Football, footprint, footstep.
-60 | In a race you pass the person in second place.\nWhat place are you in now? | Second | 2nd; 2 |  | You took their spot. First place is still ahead.
+90 | A cow, a pig and a hen stand in a line. The pig is in the middle and the cow is at the front.\nWho is at the back? | Hen |  | Cow; Pig; Hen | Cow, pig, hen.
+80 | Today is Monday. What day will it be in 8 days? | Tuesday |  | Monday; Tuesday; Wednesday | Seven days brings you back to Monday, then one more.
+80 | Which number is the odd one out?\n12   18   24   31   36 | 31 |  | 12; 18; 24; 31; 36 | The others are all in the six times table.
+80 | Rearrange these letters to make a farm animal:\nS  E  H  E  P | Sheep |  | Horse; Sheep; Goose; Shrew | 
+80 | Tom has three sisters. Each sister has exactly one brother.\nHow many children are in the family? | 4 |  | 3; 4; 6; 7 | Tom is the one brother they all share.
+70 | What number comes next?\n2   4   8   16   ? | 32 |  | 24; 30; 32; 34 | Each number doubles.
+70 | What comes next?\nJanuary, March, May, July, ? | September |  | August; September; October | Every other month.
+70 | What is the next letter?\nA   C   E   G   ? | I |  | H; I; J; K | Skip one letter each time.
+70 | Which word can go in front of all three?\n___BALL   ___PRINT   ___STEP | Foot |  | Foot; Hand; Basket; Thumb | Football, footprint, footstep.
+60 | In a race you pass the person in second place.\nWhat place are you in now? | Second |  | First; Second; Third | You took their spot. First place is still ahead.
 60 | Which word has its letters in alphabetical order? | ALMOST |  | ALMOST; ALWAYS; ABOUT | A, L, M, O, S, T.
-60 | A farmer has 17 sheep. All but 9 run away.\nHow many are left? | 9 |  |  | "All but 9" means 9 stayed.
-60 | What number is hidden inside the word OFTEN? | 10 | ten |  | ofTEN.
+60 | A farmer has 17 sheep. All but 9 run away.\nHow many are left? | 9 |  | 0; 8; 9; 17 | "All but 9" means 9 stayed.
+60 | What number is hidden inside the word OFTEN? | 10 |  | 1; 2; 10; 100 | ofTEN.
 50 | Mary's mother has four daughters: April, May, June and who? | Mary |  |  | It's Mary's mother.
 50 | How many months of the year have at least 28 days? | 12 | all; all of them; all 12; every month; every one |  | Every month does.
 50 | Today is Wednesday.\nWhat day is two days after the day before yesterday? | Wednesday | today; wed |  | The day before yesterday was Monday. Two days after that is today.
