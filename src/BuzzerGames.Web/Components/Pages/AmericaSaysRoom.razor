@@ -24,7 +24,8 @@ else if (!_ready)
 else if (_snapshot.Phase == AmsPhase.Lobby && _boardMode)
 {
     <div class="as-tv as-lobby">
-        <div class="as-title">AMERICA SAYS</div>
+        <button class="wf-sound" onclick="feud.enableSound()">Tap for sound</button>
+        <img class="as-logo" src="images/games/america-says.png" alt="AMERICA SAYS" />
         <div class="as-qr-wrap">
             <div id="qr-@_snapshot.Code" class="qr as-qr"></div>
             <div class="as-qr-text">

@@ -1,5 +1,11 @@
-// America Says, big screen: its own clock sounds, made in the browser with Web Audio (no files). The bing and the celebrations are borrowed
-// from feud.js and wheel.js.
+// America Says, big screen: its sounds.
+//
+// REAL SOUNDS: drop files into src/BuzzerGames.Web/wwwroot/sounds/ (.mp3, .wav or .ogg) and each replaces the built-in one:
+//   americasays-ding      a right answer            americasays-tick      each second of the last ten
+//   americasays-lasttick  each of the last three    americasays-timeup    the clock runs out
+//   americasays-penalty   answering out of turn     americasays-clear     board cleared, or bonus won
+//   americasays-buzzin    tiebreaker buzz           americasays-intro     game start (no built-in one)
+// With no file, the clock sounds are made here with Web Audio, and the bing and celebrations are borrowed from feud.js and wheel.js.
 window.americasays = (function () {
   var ctx = null;
 
@@ -43,7 +49,58 @@ window.americasays = (function () {
     penalty: function () { tone(300, 0, 0.16, 'triangle', 0.22); tone(240, 0.18, 0.28, 'triangle', 0.22); }
   };
 
-  return {
-    play: function (name) { if (sounds[name]) sounds[name](); }
+  // ---------- optional sound files ----------
+
+  var names = ['ding', 'tick', 'lasttick', 'timeup', 'penalty', 'clear', 'buzzin', 'intro'];
+  var files = {};
+  var loading = null;
+
+  async function loadOne(name) {
+    for (var ext of ['mp3', 'wav', 'ogg']) {
+      try {
+        var r = await fetch('/sounds/americasays-' + name + '.' + ext);
+        if (!r.ok || !(r.headers.get('content-type') || '').startsWith('audio')) continue;
+        files[name] = await audio().decodeAudioData(await r.arrayBuffer());
+        return;
+      } catch (e) { /* not there; keep the built-in one */ }
+    }
+  }
+
+  function load() {
+    if (!loading && audio()) loading = Promise.all(names.map(loadOne));
+    return loading || Promise.resolve();
+  }
+
+  function borrow(name) {
+    if (window.feud) window.feud.play(name);
+  }
+
+  var borrowed = {
+    ding: function () { borrow('ding'); },
+    buzzin: function () { borrow('buzzin'); },
+    clear: function () { borrow('solve'); borrow('applause'); }
   };
+
+  async function play(name) {
+    // A moment for the files to arrive the first time; never hold a sound back longer than that.
+    await Promise.race([load(), new Promise(function (done) { setTimeout(done, 400); })]);
+    var buffer = files[name] || (name === 'lasttick' ? files.tick : null);
+    if (buffer) {
+      var a = audio();
+      var source = a.createBufferSource();
+      source.buffer = buffer;
+      source.connect(a.destination);
+      source.start();
+      return;
+    }
+    var made = sounds[name] || borrowed[name];
+    if (made) made();
+  }
+
+  // A click on the big screen unlocks audio, so fetch the files then, ahead of the first sound.
+  document.addEventListener('pointerdown', function (e) {
+    if (e.target.closest && e.target.closest('.as-tv')) load();
+  });
+
+  return { play: play, load: load };
 })();

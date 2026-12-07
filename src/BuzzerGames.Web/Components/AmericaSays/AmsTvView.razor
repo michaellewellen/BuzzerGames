@@ -45,7 +45,7 @@
     else
     {
         <div class="as-curtain">
-            <div class="as-title">AMERICA SAYS</div>
+            <img class="as-logo" src="images/games/america-says.png" alt="AMERICA SAYS" />
         </div>
     }
 
@@ -109,12 +109,17 @@
         var s = Snapshot;
         var p = _prev;
         _prev = s;
-        if (p is null || !Interactive) return;
+        if (p is null || !Interactive)
+        {
+            // The first time this screen appears for a brand new game.
+            if (firstRender && Interactive && s.Phase == AmsPhase.Ready && s.Round == 1 && s.Team == 0) await Js("americasays.play", "intro");
+            return;
+        }
 
         var sameBoard = s.Question == p.Question;
         var gotOne = (sameBoard && s.Slots.Any(x => x.Revealed && x.Team != 9 && !p.Slots[x.Index].Revealed))
                      || (s.Bonus is { } now && p.Bonus is { } before && now.Found > before.Found);
-        if (gotOne) await Js("feud.play", "ding");
+        if (gotOne) await Js("americasays.play", "ding");
 
         if (s.Penalties > p.Penalties) await Js("americasays.play", "penalty");
 
@@ -127,10 +132,9 @@
         if (cleared || won)
         {
             await Task.Delay(500);
-            await Js("feud.play", "solve");
-            await Js("feud.play", "applause");
+            await Js("americasays.play", "clear");
         }
-        if (s.Phase == AmsPhase.TieAnswer && p.Phase == AmsPhase.TieBuzz) await Js("feud.play", "buzzin");
+        if (s.Phase == AmsPhase.TieAnswer && p.Phase == AmsPhase.TieBuzz) await Js("americasays.play", "buzzin");
     }
 
     private async Task Js(string fn, string name)
