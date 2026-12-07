@@ -61,6 +61,9 @@ builder.Services.AddPyramid();
 // Family Feud keeps its survey questions in the same data folder (a feud/ sub-folder) and uses the same admin passcode.
 builder.Services.AddFeud();
 
+// America Says keeps its puzzles in the same data folder (an americasays/ sub-folder) and uses the same admin passcode.
+builder.Services.AddAmericaSays();
+
 var app = builder.Build();
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);

@@ -1,0 +1,163 @@
+@page "/america-says/{Code}"
+@page "/america-says/{Code}/board"
+@implements IDisposable
+@inject AmericaSaysRoomManager Rooms
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+<PageTitle>America Says · @Code.ToUpperInvariant()</PageTitle>
+
+@* /america-says/ABCD is the emcee's phone; /america-says/ABCD/board is the TV, which never joins. *@
+
+@if (_game is null)
+{
+    <main class="card center">
+        <h1>Game not found</h1>
+        <p>There's no game with the code <strong>@Code.ToUpperInvariant()</strong>. It may have ended, or the server may have restarted.</p>
+        <a class="btn" href="/america-says">Start or join a game</a>
+    </main>
+}
+else if (!_ready)
+{
+    <main class="card center"><p class="muted">Connecting…</p></main>
+}
+else if (_snapshot.Phase == AmsPhase.Lobby && _boardMode)
+{
+    <div class="as-tv as-lobby">
+        <div class="as-title">AMERICA SAYS</div>
+        <div class="as-qr-wrap">
+            <div id="qr-@_snapshot.Code" class="qr as-qr"></div>
+            <div class="as-qr-text">
+                <b>Emcee: scan to run the game</b>
+                <span>or go to <em>@_joinUrl</em></span>
+                <span>Room <strong>@_snapshot.Code</strong></span>
+                @if (_snapshot.HasEmcee) { <span>✓ The emcee is here</span> }
+            </div>
+        </div>
+    </div>
+}
+else if (_snapshot.Phase == AmsPhase.Lobby)
+{
+    <main class="lobby">
+        <header class="lobby-header">
+            <h1 class="logo">AMERICA SAYS</h1>
+            <p class="room-line">Room <span class="room-code">@_snapshot.Code</span></p>
+        </header>
+        <section class="card">
+            @if (_seat.Role == Role.Emcee)
+            {
+                <h2>You're the emcee</h2>
+                <input class="text-input" placeholder="Team A (goes first, left click)" maxlength="@AmericaSaysRules.NameMaxLength" @bind="_teamA" />
+                <input class="text-input" placeholder="Team B (right click)" maxlength="@AmericaSaysRules.NameMaxLength" @bind="_teamB" />
+                <label>Clock for each turn
+                    <select class="text-input" @bind="_seconds">
+                        @foreach (var s in AmericaSaysRules.SecondsChoices)
+                        {
+                            <option value="@s">@s seconds@(s == AmericaSaysRules.DefaultSeconds ? " (like the show)" : "")</option>
+                        }
+                    </select>
+                </label>
+                <button class="btn btn-start" @onclick="Start">Start Game</button>
+            }
+            else if (_snapshot.HasEmcee)
+            {
+                <h2>An emcee is already running this game</h2>
+                <p class="muted">Watch the TV!</p>
+            }
+            else
+            {
+                <h2>Run the game?</h2>
+                <button class="btn btn-start" @onclick="JoinAsync">I'm the emcee</button>
+            }
+            @if (_error is not null) { <p class="error">@_error</p> }
+        </section>
+    </main>
+}
+else if (!_boardMode && _seat.Role == Role.Emcee)
+{
+    <AmsEmceeView Game="_game" Snapshot="_snapshot" Token="_token" />
+}
+else
+{
+    <AmsTvView Game="_game" Snapshot="_snapshot" Interactive="_boardMode" />
+}
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+
+    private AmericaSaysGame? _game;
+    private AmsSnapshot _snapshot = default!;
+    private Seat _seat = new(Role.Spectator);
+    private Guid _token;
+    private bool _ready;
+    private bool _boardMode;
+    private bool _qrDrawn;
+    private string _joinUrl = "";
+    private string _teamA = "";
+    private string _teamB = "";
+    private int _seconds = AmericaSaysRules.DefaultSeconds;
+    private string? _error;
+
+    private string StorageKey => $"bg.ams.{Code.ToUpperInvariant()}";
+
+    protected override void OnInitialized()
+    {
+        _boardMode = new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/').EndsWith("/board", StringComparison.OrdinalIgnoreCase);
+        _game = Rooms.Find(Code);
+        if (_game is null) return;
+        _snapshot = _game.Snapshot();
+        _game.Changed += OnGameChanged;
+        if (_boardMode) _ready = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_game is null) return;
+        if (_boardMode)
+        {
+            if (_qrDrawn || _snapshot.Phase != AmsPhase.Lobby) return;
+            _qrDrawn = true;
+            _joinUrl = await JS.InvokeAsync<string>("bg.renderQr", $"qr-{_snapshot.Code}", $"/america-says/{_snapshot.Code}");
+            StateHasChanged();
+            return;
+        }
+        if (!firstRender) return;
+
+        var saved = await JS.InvokeAsync<string?>("bg.getItem", StorageKey);
+        if (Guid.TryParse(saved, out var token))
+        {
+            _token = token;
+            _seat = _game.GetSeat(token);
+        }
+        _ready = true;
+        StateHasChanged();
+    }
+
+    private void OnGameChanged() => _ = InvokeAsync(() =>
+    {
+        _snapshot = _game!.Snapshot();
+        if (_token != Guid.Empty) _seat = _game.GetSeat(_token);
+        StateHasChanged();
+    });
+
+    private async Task JoinAsync()
+    {
+        _error = null;
+        var result = _game!.JoinEmcee();
+        if (!result.Ok) { _error = result.Error; return; }
+        _token = result.Token;
+        _seat = _game.GetSeat(_token);
+        await JS.InvokeVoidAsync("bg.setItem", StorageKey, _token.ToString());
+    }
+
+    private void Start()
+    {
+        var result = _game!.Start(_token, _teamA, _teamB, _seconds);
+        _error = result.Ok ? null : result.Error;
+    }
+
+    public void Dispose()
+    {
+        if (_game is not null) _game.Changed -= OnGameChanged;
+    }
+}

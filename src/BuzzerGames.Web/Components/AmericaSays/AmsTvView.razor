@@ -1,0 +1,143 @@
+@inject IJSRuntime JS
+
+@*
+    The big screen. A hidden answer is only ever its first letters and a line: the rest of the word is not written into the page.
+    The mouse is the tiebreaker buzzer (left for the first team, right for the second), and only on the board's own address.
+*@
+
+<div class="as-tv" @onmousedown="OnMouse" @oncontextmenu="NoOp" @oncontextmenu:preventDefault="true">
+    <button class="wf-sound" onclick="feud.enableSound()">Tap for sound</button>
+
+    <header class="as-head">
+        <div class="as-team @(Up(0) ? "up" : "")"><span>@Snapshot.Teams[0]</span><b>@Snapshot.Scores[0].ToString("N0")</b></div>
+        <div class="as-middle">
+            <span class="as-round">@Title</span>
+            @if (Snapshot.Phase is AmsPhase.Ready or AmsPhase.Playing or AmsPhase.BonusReady or AmsPhase.BonusPlay)
+            {
+                <AmsClock Game="Game" Snapshot="Snapshot" OnSecond="OnSecond" />
+            }
+        </div>
+        <div class="as-team @(Up(1) ? "up" : "")"><span>@Snapshot.Teams[1]</span><b>@Snapshot.Scores[1].ToString("N0")</b></div>
+    </header>
+
+    @if (BoardShown)
+    {
+        <div class="as-question">@Snapshot.Question</div>
+        <div class="as-board as-count-@Snapshot.Slots.Count">
+            @foreach (var slot in Snapshot.Slots)
+            {
+                <div class="as-slot as-rank-@(slot.Index + 1) @(slot.Revealed ? "open" : "") @(slot.Team == 9 ? "missed" : "")" @key="(Snapshot.Question, slot.Index)">
+                    @if (slot.Revealed)
+                    {
+                        <span class="as-word">@slot.Text</span>
+                    }
+                    else
+                    {
+                        @foreach (var word in slot.Hint)
+                        {
+                            <span class="as-hint">@word.Initial<i style="width:@(Math.Clamp(word.Length - 1, 1, 10) * 0.55)em"></i></span>
+                        }
+                    }
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="as-curtain">
+            <div class="as-title">AMERICA SAYS</div>
+        </div>
+    }
+
+    <footer class="as-foot">
+        @if (Snapshot.Phase is AmsPhase.Playing or AmsPhase.BonusPlay)
+        {
+            <div class="as-turn">PLAYER @Snapshot.Player</div>
+        }
+        @if (Snapshot.Bonus is { } bonus)
+        {
+            <p class="as-message">Answers found: @bonus.Found of 10@(bonus.PassUsed ? " · pass used" : "")</p>
+        }
+        @if (Snapshot.Message is not null)
+        {
+            <p class="as-message">@Snapshot.Message</p>
+        }
+    </footer>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public AmericaSaysGame Game { get; set; } = default!;
+    [Parameter, EditorRequired] public AmsSnapshot Snapshot { get; set; } = default!;
+    [Parameter] public bool Interactive { get; set; }
+
+    private AmsSnapshot? _prev;
+
+    private bool BoardShown => Snapshot.Phase is not (AmsPhase.Ready or AmsPhase.TieReady or AmsPhase.BonusReady);
+
+    private string Title => Snapshot.Phase switch
+    {
+        AmsPhase.TieReady or AmsPhase.TieBuzz or AmsPhase.TieAnswer => "TIEBREAKER",
+        AmsPhase.BonusReady or AmsPhase.BonusPlay or AmsPhase.BonusOver => "BONUS ROUND",
+        AmsPhase.Steal => "STEAL!",
+        _ => $"ROUND {Snapshot.Round}"
+    };
+
+    private bool Up(int team) => Snapshot.Phase switch
+    {
+        AmsPhase.Steal => team != Snapshot.Team,
+        AmsPhase.TieAnswer => team == Snapshot.TieBuzzer,
+        AmsPhase.TieReady or AmsPhase.TieBuzz => false,
+        _ => team == Snapshot.Team
+    };
+
+    private void NoOp() { }
+
+    private void OnMouse(MouseEventArgs e)
+    {
+        if (!Interactive || Snapshot.Phase != AmsPhase.TieBuzz) return;
+        if (e.Button == 0) Game.Buzz(0);
+        else if (e.Button == 2) Game.Buzz(1);
+    }
+
+    private async Task OnSecond(int left)
+    {
+        if (Interactive && left <= 10) await Js("americasays.play", left <= 3 ? "lasttick" : "tick");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var s = Snapshot;
+        var p = _prev;
+        _prev = s;
+        if (p is null || !Interactive) return;
+
+        var sameBoard = s.Question == p.Question;
+        var gotOne = (sameBoard && s.Slots.Any(x => x.Revealed && x.Team != 9 && !p.Slots[x.Index].Revealed))
+                     || (s.Bonus is { } now && p.Bonus is { } before && now.Found > before.Found);
+        if (gotOne) await Js("feud.play", "ding");
+
+        if (s.Penalties > p.Penalties) await Js("americasays.play", "penalty");
+
+        var ranOut = (s.Phase == AmsPhase.Steal && p.Phase == AmsPhase.Playing)
+                     || (s.Phase == AmsPhase.BonusOver && p.Phase == AmsPhase.BonusPlay && s.Bonus?.Won == false);
+        if (ranOut) await Js("americasays.play", "timeup");
+
+        var cleared = s.Phase == AmsPhase.TurnOver && p.Phase == AmsPhase.Playing;
+        var won = s.Phase == AmsPhase.BonusOver && p.Phase != AmsPhase.BonusOver && s.Bonus?.Won == true;
+        if (cleared || won)
+        {
+            await Task.Delay(500);
+            await Js("feud.play", "solve");
+            await Js("feud.play", "applause");
+        }
+        if (s.Phase == AmsPhase.TieAnswer && p.Phase == AmsPhase.TieBuzz) await Js("feud.play", "buzzin");
+    }
+
+    private async Task Js(string fn, string name)
+    {
+        try { await JS.InvokeVoidAsync(fn, name); }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+        catch (JSException) { }
+    }
+}

@@ -22,5 +22,6 @@ public static class GameCatalog
         new("Wheel of Fortune", "/wheel-of-fortune", "Spin, solve, and buy a vowel. Three players spin from their phones; the emcee runs the board.", IsPlayable: true, Logo: "wheel-of-fortune.png", Fit: "contain", Backdrop: "radial-gradient(circle at 50% 40%, #2b3fd0, #070b3c)"),
         new("Family Feud", "/family-feud", "Two families, one survey board: name the top answers, dodge the strikes, and race to 300 before Fast Money.", IsPlayable: true, Logo: "family-feud.jpg"),
         new("$100,000 Pyramid", "/pyramid", "Two teams, six topics, seven words in thirty seconds. Win the game and take the bonus pyramid.", IsPlayable: true, Logo: "pyramid.jpg"),
+        new("America Says", "/america-says", "Seven answers, first letters only. Beat the clock, steal what they miss, then play for $15,000.", IsPlayable: true, Logo: "america-says.svg"),
     ];
 }

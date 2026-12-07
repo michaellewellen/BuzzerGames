@@ -26,6 +26,7 @@
     <Compile Include="..\BuzzerGames.Core.Checks\CardSharksChecks.cs" Link="CardSharksChecks.cs" />
     <Compile Include="..\BuzzerGames.Core.Checks\FloorChecks.cs" Link="FloorChecks.cs" />
     <Compile Include="..\BuzzerGames.Core.Checks\WheelChecks.cs" Link="WheelChecks.cs" />
+    <Compile Include="..\BuzzerGames.Core.Checks\AmericaSaysChecks.cs" Link="AmericaSaysChecks.cs" />
   </ItemGroup>
 
 </Project>

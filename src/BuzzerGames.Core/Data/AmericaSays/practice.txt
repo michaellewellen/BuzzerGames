@@ -1,0 +1,14 @@
+# Practice puzzles for trying the game out (level | question | seven answers, most popular first). Remove them from the questions page.
+1|I never leave the house without my ___|Phone|Keys|Wallet|Purse|Glasses|Watch|Lip Balm
+1|The best pizza topping is ___|Pepperoni|Cheese|Sausage|Mushrooms|Pineapple|Bacon|Olives
+1|At the beach, don't forget the ___|Sunscreen|Towel|Umbrella|Sunglasses|Cooler|Chair|Beach Ball
+1|My favorite thing to see at the zoo is the ___|Monkeys|Lions|Elephants|Giraffes|Penguins|Bears|Zebras
+2|Grandma's house always smells like ___|Cookies|Perfume|Coffee|Cinnamon|Fresh Bread|Mothballs|Pot Roast
+2|I can't sleep without my ___|Pillow|Fan|Blanket|Phone|Socks|Teddy Bear|White Noise
+2|The worst thing to step on barefoot is a ___|Lego|Nail|Tack|Rock|Bee|Slug|Hair Brush
+2|When the power goes out, I reach for a ___|Flashlight|Candle|Phone|Blanket|Match|Book|Board Game
+2|Before company comes over, I hide the ___|Laundry|Dishes|Mail|Toys|Trash|Shoes|Dog Bed
+3|My neighbor would be shocked if they saw my ___|Garage|Closet|Basement|Dance Moves|Pajamas|Junk Drawer|Backyard
+3|A superhero would be embarrassed to lose their ___|Cape|Powers|Mask|Tights|Sidekick|Car Keys|Secret Identity
+3|The world would be better if we could recharge ___|People|Cars|Coffee|Marriages|Wallets|Memories|Knees
+3|Pirates probably argue about whose turn it is to ___|Steer|Swab the Deck|Feed the Parrot|Cook|Dig|Row|Walk the Plank

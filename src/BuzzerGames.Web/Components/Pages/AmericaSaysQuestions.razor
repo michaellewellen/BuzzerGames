@@ -1,0 +1,149 @@
+@page "/america-says/questions"
+@inject FolderAmericaSaysContent Store
+@inject FloorAdminAccess Access
+@inject IJSRuntime JS
+
+<PageTitle>America Says · Puzzles</PageTitle>
+
+<main class="fl-admin">
+    <header class="fl-admin-head">
+        <h1>America Says · Puzzles</h1>
+        <a href="/america-says">Back to the game</a>
+    </header>
+
+    @if (Access.Problem is not null)
+    {
+        <section class="card"><p class="error">@Access.Problem</p></section>
+    }
+    else if (!_unlocked)
+    {
+        <section class="card">
+            <h2>Passcode</h2>
+            <input class="text-input" type="password" placeholder="Passcode" @bind="_pass" @bind:event="oninput" @onkeydown="OnPassKey" />
+            <button class="btn" @onclick="Unlock">Unlock</button>
+            @if (_passError is not null) { <p class="error">@_passError</p> }
+        </section>
+    }
+    else
+    {
+        <div class="fl-admin-grid">
+            <section class="card">
+                <h2>The bank</h2>
+                @for (var level = 1; level <= AmericaSaysRules.Levels; level++)
+                {
+                    var counts = Store.Counts(level);
+                    <p>Round @level: <strong>@counts.Total</strong> puzzles (@counts.Fresh fresh)</p>
+                }
+                <p class="muted">One game uses two puzzles from each level, plus five or so level 2s for the bonus and any tie. At least @AmericaSaysRules.MinPuzzles in all are needed to start.</p>
+                <button class="btn btn-quiet btn-small" @onclick="() => { Store.ClearUsed(); Refresh(); }">Make every puzzle fresh again</button>
+                <button class="btn btn-quiet btn-small" @onclick="LoadPractice">Load practice puzzles</button>
+                <button class="btn btn-quiet btn-small" @onclick="RemovePractice">Remove practice puzzles</button>
+            </section>
+
+            <section class="card">
+                <h2>Add one</h2>
+                <label>Round (difficulty)
+                    <select class="text-input" @bind="_level">
+                        <option value="1">1: easy</option>
+                        <option value="2">2: medium</option>
+                        <option value="3">3: hard</option>
+                    </select>
+                </label>
+                <input class="text-input" placeholder="My neighbor has a nice ___ but mine is better" maxlength="@AmericaSaysRules.QuestionMaxLength" @bind="_question" />
+                @for (var i = 0; i < AmericaSaysRules.Answers; i++)
+                {
+                    var n = i;
+                    <input class="text-input" placeholder="@(n == 0 ? "Answer 1 (most popular)" : $"Answer {n + 1}")" maxlength="@AmericaSaysRules.AnswerMaxLength" @bind="_answers[n]" />
+                }
+                <button class="btn" @onclick="Add">Save</button>
+            </section>
+        </div>
+
+        @if (_message is not null) { <p class="@(_messageIsError ? "error" : "hint")">@_message</p> }
+
+        <section class="card">
+            <h2>Paste a lot at once</h2>
+            <p class="muted">One puzzle per line: <code>level | question | answer | answer | answer | answer | answer | answer | answer</code></p>
+            <textarea class="text-input fl-textarea" rows="8" placeholder="1 | My neighbor has a nice ___ but mine is better | Car | House | Yard | Lawn | Pool | Dog | Garden" @bind="_paste"></textarea>
+            <button class="btn" @onclick="Import">Import</button>
+            @if (_report is not null)
+            {
+                <p class="hint">Added @_report.Added, skipped @_report.Duplicates already in the bank, @_report.Problems.Count need fixing.</p>
+                <ul>@foreach (var problem in _report.Problems) { <li class="error">@problem</li> }</ul>
+            }
+        </section>
+
+        <section class="card">
+            <h2>What's in the bank</h2>
+            <table class="wf-table">
+                @foreach (var p in Store.Puzzles().Reverse())
+                {
+                    <tr class="@(Store.IsUsed(p.Id) ? "wf-used" : "")">
+                        <td>@p.Level</td>
+                        <td class="wf-text">@p.Question@(p.Practice ? " (practice)" : "")<br /><small>@string.Join(" · ", p.Answers)</small></td>
+                        <td>@(Store.IsUsed(p.Id) ? "used" : "")</td>
+                        <td><button class="btn btn-quiet btn-small" @onclick="() => Store.Delete(p.Id)">Delete</button></td>
+                    </tr>
+                }
+            </table>
+        </section>
+    }
+</main>
+
+@code {
+    private bool _unlocked;
+    private string _pass = "";
+    private string? _passError;
+    private int _level = 1;
+    private string _question = "";
+    private readonly string[] _answers = Enumerable.Repeat("", AmericaSaysRules.Answers).ToArray();
+    private string? _message;
+    private bool _messageIsError;
+    private string _paste = "";
+    private AmsImportReport? _report;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || Access.Problem is not null) return;
+        var saved = await JS.InvokeAsync<string?>("bg.getItem", "bg.floor.pass");
+        if (!Access.IsAllowed(saved)) return;
+        _unlocked = true;
+        StateHasChanged();
+    }
+
+    private async Task Unlock()
+    {
+        if (!Access.IsAllowed(_pass)) { _passError = "That isn't the passcode."; return; }
+        _passError = null;
+        _unlocked = true;
+        await JS.InvokeVoidAsync("bg.setItem", "bg.floor.pass", _pass);
+    }
+
+    private async Task OnPassKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Unlock();
+    }
+
+    private void Say(string text, bool error = false) => (_message, _messageIsError) = (text, error);
+
+    private void Add()
+    {
+        var result = Store.Add(_level, _question, _answers);
+        if (!result.Ok) { Say(result.Error!, true); return; }
+        Say("Saved.");
+        _question = "";
+        Array.Fill(_answers, "");
+    }
+
+    private void Import()
+    {
+        _report = Store.Import(_paste);
+        if (_report.Problems.Count == 0) _paste = "";
+    }
+
+    private void Refresh() => Say("Every puzzle is fresh again.");
+
+    private void LoadPractice() => Say($"Loaded {Store.LoadPractice().Added} practice puzzles.");
+
+    private void RemovePractice() => Say($"Removed {Store.RemovePractice()} practice puzzles.");
+}

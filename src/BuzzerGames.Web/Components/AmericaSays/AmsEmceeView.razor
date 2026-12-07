@@ -1,0 +1,152 @@
+@*
+    The emcee's phone: the question, all the answers (tap the ones you hear), and the few buttons a turn needs.
+*@
+
+<main class="as-e">
+    <div class="as-e-scores">
+        <span class="@(Snapshot.Team == 0 ? "up" : "")">@Snapshot.Teams[0] <b>@Snapshot.Scores[0].ToString("N0")</b></span>
+        <span class="@(Snapshot.Team == 1 ? "up" : "")">@Snapshot.Teams[1] <b>@Snapshot.Scores[1].ToString("N0")</b></span>
+    </div>
+
+    <div class="as-e-status">
+        <p>@Status</p>
+        @if (Snapshot.Phase is AmsPhase.Ready or AmsPhase.Playing or AmsPhase.BonusReady or AmsPhase.BonusPlay)
+        {
+            <AmsClock Game="Game" Snapshot="Snapshot" />
+        }
+    </div>
+
+    @if (Snapshot.Phase != AmsPhase.BonusOver)
+    {
+        <p class="as-e-question">@Snapshot.Question</p>
+
+        <div class="as-e-answers">
+            @foreach (var slot in Snapshot.Slots)
+            {
+                var i = slot.Index;
+                <button class="as-e-answer @(slot.Revealed ? "done" : "")" disabled="@(slot.Revealed || !Tappable)" @onclick="() => Do(g => g.Correct(Token, i, Snapshot.Phase))">
+                    <span>@(i + 1).</span> @slot.Text
+                </button>
+            }
+        </div>
+    }
+
+    @switch (Snapshot.Phase)
+    {
+        case AmsPhase.Ready:
+            <button class="btn btn-start" @onclick="() => Do(g => g.StartClock(Token))">Read it, then START THE CLOCK</button>
+            <button class="btn btn-quiet" @onclick="() => Do(g => g.Swap(Token))">Swap this puzzle</button>
+            break;
+
+        case AmsPhase.Playing:
+        case AmsPhase.BonusPlay:
+            <div class="as-e-row">
+                <button class="btn" @onclick="() => Do(g => g.Wrong(Token, Snapshot.Phase))">✗ Wrong, next player</button>
+                <button class="btn as-e-penalty" @onclick="() => Do(g => g.OutOfTurn(Token))">Out of turn −@AmericaSaysRules.PenaltySeconds</button>
+            </div>
+            @if (Snapshot.Bonus is { CanPass: true })
+            {
+                <button class="btn" @onclick="() => Do(g => g.Pass(Token))">Pass this one (only once)</button>
+            }
+            <button class="btn btn-quiet" @onclick="() => Do(g => g.PauseClock(Token))">@(Snapshot.ClockRunning ? "Pause" : "Resume the clock")</button>
+            break;
+
+        case AmsPhase.Steal:
+            <button class="btn as-e-penalty" @onclick="() => Do(g => g.Wrong(Token, AmsPhase.Steal))">✗ Wrong: steal over</button>
+            @if (Snapshot.CanBeatBuzzer)
+            {
+                <details class="as-e-beat">
+                    <summary>Someone beat the buzzer?</summary>
+                    @foreach (var slot in Snapshot.Slots.Where(s => !s.Revealed))
+                    {
+                        var i = slot.Index;
+                        <button class="btn btn-quiet btn-small" @onclick="() => Do(g => g.BeatTheBuzzer(Token, i))">@Snapshot.Teams[Snapshot.Team] said @slot.Text</button>
+                    }
+                </details>
+            }
+            break;
+
+        case AmsPhase.TurnOver:
+            @if (Snapshot.Slots.Any(s => !s.Revealed))
+            {
+                <button class="btn" @onclick="() => Do(g => g.RevealNext(Token))">Reveal the next one up</button>
+            }
+            <button class="btn btn-start" @onclick="() => Do(g => g.Continue(Token))">Continue</button>
+            break;
+
+        case AmsPhase.TieReady:
+            <p class="muted">One player from each team to the mouse. Showing it puts the first letter and the question on the TV.</p>
+            <button class="btn btn-start" @onclick="() => Do(g => g.ShowTiebreaker(Token))">Show it</button>
+            <button class="btn btn-quiet" @onclick="() => Do(g => g.Swap(Token))">Swap this puzzle</button>
+            break;
+
+        case AmsPhase.TieBuzz:
+            <p class="muted">Waiting for a click. If the mouse misbehaves, say who was first:</p>
+            <div class="as-e-row">
+                <button class="btn" @onclick="() => Do(g => g.Buzz(0))">@Snapshot.Teams[0]</button>
+                <button class="btn" @onclick="() => Do(g => g.Buzz(1))">@Snapshot.Teams[1]</button>
+            </div>
+            break;
+
+        case AmsPhase.TieAnswer:
+            <p>Did <b>@Snapshot.Teams[Snapshot.TieBuzzer]</b> say it? A miss hands the game to the other team.</p>
+            <div class="as-e-row">
+                <button class="btn btn-start" @onclick="() => Do(g => g.JudgeTiebreaker(Token, true))">✓ Right</button>
+                <button class="btn as-e-penalty" @onclick="() => Do(g => g.JudgeTiebreaker(Token, false))">✗ Wrong</button>
+            </div>
+            break;
+
+        case AmsPhase.BonusReady:
+            <p class="muted">Four puzzles: the top 1, 2, 3, then 4 answers, in @AmericaSaysRules.BonusSeconds seconds. One pass.</p>
+            <button class="btn btn-start" @onclick="() => Do(g => g.StartClock(Token))">START THE CLOCK</button>
+            break;
+
+        case AmsPhase.BonusOver:
+            <p class="muted">@(Snapshot.Bonus?.Won == true ? "They did it!" : $"They found {Snapshot.Bonus?.Found} of 10. The answers for the last puzzle:")</p>
+            @if (Snapshot.Bonus?.Won != true)
+            {
+                <p>@string.Join(", ", Snapshot.Slots.Select(s => s.Text))</p>
+            }
+            <button class="btn btn-start" @onclick="() => Do(g => g.PlayAgain(Token))">Play again, same teams</button>
+            break;
+    }
+
+    @if (_error is not null) { <p class="error">@_error</p> }
+    @if (Snapshot.CanUndo)
+    {
+        <button class="btn btn-quiet btn-small" @onclick="() => Do(g => g.Undo(Token))">Undo</button>
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public AmericaSaysGame Game { get; set; } = default!;
+    [Parameter, EditorRequired] public AmsSnapshot Snapshot { get; set; } = default!;
+    [Parameter] public Guid Token { get; set; }
+
+    private string? _error;
+
+    private bool Tappable => Snapshot.Phase is AmsPhase.Playing or AmsPhase.Steal or AmsPhase.BonusPlay;
+
+    private string Status
+    {
+        get
+        {
+            var team = Snapshot.Teams[Snapshot.Team];
+            return Snapshot.Phase switch
+            {
+                AmsPhase.Ready => $"Round {Snapshot.Round}: {team} is up",
+                AmsPhase.Playing => $"{team}, player {Snapshot.Player}",
+                AmsPhase.Steal => $"STEAL: {Snapshot.Teams[1 - Snapshot.Team]}, no clock",
+                AmsPhase.BonusReady => $"Bonus round: {team}",
+                AmsPhase.BonusPlay => $"Puzzle {Snapshot.Bonus!.Puzzle + 1} of 4, player {Snapshot.Player}",
+                _ => Snapshot.Message ?? ""
+            };
+        }
+    }
+
+    private void Do(Func<AmericaSaysGame, BuzzerGames.Core.Jeopardy.Result> action)
+    {
+        var result = action(Game);
+        _error = result.Ok ? null : result.Error;
+    }
+}
