@@ -60,7 +60,7 @@
         {
             <div class="as-turn">PLAYER @Snapshot.Player</div>
         }
-        @if (Snapshot.Phase == AmsPhase.BonusPlay)
+        @if (Snapshot.Phase is AmsPhase.BonusPeek or AmsPhase.BonusPlay)
         {
             <div class="as-turnbox">
                 <span>PLAYER @Snapshot.Player</span>
@@ -87,12 +87,12 @@
 
     private bool BoardShown => Snapshot.Phase is not (AmsPhase.Ready or AmsPhase.TieReady or AmsPhase.BonusReady);
 
-    private bool BonusScreen => Snapshot.Phase is AmsPhase.BonusPlay or AmsPhase.BonusOver;
+    private bool BonusScreen => Snapshot.Phase is AmsPhase.BonusPeek or AmsPhase.BonusPlay or AmsPhase.BonusOver;
 
     private string Title => Snapshot.Phase switch
     {
         AmsPhase.TieReady or AmsPhase.TieBuzz or AmsPhase.TieAnswer => "TIEBREAKER",
-        AmsPhase.BonusReady or AmsPhase.BonusPlay or AmsPhase.BonusOver => "BONUS ROUND",
+        AmsPhase.BonusReady or AmsPhase.BonusPeek or AmsPhase.BonusPlay or AmsPhase.BonusOver => "BONUS ROUND",
         AmsPhase.Steal => "STEAL!",
         _ => $"ROUND {Snapshot.Round}"
     };

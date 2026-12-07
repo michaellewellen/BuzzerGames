@@ -163,10 +163,18 @@ public sealed class AmericaSaysGame
     public Result ShowPuzzle(Guid token) => Run(() =>
     {
         if (!IsEmcee(token)) return Result.Fail(NotEmcee);
-        if (_s.Phase != AmsPhase.Ready) return Result.Fail("There's no puzzle waiting.");
+        if (_s.Phase is not (AmsPhase.Ready or AmsPhase.BonusReady)) return Result.Fail("There's no puzzle waiting.");
         Remember();
-        _s.Phase = AmsPhase.Peek;
-        _content.MarkUsed(_s.Puzzle!.Id);
+        if (_s.Phase == AmsPhase.Ready)
+        {
+            _s.Phase = AmsPhase.Peek;
+            _content.MarkUsed(_s.Puzzle!.Id);
+        }
+        else
+        {
+            _s.Phase = AmsPhase.BonusPeek;
+            _content.MarkUsed(_s.Bonus[_s.BonusAt].Id);
+        }
         _s.Message = null;
         return Result.Success;
     });
@@ -174,14 +182,9 @@ public sealed class AmericaSaysGame
     public Result StartClock(Guid token) => Run(() =>
     {
         if (!IsEmcee(token)) return Result.Fail(NotEmcee);
-        if (_s.Phase is not (AmsPhase.Peek or AmsPhase.BonusReady)) return Result.Fail("The clock can't start now.");
+        if (_s.Phase is not (AmsPhase.Peek or AmsPhase.BonusPeek)) return Result.Fail("The clock can't start now.");
         Remember();
-        if (_s.Phase == AmsPhase.Peek) _s.Phase = AmsPhase.Playing;
-        else
-        {
-            _s.Phase = AmsPhase.BonusPlay;
-            _content.MarkUsed(_s.Bonus[_s.BonusAt].Id);
-        }
+        _s.Phase = _s.Phase == AmsPhase.Peek ? AmsPhase.Playing : AmsPhase.BonusPlay;
         _s.RunningSince = _now();
         _s.Message = null;
         return Result.Success;
@@ -543,7 +546,7 @@ public sealed class AmericaSaysGame
         lock (_gate)
         {
             var s = _s;
-            var bonus = s.Phase is AmsPhase.BonusReady or AmsPhase.BonusPlay or AmsPhase.BonusOver;
+            var bonus = s.Phase is AmsPhase.BonusReady or AmsPhase.BonusPeek or AmsPhase.BonusPlay or AmsPhase.BonusOver;
             var question = "";
             IReadOnlyList<AmsSlot> slots = [];
             if (bonus)

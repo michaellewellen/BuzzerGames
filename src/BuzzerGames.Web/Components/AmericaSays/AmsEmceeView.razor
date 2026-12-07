@@ -10,7 +10,7 @@
 
     <div class="as-e-status">
         <p>@Status</p>
-        @if (Snapshot.Phase is AmsPhase.Ready or AmsPhase.Peek or AmsPhase.Playing or AmsPhase.BonusReady or AmsPhase.BonusPlay)
+        @if (Snapshot.Phase is AmsPhase.Ready or AmsPhase.Peek or AmsPhase.Playing or AmsPhase.BonusReady or AmsPhase.BonusPeek or AmsPhase.BonusPlay)
         {
             <AmsClock Game="Game" Snapshot="Snapshot" />
         }
@@ -107,6 +107,11 @@
 
         case AmsPhase.BonusReady:
             <p class="muted">Four puzzles: the top 1, 2, 3, then 4 answers, in @AmericaSaysRules.BonusSeconds seconds. One pass.</p>
+            <button class="btn btn-start" @onclick="() => Do(g => g.ShowPuzzle(Token))">Show the first puzzle</button>
+            break;
+
+        case AmsPhase.BonusPeek:
+            <p class="muted">It's on the TV. Read it, then start the clock.</p>
             <button class="btn btn-start" @onclick="() => Do(g => g.StartClock(Token))">START THE CLOCK</button>
             break;
 
@@ -155,7 +160,7 @@
                 AmsPhase.Ready or AmsPhase.Peek => $"Round {Snapshot.Round}: {team} is up",
                 AmsPhase.Playing => $"{team}, player {Snapshot.Player}",
                 AmsPhase.Steal => $"STEAL: {Snapshot.Teams[1 - Snapshot.Team]}, no clock",
-                AmsPhase.BonusReady => $"Bonus round: {team}",
+                AmsPhase.BonusReady or AmsPhase.BonusPeek => $"Bonus round: {team}",
                 AmsPhase.BonusPlay => $"Puzzle {Snapshot.Bonus!.Puzzle + 1} of 4, player {Snapshot.Player}",
                 _ => Snapshot.Message ?? ""
             };

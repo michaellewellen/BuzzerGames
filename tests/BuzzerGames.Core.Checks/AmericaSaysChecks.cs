@@ -35,7 +35,7 @@ static class AmericaSaysChecks
         public void Tap(int index) => Check.Ok(Game.Correct(Emcee, index, Game.Phase));
         public void Go()
         {
-            if (Game.Phase == AmsPhase.Ready) Check.Ok(Game.ShowPuzzle(Emcee));
+            if (Game.Phase is AmsPhase.Ready or AmsPhase.BonusReady) Check.Ok(Game.ShowPuzzle(Emcee));
             Check.Ok(Game.StartClock(Emcee));
         }
         public void TimeOut() { Wait(61); Check.Ok(Game.TimeUp()); }
@@ -154,6 +154,19 @@ static class AmericaSaysChecks
             Check.True(!t.Game.Correct(t.Emcee, 0, AmsPhase.Peek).Ok && !t.Game.Swap(t.Emcee).Ok, "no scoring, and no swapping a puzzle they've seen");
             Check.Ok(t.Game.StartClock(t.Emcee));
             Check.True(t.S.Phase == AmsPhase.Playing && t.S.ClockRunning, "away they go");
+        });
+
+        run("america says: the first bonus puzzle goes up before the clock starts", () =>
+        {
+            var t = new Table();
+            t.MainGame(3, 1);
+            Check.True(!t.Game.StartClock(t.Emcee).Ok, "show it first");
+            Check.Ok(t.Game.ShowPuzzle(t.Emcee));
+            t.Wait(120);
+            Check.True(t.S.Phase == AmsPhase.BonusPeek && !t.S.ClockRunning && t.S.SecondsLeft == 60 && t.S.Slots.Count == 1, "on the TV, full clock");
+            Check.True(!t.Game.Correct(t.Emcee, 0, AmsPhase.BonusPeek).Ok && !t.Game.Pass(t.Emcee).Ok, "nothing counts yet");
+            Check.Ok(t.Game.StartClock(t.Emcee));
+            Check.True(t.S.Phase == AmsPhase.BonusPlay && t.S.ClockRunning, "away they go");
         });
 
         run("america says: stealing everything left ends the turn with no clear bonus", () =>
@@ -319,7 +332,7 @@ static class AmericaSaysChecks
                 Check.Ok(game.Start(emcee));
                 for (var turn = 0; turn < 6; turn++)
                 {
-                    if (game.Phase == AmsPhase.Ready) Check.Ok(game.ShowPuzzle(emcee));
+                    if (game.Phase is AmsPhase.Ready or AmsPhase.BonusReady) Check.Ok(game.ShowPuzzle(emcee));
                     Check.Ok(game.StartClock(emcee));
                     if (turn == 0) Check.Ok(game.Correct(emcee, 0, AmsPhase.Playing));   // so Team A leads
                     now = now.AddSeconds(31);
