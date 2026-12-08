@@ -209,7 +209,7 @@ Create it on the TV at `/one-percent`. Any number of players scan the QR code an
 - **If everyone still in misses, nobody goes out**, so somebody always reaches the 1%.
 - **The 1%.** Each finalist takes the buyout ($200 for every player who started, split between the finalists) or plays for the pot. Playing puts their own unspent $1,000 in. Those who get it right split the pot.
 
-**Question maker** at `/one-percent/questions` (admin passcode). **Load the 60 starter puzzles** first, or write your own: a difficulty, the question, an optional picture, and either a typed answer or two to six choices. Each choice can be words, a picture or both. Big phone photos are shrunk before upload. There is also a paste-import box.
+**Question maker** at `/one-percent/questions` (admin passcode). **Load the 60 starter puzzles** first, or write your own: a difficulty, the question, an optional picture, and either a typed answer or two to six choices. Each choice can be words, a picture or both. Big phone photos are shrunk before upload. There is also a paste-import box, and **Upload a question pack**: one zip holding `pack.json` (`{"questions":[{"percent":90,"question":"","answer":"","accept":[],"choices":[],"why":"","picture":"pictures/a.jpg","choicePictures":[]}]}`) and the pictures it names. Loading the same pack again adds nothing.
 
 **Sound.** Built-in beeps. To use your own, add `onepercent-start`, `onepercent-think` (plays under the 30 seconds), `onepercent-tick`, `onepercent-timeup` and `onepercent-reveal` to `wwwroot/sounds/` as `.mp3`, `.wav` or `.ogg`.
 

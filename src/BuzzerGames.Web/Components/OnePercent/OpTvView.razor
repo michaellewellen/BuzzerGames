@@ -30,7 +30,7 @@
             case OpPhase.Reading:
             case OpPhase.Answering:
             case OpPhase.Review:
-                <div class="op-middle">
+                <div class="op-middle @Pictured">
                     @Puzzle
                 </div>
                 <footer class="op-foot">
@@ -49,7 +49,7 @@
             case OpPhase.Reveal:
                 var gone = Snapshot.Players.Where(p => p.JustOut).ToList();
                 var passed = Snapshot.Players.Where(p => p.Passing && p.Standing == OpStanding.In).ToList();
-                <div class="op-middle revealed">
+                <div class="op-middle revealed @Pictured">
                     @Puzzle
                     @if (Snapshot.Choices.Count == 0) { <p class="op-answer">@Snapshot.Answer</p> }
                     @if (!string.IsNullOrEmpty(Snapshot.Why)) { <p class="op-why">@Snapshot.Why</p> }
@@ -125,6 +125,8 @@
 
     // A puzzle stacked on many lines needs smaller type to leave room for the answer under it.
     private bool Tall => Snapshot.Question?.Count(c => c == '\n') >= 4;
+
+    private string Pictured => Snapshot.Picture is null ? "" : "pictured";
 
     private RenderFragment Puzzle => @<text>
         <p class="op-box op-question @(Tall ? "tall" : "")">@Snapshot.Question</p>

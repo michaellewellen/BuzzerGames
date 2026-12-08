@@ -17,4 +17,7 @@ public static class OnePercentRules
     public const int WhyMaxLength = 300;
     public const int MaxChoices = 6;
     public const int MaxPictureBytes = 6 * 1024 * 1024;
+    public const int MaxPackBytes = 60 * 1024 * 1024;
+    public const int MaxPackListBytes = 2 * 1024 * 1024;
+    public const int MaxPackQuestions = 1000;
 }

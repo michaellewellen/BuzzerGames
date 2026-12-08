@@ -73,6 +73,59 @@ static class OnePercentChecks
 
     public static void Run(Action<string, Action> run)
     {
+        run("1%: a question pack brings its pictures, skips what is already loaded and refuses bad ones", () =>
+        {
+            var dir = Directory.CreateTempSubdirectory("op-pack-").FullName;
+            try
+            {
+                byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4];
+                byte[] other = [.. png, 5];
+                const string list = """
+                    {"questions":[
+                      {"percent":90,"question":"Which one?","answer":"B","choices":["A","B"],"picture":"p/main.png","choicePictures":["p/a.png","p/b.png"]},
+                      {"percent":90,"question":"Which one?","answer":"B","choices":["A","B"],"choicePictures":["p/b.png","p/a.png"]},
+                      {"percent":50,"question":"Say yes","answer":"yes","accept":["yep"],"why":"Because."},
+                      {"percent":50,"question":"Missing","answer":"x","picture":"p/none.png"},
+                      {"percent":50,"question":"Not a picture","answer":"x","picture":"p/text.png"},
+                      {"percent":33,"question":"Bad rung","answer":"x"}
+                    ]}
+                    """;
+                byte[] Zip(string json)
+                {
+                    using var memory = new MemoryStream();
+                    using (var zip = new System.IO.Compression.ZipArchive(memory, System.IO.Compression.ZipArchiveMode.Create))
+                        foreach (var (name, data) in new (string, byte[])[]
+                                 {
+                                     ("pack.json", System.Text.Encoding.UTF8.GetBytes(json)), ("p/main.png", png), ("p/a.png", png),
+                                     ("p/b.png", other), ("p/text.png", "hello"u8.ToArray())
+                                 })
+                        {
+                            using var entry = zip.CreateEntry(name).Open();
+                            entry.Write(data);
+                        }
+                    return memory.ToArray();
+                }
+
+                var bank = new FolderOnePercentContent(dir);
+                var first = bank.ImportPack(new MemoryStream(Zip(list)));
+                Check.Equal(3, first.Added, "added");
+                Check.Equal(3, first.Problems.Count, "problems");
+                var pictured = bank.Questions()[0];
+                Check.True(pictured.Picture is not null && bank.TryGetPicture(pictured.ChoicePicture(1)!, out _, out _), "pictures saved");
+                var files = Directory.GetFiles(Path.Combine(dir, "onepercent", "pictures")).Length;
+                Check.Equal(5, files, "a refused question leaves no picture behind");
+
+                var again = new FolderOnePercentContent(dir).ImportPack(new MemoryStream(Zip(list)));
+                Check.Equal(0, again.Added, "nothing new");
+                Check.Equal(3, again.Duplicates, "all skipped");
+
+                Check.Equal(1, bank.ImportPack(new MemoryStream("not a zip"u8.ToArray())).Problems.Count, "not a zip");
+                Check.Equal(1, bank.ImportPack(new MemoryStream(Zip("{oops"))).Problems.Count, "damaged list");
+                Check.Equal(3, bank.Count, "bank untouched");
+            }
+            finally { Directory.Delete(dir, true); }
+        });
+
         run("1%: typed answers forgive case, spacing, 'the word' and numbers in words", () =>
         {
             Check.Equal(OnePercentAnswers.Normalize("Short"), OnePercentAnswers.Normalize("  the word SHORT. "), "short");

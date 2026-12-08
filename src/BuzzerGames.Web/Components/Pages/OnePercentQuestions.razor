@@ -106,6 +106,18 @@
         </div>
 
         <section class="card">
+            <h2>Upload a question pack</h2>
+            <p class="muted">A zip with the questions, answers and pictures all together. Loading the same pack twice adds nothing.</p>
+            <InputFile @key="_packKey" OnChange="OnPack" accept=".zip,application/zip" class="text-input" disabled="@_packBusy" />
+            @if (_packBusy) { <p class="hint">Loading the pack…</p> }
+            @if (_packReport is not null)
+            {
+                <p class="hint">Added @_packReport.Added, skipped @_packReport.Duplicates already in the bank, @_packReport.Problems.Count problems.</p>
+                <ul>@foreach (var problem in _packReport.Problems.Take(20)) { <li class="error">@problem</li> }</ul>
+            }
+        </section>
+
+        <section class="card">
             <h2>Paste a lot at once</h2>
             <p class="muted">One per line: <code>percent | question | answer | also accept | choices | why</code>. The last three are optional. Separate several with <code>;</code> and write <code>\n</code> for a new line. Add pictures afterwards with Edit.</p>
             <textarea class="text-input fl-textarea" rows="6" placeholder="50 | Mary's mother has four daughters: April, May, June and who? | Mary" @bind="_paste"></textarea>
@@ -157,6 +169,9 @@
     private string? _message;
     private bool _messageIsError;
     private OpImportReport? _report;
+    private OpImportReport? _packReport;
+    private bool _packBusy;
+    private int _packKey;
 
     private sealed class Row
     {
@@ -201,6 +216,34 @@
     {
         var (data, preview) = await ReadPicture(e.File);
         if (data is not null) (row.Upload, row.Preview) = (data, preview);
+    }
+
+    private async Task OnPack(InputFileChangeEventArgs e)
+    {
+        _packReport = null;
+        _packBusy = true;
+        try
+        {
+            if (e.File.Size > OnePercentRules.MaxPackBytes)
+                _packReport = new(0, 0, ["That pack is too big (60 MB is the limit)."]);
+            else
+            {
+                using var stream = e.File.OpenReadStream(OnePercentRules.MaxPackBytes);
+                using var memory = new MemoryStream();
+                await stream.CopyToAsync(memory);
+                memory.Position = 0;
+                _packReport = Store.ImportPack(memory);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or JSException or InvalidOperationException or TaskCanceledException)
+        {
+            _packReport = new(0, 0, ["The upload didn't finish. Try again."]);
+        }
+        finally
+        {
+            _packBusy = false;
+            _packKey++;   // a fresh file box, so the same file can be picked again
+        }
     }
 
     private async Task<(byte[]? Data, string Preview)> ReadPicture(IBrowserFile file)

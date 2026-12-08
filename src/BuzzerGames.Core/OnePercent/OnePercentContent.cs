@@ -1,3 +1,6 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using BuzzerGames.Core.Floor;
 
@@ -7,10 +10,12 @@ namespace BuzzerGames.Core.OnePercent;
 /// One puzzle. <see cref="Percent"/> is its rung on the ladder. With <see cref="Choices"/>, players tap one; without, they type.
 /// <see cref="Picture"/> is the key of an uploaded picture. <see cref="Why"/> is shown with the answer.
 /// <see cref="ChoicePictures"/>, when present, lines up with the choices: a picture key, or null for a choice that is only words.
+/// <see cref="PackKey"/> marks a question that came from a pack, so loading the same pack again skips it.
 /// </summary>
 public sealed record OpQuestion(
     string Id, int Percent, string Text, string Answer, IReadOnlyList<string> Accept, IReadOnlyList<string> Choices,
-    string Why = "", string? Picture = null, bool Starter = false, IReadOnlyList<string?>? ChoicePictures = null)
+    string Why = "", string? Picture = null, bool Starter = false, IReadOnlyList<string?>? ChoicePictures = null,
+    string? PackKey = null)
 {
     public string? ChoicePicture(int index) => ChoicePictures is { } p && index < p.Count ? p[index] : null;
 }
@@ -156,6 +161,127 @@ public sealed class FolderOnePercentContent : IOnePercentContent
 
         static string[] List(string[] parts, int i) =>
             parts.Length > i ? parts[i].Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) : [];
+    }
+
+    // ---- Packs -------------------------------------------------------------------------------
+
+    private sealed record PackFile(List<PackQuestion?>? Questions);
+
+    private sealed record PackQuestion(
+        int Percent, string? Question, string? Answer, List<string>? Accept, List<string>? Choices, string? Why,
+        string? Picture, List<string?>? ChoicePictures);
+
+    /// <summary>
+    /// Load a pack: a zip holding <c>pack.json</c> and the pictures it names. Nothing in the zip is ever written to disk under
+    /// its own name, and every picture is checked like an uploaded one. Questions already loaded from a pack are skipped.
+    /// </summary>
+    public OpImportReport ImportPack(Stream zip)
+    {
+        try
+        {
+            using var archive = new ZipArchive(zip, ZipArchiveMode.Read, leaveOpen: true);
+            if (archive.GetEntry("pack.json") is not { } manifest)
+                return Refuse("That zip isn't a question pack: there's no pack.json in it.");
+            if (ReadEntry(manifest, OnePercentRules.MaxPackListBytes) is not { } json)
+                return Refuse("The list of questions in that pack is too big.");
+            var pack = JsonSerializer.Deserialize<PackFile>(json.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? json.AsSpan(3) : json, Json);
+            if (pack?.Questions is not { Count: > 0 } questions) return Refuse("That pack has no questions in it.");
+            if (questions.Count > OnePercentRules.MaxPackQuestions)
+                return Refuse($"A pack can hold {OnePercentRules.MaxPackQuestions} questions at most.");
+            return Load(archive, questions);
+        }
+        catch (InvalidDataException) { return Refuse("That file isn't a zip this can open."); }
+        catch (JsonException) { return Refuse("The list of questions in that pack is damaged."); }
+
+        static OpImportReport Refuse(string why) => new(0, 0, [why]);
+    }
+
+    private OpImportReport Load(ZipArchive archive, List<PackQuestion?> questions)
+    {
+        var problems = new List<string>();
+        int added = 0, duplicates = 0, number = 0;
+        lock (_gate)
+        {
+            var seen = _bank.Questions.Select(q => q.PackKey).OfType<string>().ToHashSet();
+            try
+            {
+                foreach (var item in questions)
+                {
+                    number++;
+                    var problem = AddFromPack(archive, item, seen, out var duplicate);
+                    if (duplicate) duplicates++;
+                    else if (problem is null) added++;
+                    else problems.Add($"Question {number}: {problem}");
+                }
+            }
+            finally { if (added > 0) Save(); }
+        }
+        return new OpImportReport(added, duplicates, problems);
+    }
+
+    private string? AddFromPack(ZipArchive archive, PackQuestion? item, HashSet<string> seen, out bool duplicate)
+    {
+        duplicate = false;
+        if (item is null) return "It's empty.";
+        var choices = item.Choices ?? [];
+        var named = item.ChoicePictures ?? [];
+        if (choices.Any(string.IsNullOrWhiteSpace)) return "One of the choices is blank.";
+        if (named.Count > choices.Count) return "There are more choice pictures than choices.";
+
+        // Read every picture before anything is saved, so a bad one leaves nothing behind.
+        var pictures = new List<byte[]?>();
+        foreach (var name in named.Prepend(item.Picture))
+        {
+            if (string.IsNullOrEmpty(name)) { pictures.Add(null); continue; }
+            if (archive.GetEntry(name) is not { } entry) return $"The picture {name} isn't in the zip.";
+            if (ReadEntry(entry, OnePercentRules.MaxPictureBytes) is not { } data) return $"The picture {name} is too big.";
+            if (FloorText.DetectImageExtension(data) is null) return $"{name} isn't a picture this can show.";
+            pictures.Add(data);
+        }
+
+        var packKey = Fingerprint(item, choices, pictures);
+        if (seen.Contains(packKey)) { duplicate = true; return null; }
+
+        var draft = new OpDraft(item.Percent, item.Question, item.Answer, item.Accept?.OfType<string>().ToList() ?? [], choices, item.Why);
+        var result = TryBuild(draft, null, out var question, compareText: pictures.All(p => p is null));
+        if (!result.Ok)
+        {
+            duplicate = result.Duplicate;
+            return duplicate ? null : result.Error;
+        }
+
+        var keys = pictures.Select(data => data is null ? null : Store(data, out var key).Ok ? key : null).ToList();
+        var onChoices = Enumerable.Range(0, question!.Choices.Count).Select(i => i + 1 < keys.Count ? keys[i + 1] : null).ToArray();
+        _bank.Questions.Add(question with
+        {
+            Picture = keys[0],
+            ChoicePictures = onChoices.Any(k => k is not null) ? onChoices : null,
+            PackKey = packKey
+        });
+        seen.Add(packKey);
+        return null;
+    }
+
+    private static string Fingerprint(PackQuestion item, List<string> choices, List<byte[]?> pictures)
+    {
+        var words = JsonSerializer.Serialize(new object?[] { item.Percent, item.Question, item.Answer, choices });
+        var parts = pictures.Select(p => p is null ? "-" : Convert.ToHexString(SHA256.HashData(p)));
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(words + string.Join(",", parts))))[..24];
+    }
+
+    // Counts what actually comes out, since a zip's own idea of an entry's size can't be trusted.
+    private static byte[]? ReadEntry(ZipArchiveEntry entry, int limit)
+    {
+        using var from = entry.Open();
+        using var to = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = from.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            if (to.Length + read > limit) return null;
+            to.Write(buffer, 0, read);
+        }
+        return to.ToArray();
     }
 
     public OpImportReport LoadStarters()
@@ -307,7 +433,7 @@ public sealed class FolderOnePercentContent : IOnePercentContent
         }
     }
 
-    private OpOpResult TryBuild(OpDraft draft, OpQuestion? replacing, out OpQuestion? question)
+    private OpOpResult TryBuild(OpDraft draft, OpQuestion? replacing, out OpQuestion? question, bool compareText = true)
     {
         question = null;
         if (!OnePercentRules.Ladder.Contains(draft.Percent))
@@ -333,13 +459,13 @@ public sealed class FolderOnePercentContent : IOnePercentContent
             accept = [];
         }
         // Picture choices are often just labelled A, B, C, so two of those puzzles can share words and answer.
-        if (pictures.All(p => p is null) && _bank.Questions.Any(q => q.Id != replacing?.Id && q.ChoicePictures is null && q.Picture is null && string.Equals(q.Text, text, StringComparison.OrdinalIgnoreCase)
+        if (compareText && pictures.All(p => p is null) && _bank.Questions.Any(q => q.Id != replacing?.Id && q.ChoicePictures is null && q.Picture is null && string.Equals(q.Text, text, StringComparison.OrdinalIgnoreCase)
                                      && string.Equals(q.Answer, answer, StringComparison.OrdinalIgnoreCase)))
             return OpOpResult.Fail("That question is already in the bank.", duplicate: true);
 
         question = new OpQuestion(replacing?.Id ?? Guid.NewGuid().ToString("N")[..8], draft.Percent, text, answer, accept, choices,
             Clip(draft.Why, OnePercentRules.WhyMaxLength), replacing?.Picture,
-            ChoicePictures: pictures.Any(p => p is not null) ? pictures : null);
+            ChoicePictures: pictures.Any(p => p is not null) ? pictures : null, PackKey: replacing?.PackKey);
         return OpOpResult.Success(question.Id);
 
         static string Clip(string? raw, int max)

@@ -1754,7 +1754,7 @@ button.fd-e-ans { cursor: pointer; }
 .op-choices li i { position: absolute; top: -2.6vh; left: -.8vw; min-width: 5.4vh; padding: .5vh 0; font-style: normal; font-size: min(2vw, 3.4vh); background: var(--op-box); border: .35vh solid var(--op-edge); border-radius: 1.2vh; }
 .op-choices li img { max-width: 100%; max-height: 22vh; object-fit: contain; border-radius: .8vh; background: #fff; }
 .op-choices.pictures li { flex-basis: 20vw; }
-.op-choices li.right { background: radial-gradient(ellipse at 50% 0%, #36c46f, #0e5a30); border-color: #b8ffd4; box-shadow: 0 0 3vh #2ecc71; }
+.op-choices li.right { background: radial-gradient(ellipse at 50% 0%, #36c46f, #0e5a30); border-color: #b8ffd4; box-shadow: 0 0 3vh #2ecc71; color: #fff; }
 .op-answer { font-size: min(4.6vw, 8vh); font-weight: 900; color: var(--op-gold); text-shadow: 0 .3vh 1vh #000; }
 .op-why { font-size: min(2vw, 3.6vh); max-width: 70vw; text-shadow: 0 .2vh .6vh #000; }
 .op-foot { display: flex; align-items: center; justify-content: center; gap: 2vw; min-height: 11vh; font-size: min(2.4vw, 4.2vh); text-align: center; text-shadow: 0 .2vh .6vh #000; }
@@ -1864,6 +1864,12 @@ body:has(.op-p), body:has(.op-e), body:has(.op-join) { background: linear-gradie
 .op-question.tall { font-size: min(2.6vw, 4.2vh); line-height: 1.2; }
 .op-middle.revealed { gap: 1.5vh; }
 .op-middle.revealed .op-question { font-size: min(2.4vw, 4vh); line-height: 1.2; padding: 1.4vh 2vw; }
+/* A puzzle with its own picture gives up some type size so the picture stays big enough to read from the couch. */
+.op-middle.pictured { gap: 1.4vh; }
+.op-middle.pictured .op-question { font-size: min(2.2vw, 3.7vh); line-height: 1.2; padding: 1.2vh 2vw; }
+.op-tv .op-middle.pictured .op-picture { min-height: 19vh; }
+.op-middle.pictured .op-choices li { min-height: 9vh; }
+.op-middle.pictured .op-choices li img { max-height: 14vh; }
 .op-row { display: flex; align-items: center; gap: .4rem; margin-bottom: .4rem; }
 .op-row .text-input { flex: 1; min-width: 0; margin: 0; }
 .op-row input[type=radio] { width: 1.3rem; height: 1.3rem; }
