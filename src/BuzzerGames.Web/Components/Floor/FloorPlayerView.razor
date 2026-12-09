@@ -32,6 +32,24 @@
 
         @switch (s.Phase)
         {
+            case FloorPhase.FinalChoice when s.ChallengerId == me.Id:
+                <p class="big-message">Final duel: you choose!</p>
+                <p class="hint">Whoever's list is played goes first, and every picture comes from that list.</p>
+                <div class="button-column">
+                    <button class="btn fl-candidate" @onclick="() => Act(Game.ChooseFinalList(Token, true))">
+                        My list, I go first<small>@FloorUi.Topics(me.Topics)</small>
+                    </button>
+                    <button class="btn fl-candidate" @onclick="() => Act(Game.ChooseFinalList(Token, false))">
+                        @s.Player(s.DefenderId)?.Name's list, they go first<small>@FloorUi.Topics(s.Player(s.DefenderId)?.Topics ?? [])</small>
+                    </button>
+                </div>
+                break;
+
+            case FloorPhase.FinalChoice:
+                <p class="big-message">Final duel</p>
+                <p class="hint">@s.Player(s.ChallengerId)?.Name is choosing whose topics the final is played in.</p>
+                break;
+
             case FloorPhase.Choose when s.ChallengerId == me.Id:
                 <p class="big-message">Your move!</p>
                 @if (s.PassedFromId is not null)
@@ -73,7 +91,7 @@
 
             case FloorPhase.Ready:
                 <p class="big-message">@(s.ChallengerId == me.Id || s.DefenderId == me.Id ? "Get ready!" : "Duel coming up")</p>
-                <p class="hint">@s.Player(s.ChallengerId)?.Name vs @s.Player(s.DefenderId)?.Name</p>
+                <p class="hint">@s.Player(s.ChallengerId)?.Name vs @s.Player(s.DefenderId)?.Name@(s.FinalDuel ? $" in {FloorUi.Topics(s.Player(s.ChallengerId)?.Topics ?? [])}, {s.Player(s.ChallengerId)?.Name} goes first" : "")</p>
                 break;
 
             case FloorPhase.Duel:

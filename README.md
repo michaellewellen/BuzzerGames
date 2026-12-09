@@ -133,7 +133,7 @@ Create it on the TV at `/the-floor`. Everyone scans the QR code; one person join
 - **The takeover.** The winner takes the loser's territory, and (unless the emcee switched **Winner inherits topics** off) the loser's topics too.
   A defender with several topics is asked a mix, their own topic a little more often. The winner challenges next, or can **pass**:
   another living player is then picked at random and has to challenge (a turn that was passed to you can't be passed on).
-- **The final duel.** With two players left there is no choosing and no sides. Who starts is random, and every topic used anywhere in the game is in play.
+- **The final duel.** With two players left there are no neighbors to challenge. The player who won the duel that left two chooses: **their list** (every topic they have won, and they go first) or **the other player's list** (and the other player goes first). Pictures come only from the chosen list, with the same lean toward the owner's home topic as any duel. The emcee can choose for them, or take the choice back before the duel starts. If the chosen list has run low, its owner picks a new topic first.
 - **Running out of pictures.** A picture is never shown twice in a game. If a defender's topics have run low they must pick a new topic before they can be
   challenged (or the emcee assigns a random one). If a duel runs out of pictures mid-way, whoever has more time left wins.
 - **Topics get used up.** A topic picked in one game can't be picked in the next until the emcee taps **Make all topics eligible again** in the lobby.

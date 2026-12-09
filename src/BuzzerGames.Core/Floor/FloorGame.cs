@@ -54,6 +54,7 @@ public sealed class FloorGame : IDisposable
     private Player? _defender;
     private Player? _repickPlayer;
     private bool _finalDuel;
+    private Player? _finalChooser;   // the winner of the duel that left two; picks whose list the final is played in
     private bool _turnPassed;        // this challenger got the turn because the player before them passed
     private Guid? _passedFrom;       // who passed it, for the big screen
     private int _duelsPlayed;
@@ -266,13 +267,54 @@ public sealed class FloorGame : IDisposable
     public Result ChangeOpponent(Guid token) => Run(() =>
     {
         if (_phase is not (FloorPhase.Ready or FloorPhase.Repick)) return Result.Fail("There's no challenge to change.");
+        if (_finalDuel)
+        {
+            // The final has no opponent to change, but the choice of list can be taken back.
+            if (!IsEmcee(token) && _finalChooser?.Token != token) return Result.Fail("Only the player who chose or the emcee can do that.");
+            ReopenFinalChoice();
+            return Result.Success;
+        }
         if (!IsEmcee(token) && _challenger?.Token != token) return Result.Fail("Only the challenger or the emcee can do that.");
-        if (_finalDuel) return Result.Fail("This is the final duel.");
         _defender = null;
         _repickPlayer = null;
         _phase = FloorPhase.Choose;
         return Result.Success;
     });
+
+    /// <summary>
+    /// Two players are left. The one who won the last duel chooses: play their own topics (and go first), or play the other player's topics
+    /// (and the other player goes first). Either way the questions come only from that list, and whoever owns the list is the one who starts.
+    /// </summary>
+    public Result ChooseFinalList(Guid token, bool mine) => Run(() =>
+    {
+        if (_phase != FloorPhase.FinalChoice) return Result.Fail("Nobody is choosing a list right now.");
+        if (!IsEmcee(token) && _finalChooser?.Token != token) return Result.Fail("Only the player who won the last duel chooses.");
+
+        var chooser = _finalChooser!;
+        var other = _players.First(p => p.Alive && p != chooser);
+        var owner = mine ? chooser : other;
+        _challenger = owner;                       // the owner of the list goes first
+        _defender = owner == chooser ? other : chooser;
+
+        if (PromptsLeft(owner) < MinLivePrompts)
+        {
+            _repickPlayer = owner;
+            _phase = FloorPhase.Repick;
+        }
+        else
+        {
+            _phase = FloorPhase.Ready;
+        }
+        return Result.Success;
+    });
+
+    private void ReopenFinalChoice()
+    {
+        _challenger = _finalChooser;
+        _defender = _players.First(p => p.Alive && p != _finalChooser);
+        _repickPlayer = null;
+        _phase = FloorPhase.FinalChoice;
+    }
 
     /// <summary>
     /// The challenger would rather not challenge anyone. The turn goes to another living player picked at random, who must then challenge
@@ -501,7 +543,7 @@ public sealed class FloorGame : IDisposable
                     RevealMs: reveal ? (int)Math.Max(0, (_revealUntil!.Value - now).TotalMilliseconds) : 0,
                     Upcoming: inDuel ? _queue.Where(q => q.ImageKey is not null).Select(q => q.ImageKey!).Take(LookAhead).ToList() : [],
                     CanUndo: inDuel && _undo is not null,
-                    PromptsLeft: (_finalDuel ? _pools.Values.Sum(p => p.Count) : PromptsLeft(_defender)) + _queue.Count + (_current is null ? 0 : 1));
+                    PromptsLeft: PromptsLeft(ListOwner!) + _queue.Count + (_current is null ? 0 : 1));
             }
 
             return new FloorSnapshot(
@@ -698,6 +740,7 @@ public sealed class FloorGame : IDisposable
         _defender = null;
         _repickPlayer = null;
         _finalDuel = false;
+        _finalChooser = null;
         _turnPassed = false;
         _passedFrom = null;
         _takeover = null;
@@ -707,13 +750,12 @@ public sealed class FloorGame : IDisposable
         var alive = _players.Where(p => p.Alive).ToList();
         if (alive.Count == 2)
         {
-            // Two left: no choosing and no sides. It is one last duel in every topic of the game, and who starts is left to chance.
-            var other = alive.First(p => p != challenger);
-            var swap = _rng.Next(2) == 0;
-            _challenger = swap ? other : challenger;
-            _defender = swap ? challenger : other;
+            // Two left: no neighbors to challenge. The player who just won chooses whose topics the final is played in.
             _finalDuel = true;
-            _phase = FloorPhase.Ready;
+            _finalChooser = challenger;
+            _challenger = challenger;
+            _defender = alive.First(p => p != challenger);
+            _phase = FloorPhase.FinalChoice;
             return;
         }
         _phase = FloorPhase.Choose;
@@ -805,6 +847,7 @@ public sealed class FloorGame : IDisposable
         _revealUntil = null;
         _paused = false;
         _finalDuel = false;
+        _finalChooser = null;
         _turnPassed = false;
         _passedFrom = null;
         _duelsPlayed = 0;
@@ -823,19 +866,20 @@ public sealed class FloorGame : IDisposable
         pool.Add(prompt);
     }
 
-    /// <summary>One prompt from the defender's topics. A topic that has run out drops out of the mix.</summary>
+    /// <summary>Whose topics the duel is played in: the defender's, or in the final whoever's list was chosen (they are the challenger).</summary>
+    private Player? ListOwner => _finalDuel ? _challenger : _defender;
+
+    /// <summary>One prompt from the list owner's topics. A topic that has run out drops out of the mix.</summary>
     private FloorPrompt? Draw()
     {
-        if (_defender is null) return null;
+        var owner = ListOwner;
+        if (owner is null) return null;
 
-        // The final duel has no defender, so every topic used anywhere in this game is in play, equally likely.
-        var live = _finalDuel
-            ? _pools.Where(kv => kv.Value.Count > 0).Select(kv => kv.Key).ToList()
-            : _defender.Topics.Where(t => PoolCount(t) > 0).ToList();
+        var live = owner.Topics.Where(t => PoolCount(t) > 0).ToList();
         if (live.Count == 0) return null;
 
-        // Otherwise the defender's own topic counts a little more than the ones they won.
-        double Weight(string t) => !_finalDuel && t == _defender.Topics[0] ? HomeTopicWeight : 1.0;
+        // The owner's own topic counts a little more than the ones they won.
+        double Weight(string t) => t == owner.Topics[0] ? HomeTopicWeight : 1.0;
         var roll = _rng.NextDouble() * live.Sum(Weight);
         var chosen = live[^1];
         foreach (var t in live)

@@ -39,6 +39,18 @@
             </section>
             break;
 
+        case FloorPhase.FinalChoice:
+            <section class="fl-stage">
+                <p class="fl-banner">
+                    <strong>FINAL DUEL</strong>: <strong>@challenger?.Name</strong> vs <strong>@defender?.Name</strong>
+                    <span class="fl-banner-sub">@challenger?.Name chooses whose topics to play. Whoever's list is played goes first.</span>
+                    <span class="fl-banner-sub">@challenger?.Name: @FloorUi.Topics(challenger?.Topics ?? [])</span>
+                    <span class="fl-banner-sub">@defender?.Name: @FloorUi.Topics(defender?.Topics ?? [])</span>
+                </p>
+                <FloorMap Snapshot="s" />
+            </section>
+            break;
+
         case FloorPhase.Repick:
             <section class="fl-stage">
                 <p class="fl-banner"><strong>@s.Player(s.RepickPlayerId)?.Name</strong> has run out of pictures and is picking a new topic…</p>
@@ -52,7 +64,7 @@
                 {
                     <p class="fl-banner">
                         <strong>FINAL DUEL</strong>: <strong>@challenger?.Name</strong> vs <strong>@defender?.Name</strong>
-                        <span class="fl-banner-sub">every topic in the game is in play</span>
+                        <span class="fl-banner-sub">@challenger?.Name's topics: @FloorUi.Topics(challenger?.Topics ?? []) · @challenger?.Name goes first</span>
                     </p>
                 }
                 else
@@ -127,8 +139,11 @@
         {
             switch (now.Phase)
             {
-                case FloorPhase.Ready when before.Phase is FloorPhase.Choose or FloorPhase.Repick or FloorPhase.Takeover:
-                    yield return (now.FinalDuel ? "final" : "clash", null);
+                case FloorPhase.FinalChoice:
+                    yield return ("final", null);
+                    break;
+                case FloorPhase.Ready when before.Phase is FloorPhase.Choose or FloorPhase.FinalChoice or FloorPhase.Repick or FloorPhase.Takeover:
+                    yield return ("clash", null);
                     break;
                 case FloorPhase.Duel:
                     yield return ("start", null);

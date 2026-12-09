@@ -205,7 +205,7 @@ static class FloorWebChecks
             Check.True(!Regex.IsMatch(tv, "<img[^>]+class=\"fl-pic\""), "no picture once time is up");
         });
 
-        run("floor screens: passing the turn is offered once, announced on the TV, and the final duel says every topic is in play", () =>
+        run("floor screens: passing the turn is offered once, announced on the TV, and the final duel asks the winner whose list to play", () =>
         {
             var t = TextTable(6, seed: 4);
             var first = t.S.ChallengerId!.Value;
@@ -221,8 +221,16 @@ static class FloorWebChecks
                 f.StartDuel(); f.ChallengerWinsDuel();
                 Check.Ok(f.Game.Continue(f.Emcee)); Check.Ok(f.Game.Continue(f.Emcee));
             }
-            Check.True(Render.Has(Render.FlTv(f.S), "every topic in the game is in play"), "the TV announces it");
-            Check.True(Render.Has(Render.FlEmcee(f), "every topic in the game"), "and so does the emcee phone");
+            var chooser = f.S.Player(f.S.ChallengerId)!;
+            var rival = f.S.Player(f.S.DefenderId)!;
+            Check.True(Render.Has(Render.FlTv(f.S), "chooses whose topics to play"), "the TV announces the choice");
+            Check.True(Render.Has(Render.FlEmcee(f), chooser.Name + "&#x27;s list") || Render.Has(Render.FlEmcee(f), chooser.Name + "'s list"), "the emcee phone offers the lists");
+            var mine = Render.FlPlayer(f, f.Ids.IndexOf(chooser.Id));
+            Check.True(Render.Has(mine, "My list, I go first") && Render.Has(mine, "they go first"), "the winner's phone offers both lists");
+            Check.True(!Render.Has(Render.FlPlayer(f, f.Ids.IndexOf(rival.Id)), "My list"), "the other finalist has no buttons");
+            Check.Ok(f.Game.ChooseFinalList(f.Emcee, false));
+            Check.True(Render.Has(Render.FlTv(f.S), rival.Name) && Render.Has(Render.FlTv(f.S), "goes first"), "the TV says whose list and who goes first");
+            Check.True(Render.Has(Render.FlEmcee(f), "goes first"), "the emcee phone says who goes first");
         });
 
         run("floor TV: paused duels say so, and the final duel is announced", () =>
@@ -233,6 +241,8 @@ static class FloorWebChecks
                 t.StartDuel(); t.ChallengerWinsDuel();
                 Check.Ok(t.Game.Continue(t.Emcee)); Check.Ok(t.Game.Continue(t.Emcee));
             }
+            Check.True(Render.Has(Render.FlTv(t.S), "FINAL DUEL"), "final duel on the TV at the choice");
+            Check.Ok(t.Game.ChooseFinalList(t.Emcee, true));
             Check.True(Render.Has(Render.FlTv(t.S), "FINAL DUEL"), "final duel on the TV before it starts");
             Check.Ok(t.Game.StartDuel(t.Emcee));
             Check.Ok(t.Game.Pause(t.Emcee));
@@ -309,6 +319,7 @@ static class FloorWebChecks
                     {
                         case FloorPhase.Choose: Check.Ok(t.Game.Challenge(t.Emcee, s.Candidates[rng.Next(s.Candidates.Count)])); break;
                         case FloorPhase.Repick: Check.Ok(t.Game.AssignRandomTopic(t.Emcee, s.RepickPlayerId!.Value)); break;
+                        case FloorPhase.FinalChoice: Check.Ok(t.Game.ChooseFinalList(t.Emcee, rng.Next(2) == 0)); break;
                         case FloorPhase.Ready: Check.Ok(t.Game.StartDuel(t.Emcee)); break;
                         case FloorPhase.Duel:
                             t.Now = t.Now.AddMilliseconds(rng.Next(300, 3500));

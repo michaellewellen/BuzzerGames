@@ -67,6 +67,21 @@ sealed class FloorTable
 
 static class FloorChecks
 {
+    /// <summary>A four-player game played down to the final choice (inheritance on, so the winner has several topics).</summary>
+    static FloorTable FinalTable(int seed)
+    {
+        var t = new FloorTable(4, seed: seed);
+        for (var round = 0; round < 2; round++)
+        {
+            t.StartDuel();
+            t.ChallengerWinsDuel();
+            Check.Ok(t.Game.Continue(t.Emcee));
+            Check.Ok(t.Game.Continue(t.Emcee));
+        }
+        Check.Equal(FloorPhase.FinalChoice, t.S.Phase, "at the final choice");
+        return t;
+    }
+
     public static void Run(Action<string, Action> run)
     {
         Console.WriteLine("The Floor");
@@ -609,61 +624,126 @@ static class FloorChecks
             Check.True(found >= 1, "found a seed where the champion defends");
         });
 
-        run("final duel: with two left there is no choosing and no sides, and every topic of the game is in play", () =>
+        run("final duel: with two left, the winner of the last duel chooses whose list is played, and the list's owner goes first", () =>
         {
             var t = new FloorTable(4, seed: 5);
-            Check.Ok(t.Game.SetInherit(t.Emcee, false));   // finalists keep only their own topic, so "all topics" shows
             for (var round = 0; round < 2; round++)
             {
                 t.StartDuel();
                 t.ChallengerWinsDuel();
                 Check.Ok(t.Game.Continue(t.Emcee));
-                Check.Ok(t.Game.Continue(t.Emcee));
+                if (round == 0) Check.Ok(t.Game.Continue(t.Emcee));
             }
+            var winner = t.S.WinnerId;          // not shown outside GameOver, so read who is choosing instead
+            Check.Equal(FloorPhase.Takeover, t.S.Phase, "the last takeover is showing");
+            var lastWinner = t.S.Takeover!.WinnerId;
+            Check.Ok(t.Game.Continue(t.Emcee));
+
             var s = t.S;
             Check.Equal(2, s.Alive, "two left");
-            Check.Equal(FloorPhase.Ready, s.Phase, "straight to the duel");
+            Check.Equal(FloorPhase.FinalChoice, s.Phase, "the winner is choosing");
             Check.True(s.FinalDuel, "marked as final");
-            Check.Fails(t.Game.ChangeOpponent(t.Emcee), "no changing the final duel");
+            Check.Equal(lastWinner, s.ChallengerId!.Value, "the player who just won chooses");
+            Check.True(s.DefenderId is not null && s.DefenderId != s.ChallengerId, "the other finalist is named");
+            Check.True(s.Player(s.ChallengerId)!.Topics.Count > 1, "the chooser has accumulated topics");
+            Check.Fails(t.Game.StartDuel(t.Emcee), "no starting before the choice");
             Check.Fails(t.Game.PassTurn(t.Emcee), "no passing the final duel");
-            Check.True(s.Players.Where(p => p.Alive).All(p => p.Topics.Count == 1), "no topics inherited");
+            Check.Fails(t.Game.Challenge(t.Emcee, s.DefenderId!.Value), "no challenging in the final");
+            var loserToken = t.Tokens[t.Ids.IndexOf(s.DefenderId!.Value)];
+            Check.Fails(t.Game.ChooseFinalList(loserToken, true), "only the winner (or the emcee) chooses");
+            var spectator = t.Tokens[t.Ids.FindIndex(id => id != s.ChallengerId && id != s.DefenderId)];
+            Check.Fails(t.Game.ChooseFinalList(spectator, true), "an eliminated player can't choose");
+        });
+
+        run("final duel: 'my list' plays only the chooser's topics and the chooser starts", () =>
+        {
+            var t = FinalTable(seed: 5);
+            var chooser = t.S.ChallengerId!.Value;
+            var mine = t.S.Player(chooser)!.Topics.ToList();
+            Check.Ok(t.Game.ChooseFinalList(t.Tokens[t.Ids.IndexOf(chooser)], true));
+            Check.Equal(FloorPhase.Ready, t.S.Phase, "ready to start");
+            Check.Equal(chooser, t.S.ChallengerId!.Value, "the chooser goes first");
+            Check.Fails(t.Game.ChooseFinalList(t.Emcee, false), "the choice is made");
 
             Check.Ok(t.Game.StartDuel(t.Emcee));
-            var counts = new Dictionary<string, int>();
-            for (var i = 0; i < 160 && t.S.Phase == FloorPhase.Duel; i++)
+            Check.Equal(chooser, t.Active, "the chooser is on the clock first");
+            var seen = new HashSet<string>();
+            for (var i = 0; i < 120 && t.S.Phase == FloorPhase.Duel; i++)
             {
-                counts[t.S.Duel!.Topic] = counts.GetValueOrDefault(t.S.Duel.Topic) + 1;
+                seen.Add(t.S.Duel!.Topic);
                 t.Now = t.Now.AddMilliseconds(5);
                 t.Game.Correct(t.Emcee);
             }
-            Check.True(counts.Count >= 3, $"the final draws from topics beyond the finalists' own ({counts.Count} topics)");
+            Check.True(seen.Count >= 2, $"the final draws from several of the chooser's topics ({seen.Count})");
+            Check.True(seen.All(x => mine.Contains(x)), "and nothing outside the chooser's list");
+        });
 
-            // Finish it: the clock of whoever is up runs out.
+        run("final duel: 'their list' plays only the other finalist's topics and they start", () =>
+        {
+            var t = FinalTable(seed: 5);
+            var s0 = t.S;
+            var other = s0.DefenderId!.Value;
+            var theirs = s0.Player(other)!.Topics.ToList();
+            Check.Ok(t.Game.ChooseFinalList(t.Emcee, false));     // the emcee can choose for them
+            Check.Equal(FloorPhase.Ready, t.S.Phase, "ready to start");
+            Check.Equal(other, t.S.ChallengerId!.Value, "the other player goes first");
+            Check.Equal(s0.ChallengerId!.Value, t.S.DefenderId!.Value, "the chooser is the other side");
+
+            Check.Ok(t.Game.StartDuel(t.Emcee));
+            Check.Equal(other, t.Active, "the other player is on the clock first");
+            for (var i = 0; i < 60 && t.S.Phase == FloorPhase.Duel; i++)
+            {
+                Check.True(theirs.Contains(t.S.Duel!.Topic), "every picture comes from their list: " + t.S.Duel.Topic);
+                t.Now = t.Now.AddMilliseconds(5);
+                t.Game.Correct(t.Emcee);
+            }
+
             t.Advance(t.S.Duel!.ChallengerMs + t.S.Duel.DefenderMs + 5);
             Check.Equal(FloorPhase.TimeUp, t.S.Phase, "time up");
             Check.Ok(t.Game.Continue(t.Emcee));
             Check.Ok(t.Game.Continue(t.Emcee));
-            s = t.S;
+            var s = t.S;
             Check.Equal(FloorPhase.GameOver, s.Phase, "game over");
             Check.Equal(4, s.Player(s.WinnerId)!.Squares, "the winner owns everything");
         });
 
-        run("final duel: either finalist can end up first, so neither side is favoured", () =>
+        run("final duel: the choice can be taken back, and a short list sends its owner to pick a new topic", () =>
         {
-            var starters = new HashSet<bool>();
-            for (var seed = 1; seed <= 40; seed++)
+            var t = FinalTable(seed: 5);
+            var chooser = t.S.ChallengerId!.Value;
+            var other = t.S.DefenderId!.Value;
+            Check.Ok(t.Game.ChooseFinalList(t.Emcee, false));
+            Check.Equal(other, t.S.ChallengerId!.Value, "other first");
+            Check.Fails(t.Game.ChangeOpponent(t.Tokens[t.Ids.IndexOf(other)]), "the player whose list it is can't take it back");
+            Check.Ok(t.Game.ChangeOpponent(t.Emcee));
+            Check.Equal(FloorPhase.FinalChoice, t.S.Phase, "back to choosing");
+            Check.Equal(chooser, t.S.ChallengerId!.Value, "the chooser is choosing again");
+            Check.Ok(t.Game.ChooseFinalList(t.Tokens[t.Ids.IndexOf(chooser)], true));
+            Check.Equal(chooser, t.S.ChallengerId!.Value, "now their own list");
+            Check.Ok(t.Game.ChangeOpponent(t.Tokens[t.Ids.IndexOf(chooser)]));
+            Check.Equal(FloorPhase.FinalChoice, t.S.Phase, "the chooser can take it back too");
+
+            // A list nearly used up: its owner has to pick another topic first, then the final goes on.
+            var drained = new FloorTable(4, topics: 30, promptsEach: 14, seed: 3);
+            for (var round = 0; round < 2; round++)
             {
-                var t = new FloorTable(4, seed: seed);
-                for (var round = 0; round < 2; round++)
-                {
-                    t.StartDuel(); t.ChallengerWinsDuel();
-                    Check.Ok(t.Game.Continue(t.Emcee)); Check.Ok(t.Game.Continue(t.Emcee));
-                }
-                var s = t.S;
-                var bigger = s.Players.Where(p => p.Alive).OrderByDescending(p => p.Squares).First().Id;
-                starters.Add(s.ChallengerId == bigger);
+                drained.StartDuel();
+                for (var i = 0; i < 30 && drained.S.Phase == FloorPhase.Duel; i++) { drained.Now = drained.Now.AddMilliseconds(5); drained.Game.Correct(drained.Emcee); }
+                if (drained.S.Phase == FloorPhase.Duel) drained.ChallengerWinsDuel();
+                Check.Ok(drained.Game.Continue(drained.Emcee));
+                Check.Ok(drained.Game.Continue(drained.Emcee));
             }
-            Check.Equal(2, starters.Count, "the bigger floor sometimes starts and sometimes doesn't");
+            Check.Equal(FloorPhase.FinalChoice, drained.S.Phase, "the drained game reaches the final");
+            var s = drained.S;
+            var pick = s.Player(s.DefenderId)!;
+            Check.Ok(drained.Game.ChooseFinalList(drained.Emcee, false));
+            if (drained.S.Phase == FloorPhase.Repick)
+            {
+                Check.Equal(pick.Id, drained.S.RepickPlayerId!.Value, "the list's owner picks a new topic");
+                Check.Ok(drained.Game.AssignRandomTopic(drained.Emcee, pick.Id));
+            }
+            Check.Equal(FloorPhase.Ready, drained.S.Phase, "ready once the list is long enough");
+            Check.Equal(pick.Id, drained.S.ChallengerId!.Value, "the list's owner still goes first");
         });
 
         run("passing the turn: a random other player takes over, and must challenge", () =>
@@ -766,8 +846,11 @@ static class FloorChecks
                             if (rng.Next(2) == 0) Check.Ok(t.Game.PickTopic(t.Tokens[t.Ids.IndexOf(needy)], free[rng.Next(free.Count)].Name));
                             else Check.Ok(t.Game.AssignRandomTopic(t.Emcee, needy));
                             break;
+                        case FloorPhase.FinalChoice:
+                            Check.Ok(t.Game.ChooseFinalList(rng.Next(2) == 0 ? t.Emcee : t.Tokens[t.Ids.IndexOf(s.ChallengerId!.Value)], rng.Next(2) == 0));
+                            break;
                         case FloorPhase.Ready:
-                            if (!s.FinalDuel && rng.Next(8) == 0) { Check.Ok(t.Game.ChangeOpponent(t.Emcee)); break; }
+                            if (rng.Next(8) == 0) { Check.Ok(t.Game.ChangeOpponent(t.Emcee)); break; }
                             Check.Ok(t.Game.StartDuel(t.Emcee));
                             break;
                         case FloorPhase.Duel:
@@ -815,6 +898,7 @@ static class FloorChecks
                     {
                         case FloorPhase.Choose: Check.Ok(t.Game.Challenge(t.Emcee, s.Candidates[rng.Next(s.Candidates.Count)])); break;
                         case FloorPhase.Repick: Check.Ok(t.Game.AssignRandomTopic(t.Emcee, s.RepickPlayerId!.Value)); break;
+                        case FloorPhase.FinalChoice: Check.Ok(t.Game.ChooseFinalList(t.Emcee, rng.Next(2) == 0)); break;
                         case FloorPhase.Ready: Check.Ok(t.Game.StartDuel(t.Emcee)); break;
                         case FloorPhase.Duel:
                             t.Now = t.Now.AddMilliseconds(rng.Next(100, 3000));

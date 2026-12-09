@@ -4,6 +4,7 @@ public enum FloorPhase
 {
     Lobby,     // players join and pick a topic; the emcee builds the floor
     Choose,    // the challenger picks a neighbor to challenge
+    FinalChoice, // two left: whoever won the last duel chooses whose topics the final is played in (that player goes first)
     Repick,    // the challenged player has run out of prompts and must pick a new topic
     Ready,     // both duelists are named; the emcee starts the duel
     Duel,      // clocks are running
