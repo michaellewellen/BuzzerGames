@@ -1,0 +1,144 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@*
+    One team's drawing. For the drawer it is the pen (with its toolbar); for everyone else it is a window onto what the drawer is drawing,
+    kept up to date by the game's Drawn event. A canvas that falls out of step (or opens part way through) asks for the whole drawing again.
+*@
+
+<div class="pt-canvas-wrap">
+    <canvas @ref="_canvas" class="pt-canvas @(Drawer ? "pen" : "")"></canvas>
+    @if (Drawer)
+    {
+        <div class="pt-tools">
+            @foreach (var c in Colors)
+            {
+                <button class="pt-swatch @(_color == c ? "on" : "")" style="background:@c" aria-label="Color @c" @onclick="() => PickColor(c)"></button>
+            }
+            <button class="pt-swatch eraser @(_color == "#ffffff" ? "on" : "")" aria-label="Eraser" @onclick='() => PickColor("#ffffff")'>⌫</button>
+        </div>
+        <div class="pt-tools">
+            @foreach (var (label, size) in Pens)
+            {
+                <button class="pt-pen @(Math.Abs(_pen - size) < 0.0001 ? "on" : "")" aria-label="@label pen" @onclick="() => PickPen(size)"><i style="width:@(size * 600)px;height:@(size * 600)px"></i></button>
+            }
+            <button class="btn btn-quiet btn-small" @onclick="UndoAsync">Undo</button>
+            <button class="btn btn-quiet btn-small" @onclick="ClearAsync">Clear</button>
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly string[] Colors = ["#111111", "#d62828", "#f59e0b", "#15803d", "#1d4ed8", "#7c3aed", "#8b5a2b"];
+    private static readonly (string, double)[] Pens = [("Thin", 0.006), ("Medium", 0.014), ("Thick", 0.03)];
+
+    [Parameter, EditorRequired] public PictionaryGame Game { get; set; } = default!;
+    [Parameter, EditorRequired] public int Team { get; set; }
+    [Parameter, EditorRequired] public int RoundId { get; set; }
+
+    /// <summary>True for the person drawing: the canvas takes pen strokes (sent as this seat).</summary>
+    [Parameter] public bool Drawer { get; set; }
+    [Parameter] public Guid Token { get; set; }
+
+    private ElementReference _canvas;
+    private DotNetObjectReference<PictCanvas>? _self;
+    private int _mountedTeam = -1;
+    private int _mountedRound = -1;
+    private bool _penOn;
+    private bool _disposed;
+    private string _color = "#111111";
+    private double _pen = 0.014;
+
+    protected override void OnInitialized() => Game.Drawn += OnDrawn;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_disposed) return;
+        try
+        {
+            if (_mountedTeam != Team || _mountedRound != RoundId) await MountAsync();
+
+            if (Drawer && !_penOn)
+            {
+                _self ??= DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("pict.enable", _canvas, _self, _color, EffectivePen);
+                _penOn = true;
+            }
+            else if (!Drawer && _penOn)
+            {
+                await JS.InvokeVoidAsync("pict.disable", _canvas);
+                _penOn = false;
+            }
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    private double EffectivePen => _color == "#ffffff" ? 0.05 : _pen;
+
+    /// <summary>Replaces what is on the canvas with the game's copy of the drawing.</summary>
+    private async Task MountAsync()
+    {
+        _mountedTeam = Team;
+        _mountedRound = RoundId;
+        var canvas = Game.GetCanvas(Team);
+        await JS.InvokeVoidAsync("pict.mount", _canvas, canvas.RoundId,
+            canvas.Strokes.Select(s => new { id = s.Id, color = s.Color, width = s.Width, xy = s.Xy }).ToArray());
+    }
+
+    private void OnDrawn(PictDraw delta)
+    {
+        if (_disposed || Drawer || delta.Team != Team || _mountedTeam < 0) return;
+        _ = InvokeAsync(async () =>
+        {
+            if (_disposed) return;
+            try
+            {
+                var ok = await JS.InvokeAsync<bool>("pict.apply", _canvas,
+                    new { round = delta.RoundId, kind = delta.Kind.ToString().ToLowerInvariant(), strokeId = delta.StrokeId, color = delta.Color, width = delta.Width, from = delta.From, xy = delta.Xy });
+                if (!ok) await MountAsync();
+            }
+            catch (JSDisconnectedException) { }
+            catch (InvalidOperationException) { }
+        });
+    }
+
+    /// <summary>Called by the page's script every few pen points.</summary>
+    [JSInvokable]
+    public Task<bool> SendPoints(int strokeId, string color, double width, float[] xy, bool start) =>
+        Task.FromResult(Game.Draw(Token, strokeId, color, width, xy, start).Ok);
+
+    private async Task PickColor(string color)
+    {
+        _color = color;
+        await JS.InvokeVoidAsync("pict.setPen", _canvas, _color, EffectivePen);
+    }
+
+    private async Task PickPen(double size)
+    {
+        _pen = size;
+        if (_color == "#ffffff") _color = Colors[0];
+        await JS.InvokeVoidAsync("pict.setPen", _canvas, _color, EffectivePen);
+    }
+
+    private async Task UndoAsync()
+    {
+        if (Game.UndoStroke(Token).Ok) await JS.InvokeVoidAsync("pict.undoLocal", _canvas);
+    }
+
+    private async Task ClearAsync()
+    {
+        if (Game.ClearCanvas(Token).Ok) await JS.InvokeVoidAsync("pict.clearLocal", _canvas);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        Game.Drawn -= OnDrawn;
+        try
+        {
+            if (_mountedTeam >= 0) await JS.InvokeVoidAsync("pict.dispose", _canvas);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException or TaskCanceledException) { }
+        _self?.Dispose();
+    }
+}

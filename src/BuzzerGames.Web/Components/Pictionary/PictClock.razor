@@ -1,0 +1,19 @@
+@*
+    The seconds left. The game keeps the real time; this counts down from what the last snapshot said using the page's own timer
+    (bg.js), so it needs no messages between changes. Paused or stopped, it just shows the number.
+*@
+
+@if (Snapshot.Running)
+{
+    <span class="pt-clock @(Seconds <= 10 ? "low" : "")" data-clock-end="@Snapshot.Version" data-clock-ms="@Snapshot.MsLeft">@Seconds</span>
+}
+else
+{
+    <span class="pt-clock @(Snapshot.Paused ? "paused" : "")">@Seconds</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public PictSnapshot Snapshot { get; set; } = default!;
+
+    private int Seconds => (Snapshot.MsLeft + 999) / 1000;
+}

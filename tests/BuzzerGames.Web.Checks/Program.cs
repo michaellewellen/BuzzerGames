@@ -1105,6 +1105,7 @@ PyramidWebChecks.Run(Run);
 FeudWebChecks.Run(Run);
 AmericaSaysWebChecks.Run(Run);
 OnePercentWebChecks.Run(Run);
+PictionaryWebChecks.Run(Run);
 
 Console.WriteLine();
 Console.WriteLine($"{passed} passed, {failed} failed");

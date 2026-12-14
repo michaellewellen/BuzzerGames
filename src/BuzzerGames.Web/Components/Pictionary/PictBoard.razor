@@ -1,0 +1,82 @@
+@implements IDisposable
+
+@*
+    The board on the big screen: 55 squares winding from START to FINISH, and each team's pawn. A pawn hops from square to square when
+    its team moves, so everyone can follow it.
+*@
+
+<svg class="pt-board" viewBox="0 0 1100 1100" role="img" aria-label="The board">
+    @for (var s = 1; s <= PictionaryBoard.Squares; s++)
+    {
+        var (col, row) = PictionaryBoard.CellAt(s);
+        var category = PictionaryBoard.CategoryAt(s);
+        var x = col * 100 + 4;
+        var y = row * 100 + 4;
+        <g @key="@($"sq{s}")">
+            <rect x="@x" y="@y" width="92" height="92" rx="10" fill="@PictUi.CategoryColor(category)" stroke="#05082e" stroke-width="3" />
+            <text x="@(x + 46)" y="@(y + 62)" text-anchor="middle" class="pt-sq-letter">@PictCategories.Letter(category)</text>
+            <text x="@(x + 8)" y="@(y + 20)" class="pt-sq-num">@s</text>
+            @if (s == 1) { <g><text x="@(x + 46)" y="@(y + 84)" text-anchor="middle" class="pt-sq-tag">START</text></g> }
+            @if (s == PictionaryBoard.Squares) { <g><text x="@(x + 46)" y="@(y + 84)" text-anchor="middle" class="pt-sq-tag">FINISH</text></g> }
+        </g>
+    }
+    @for (var t = 0; t < 2; t++)
+    {
+        var team = t;
+        var (col, row) = PictionaryBoard.CellAt(_shown[team]);
+        var together = _shown[0] == _shown[1];
+        var cx = col * 100 + 50 + (together ? (team == 0 ? -17 : 17) : 0);
+        var cy = row * 100 + 50 + (together ? 0 : 0);
+        var active = Snapshot.ActiveTeam == team;
+        <g @key="@($"pawn{team}")" class="pt-pawn @(active ? "active" : "")" style="transform: translate(@(cx)px, @(cy)px)">
+            <circle r="@(together ? 21 : 27)" fill="@PictUi.PawnFill(team)" stroke="@PictUi.PawnEdge(team)" stroke-width="4" />
+            <text y="9" text-anchor="middle" class="pt-pawn-num" fill="@PictUi.PawnEdge(team)">@(team + 1)</text>
+        </g>
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public PictSnapshot Snapshot { get; set; } = default!;
+
+    private readonly int[] _shown = [1, 1];
+    private bool _started;
+    private bool _walking;
+    private bool _disposed;
+
+    protected override void OnParametersSet()
+    {
+        if (!_started)
+        {
+            _started = true;
+            for (var t = 0; t < 2; t++) _shown[t] = Snapshot.Teams[t].Square;
+            return;
+        }
+        // A pawn that has to go backwards (a new game) jumps; forwards, it hops.
+        for (var t = 0; t < 2; t++)
+            if (Snapshot.Teams[t].Square < _shown[t]) _shown[t] = Snapshot.Teams[t].Square;
+        if (!_walking && Behind()) _ = WalkAsync();
+    }
+
+    private bool Behind() => Enumerable.Range(0, 2).Any(t => _shown[t] < Snapshot.Teams[t].Square);
+
+    private async Task WalkAsync()
+    {
+        _walking = true;
+        try
+        {
+            while (!_disposed && Behind())
+            {
+                await Task.Delay(300);
+                for (var t = 0; t < 2; t++)
+                    if (_shown[t] < Snapshot.Teams[t].Square) _shown[t]++;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        finally
+        {
+            _walking = false;
+        }
+    }
+
+    public void Dispose() => _disposed = true;
+}

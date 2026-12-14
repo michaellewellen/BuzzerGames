@@ -21,6 +21,7 @@
     <EmbeddedResource Include="Data\Feud\*.txt" />
     <EmbeddedResource Include="Data\AmericaSays\*.txt" />
     <EmbeddedResource Include="Data\OnePercent\*.txt" />
+    <EmbeddedResource Include="Data\Pictionary\*.json" />
   </ItemGroup>
 
 </Project>

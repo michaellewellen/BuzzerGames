@@ -1,0 +1,140 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@*
+    A six-sided die. On the phone of the team that is rolling, a swipe (or a tap) asks for a roll; the game picks the number. Everywhere,
+    when the number arrives the die tumbles for a moment and settles on it.
+*@
+
+<div class="pt-die-wrap">
+    <div @ref="_die" class="pt-die @(_rolling ? "rolling" : "") @(CanRoll && !_rolling && Value is null ? "can" : "") @(Big ? "big" : "")" role="img" aria-label="@(Value is { } v ? $"A {v}" : "A die")">
+        @for (var i = 0; i < 9; i++)
+        {
+            <span class="pip @(Faces[_shown].Contains(i) ? "on" : "")"></span>
+        }
+    </div>
+    @if (CanRoll && Value is null && !_rolling)
+    {
+        <p class="muted">Swipe the die to roll it!</p>
+    }
+</div>
+
+@code {
+    private static readonly int[][] Faces =
+    [
+        [],
+        [4],
+        [0, 8],
+        [0, 4, 8],
+        [0, 2, 6, 8],
+        [0, 2, 4, 6, 8],
+        [0, 2, 3, 5, 6, 8]
+    ];
+
+    private const int TumbleMs = 800;
+
+    [Parameter] public int? Value { get; set; }
+    [Parameter] public bool CanRoll { get; set; }
+    [Parameter] public bool Big { get; set; }
+    [Parameter] public EventCallback OnRoll { get; set; }
+
+    private ElementReference _die;
+    private DotNetObjectReference<PictDie>? _self;
+    private System.Diagnostics.Stopwatch _tumble = new();
+    private Timer? _timer;
+    private bool _rolling;
+    private bool _watching;
+    private bool _disposed;
+    private int _shown = 1;
+    private int? _seen;
+    private readonly Random _rng = new();
+
+    protected override void OnParametersSet()
+    {
+        if (Value is null)
+        {
+            _seen = null;
+            if (!_rolling) _shown = 1;
+            return;
+        }
+        if (_seen != Value)
+        {
+            _seen = Value;
+            if (!_rolling) Begin();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_disposed) return;
+        try
+        {
+            var want = CanRoll && Value is null;
+            if (want && !_watching)
+            {
+                _self ??= DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("pict.watchSwipe", _die, _self);
+                _watching = true;
+            }
+            else if (!want && _watching)
+            {
+                await JS.InvokeVoidAsync("pict.unwatchSwipe", _die);
+                _watching = false;
+            }
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    [JSInvokable]
+    public Task OnSwipe() => InvokeAsync(async () =>
+    {
+        if (!CanRoll || _rolling || Value is not null) return;
+        Begin();
+        await OnRoll.InvokeAsync();
+        // If the game refused (it isn't our roll after all), the die has nothing to settle on: stop the tumble.
+        if (Value is null) _ = Task.Delay(2500).ContinueWith(_ => InvokeAsync(() => { if (Value is null) Stop(); }));
+    });
+
+    private void Begin()
+    {
+        _rolling = true;
+        _tumble.Restart();
+        _timer?.Dispose();
+        _timer = new Timer(_ => _ = InvokeAsync(Tick), null, 90, 90);
+        StateHasChanged();
+    }
+
+    private void Tick()
+    {
+        if (_disposed) return;
+        if (Value is { } v && _tumble.ElapsedMilliseconds >= TumbleMs)
+        {
+            _shown = v;
+            Stop();
+            return;
+        }
+        _shown = _rng.Next(1, 7);
+        StateHasChanged();
+    }
+
+    private void Stop()
+    {
+        _rolling = false;
+        _timer?.Dispose();
+        _timer = null;
+        if (Value is { } v) _shown = v;
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        _timer?.Dispose();
+        try
+        {
+            if (_watching) await JS.InvokeVoidAsync("pict.unwatchSwipe", _die);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException or TaskCanceledException) { }
+        _self?.Dispose();
+    }
+}

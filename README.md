@@ -213,6 +213,20 @@ Create it on the TV at `/one-percent`. Any number of players scan the QR code an
 
 **Sound.** Built-in beeps. To use your own, add `onepercent-start`, `onepercent-think` (plays under the 30 seconds), `onepercent-tick`, `onepercent-timeup` and `onepercent-reveal` to `wwwroot/sounds/` as `.mp3`, `.wav` or `.ogg`.
 
+## How a Pictionary game works
+
+Two teams, any size (at least two players each), race round a 55-square winding board. Make a game at `/pictionary`; the TV shows the board only, and everyone scans the QR code, types a name and picks a team. The emcee taps "I'm the emcee".
+
+- Each team has a fixed drawing order. The drawer draws on their phone and the team's phones show it live; teammates guess out loud and the drawer taps **We got it!**
+- Winning a drawing means the team rolls the die (swipe it on the phone) and moves that many squares, then draws again.
+- The board colors are the categories: yellow P (people, places, animals), blue O (objects), tan A (actions), green D (difficult), red AP (all play). A card has all five words, and one or two of the non-AP words get a diamond and are played as all play.
+- **All play**: both teams draw the same word at once. If the other team guesses first they steal the turn, but they don't move until they win a drawing on their own turn.
+- Winning a drawing while standing on square 55 (the finish, an all play) wins the game.
+- Only a word that is actually drawn is used up; the other words on the card go back in the shuffle.
+- Defaults the emcee can override: 60 seconds to draw (20-180), a random team starts, timeouts pass the turn without moving anyone. The emcee can swap the drawer, deal a new card, pause, award a round to a team or to nobody, and roll for a team.
+
+Words: 250 per category come built in. `/pictionary/words` (admin passcode, same as The Floor's) lets you add and remove words and reset which have been used. The bank lives in a `pictionary/` folder inside `PICTIONARY_DATA_DIR`, or else `FLOOR_DATA_DIR`, so on Railway it shares the volume The Floor already uses.
+
 ## How a Wheel of Fortune game works
 
 Create it on the TV at `/wheel-of-fortune`. The emcee and three players scan the QR code: the players take Red, Yellow and Blue in the order they join, and the emcee taps **Start Game**. Six regular puzzles are played, with a Triple Toss-Up set after puzzles 2 and 4 and the Bonus Round at the end (any of those is skipped if the puzzle store has none of it).

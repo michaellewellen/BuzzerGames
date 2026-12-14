@@ -67,6 +67,9 @@ builder.Services.AddAmericaSays();
 // The 1% Club keeps its questions and their pictures in the same data folder, and takes any number of players.
 builder.Services.AddOnePercent();
 
+// Pictionary keeps its word bank in the same data folder (a pictionary/ sub-folder).
+builder.Services.AddPictionary();
+
 var app = builder.Build();
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);

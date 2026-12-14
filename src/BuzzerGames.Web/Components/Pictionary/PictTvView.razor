@@ -1,0 +1,136 @@
+@inject IJSRuntime JS
+
+@*
+    The big screen. It only ever shows the board and where things stand: never a word, and never the drawings.
+*@
+
+@{
+    var s = Snapshot;
+    var active = s.ActiveTeam >= 0 ? s.Teams[s.ActiveTeam] : null;
+}
+
+<main class="tv pt-tv">
+    <section class="pt-tv-board">
+        <PictBoard Snapshot="s" />
+    </section>
+
+    <aside class="pt-tv-side">
+        <header class="pt-tv-head">
+            <h1>PICTIONARY</h1>
+            <span>Room <b>@s.Code</b></span>
+        </header>
+
+        @if (s.Phase == PictPhase.Lobby)
+        {
+            <div id="qr-@s.Code" class="qr pt-qr"></div>
+            <p class="pt-join">Scan to join · room <b>@s.Code</b></p>
+            <p class="muted">@_joinUrl</p>
+            <div class="pt-lobby-teams">
+                @foreach (var team in s.Teams)
+                {
+                    <section class="pt-team-card">
+                        <h2><i class="pt-pawn-dot" style="background:@PictUi.PawnFill(team.Index);border-color:@PictUi.PawnEdge(team.Index)"></i> @team.Name</h2>
+                        <ul>
+                            @foreach (var p in team.Players) { <li @key="p.Id">@p.Name</li> }
+                            @if (team.Players.Count == 0) { <li class="muted">Nobody yet</li> }
+                        </ul>
+                    </section>
+                }
+            </div>
+            @if (s.Players.Any(p => p.Team < 0))
+            {
+                <p class="muted">Picking a team: @string.Join(", ", s.Players.Where(p => p.Team < 0).Select(p => p.Name))</p>
+            }
+            <p class="muted">@(s.EmceeJoined ? "✓ The emcee is here" : "Waiting for the emcee")</p>
+        }
+        else
+        {
+            <div class="pt-team-cards">
+                @foreach (var team in s.Teams)
+                {
+                    <section class="pt-team-card @(s.ActiveTeam == team.Index && s.Phase != PictPhase.GameOver ? "up" : "")">
+                        <h2><i class="pt-pawn-dot" style="background:@PictUi.PawnFill(team.Index);border-color:@PictUi.PawnEdge(team.Index)"></i> @team.Name</h2>
+                        <p>Square <b>@team.Square</b> of @PictionaryBoard.Squares · on a <span class="pt-chip" style="background:@PictUi.CategoryColor(team.Category)">@PictCategories.Letter(team.Category)</span></p>
+                    </section>
+                }
+            </div>
+
+            <section class="pt-status">
+                @switch (s.Phase)
+                {
+                    case PictPhase.Ready:
+                        <p class="pt-status-big">@active!.Name is up</p>
+                        <p><span class="pt-chip big" style="background:@PictUi.CategoryColor(s.Category!.Value)">@PictCategories.Name(s.Category!.Value)</span></p>
+                        @if (s.AllPlay) { <p class="pt-allplay">ALL PLAY! Both teams draw.</p> }
+                        <p class="muted">@DrawerNames(s) @(s.Drawers.Count == 1 ? "is" : "are") getting ready…</p>
+                        break;
+
+                    case PictPhase.Drawing:
+                        <p class="pt-bigclock"><PictClock Snapshot="s" /></p>
+                        <p><span class="pt-chip big" style="background:@PictUi.CategoryColor(s.Category!.Value)">@PictCategories.Name(s.Category!.Value)</span></p>
+                        @if (s.AllPlay) { <p class="pt-allplay">ALL PLAY! First team to guess it wins.</p> }
+                        <p class="pt-status-big">@DrawerNames(s) @(s.Drawers.Count == 1 ? "is" : "are") drawing</p>
+                        @if (s.Paused) { <p class="pt-paused">PAUSED</p> }
+                        break;
+
+                    case PictPhase.Result:
+                        @if (s.Outcome == PictOutcome.TimedOut)
+                        {
+                            <p class="pt-status-big">Time's up!</p>
+                            <p>Nobody got it. The word was <b class="pt-word">@s.RevealedWord</b></p>
+                            <p class="muted">@s.TeamName(s.NextTeam) is up next.</p>
+                        }
+                        else
+                        {
+                            <p class="pt-status-big">@s.TeamName(s.WinnerTeam) stole it!</p>
+                            <p>The word was <b class="pt-word">@s.RevealedWord</b></p>
+                            <p class="muted">They take the turn, but don't move until they win one of their own.</p>
+                        }
+                        break;
+
+                    case PictPhase.Roll:
+                        <p class="pt-status-big">@s.TeamName(s.WinnerTeam) got it!</p>
+                        <p>The word was <b class="pt-word">@s.RevealedWord</b></p>
+                        <PictDie Value="s.Roll" Big="true" />
+                        @if (s.Roll is { } roll)
+                        {
+                            <p class="pt-status-big">@(roll == 1 ? "1 square" : $"{roll} squares")@(s.RollTo == PictionaryBoard.Squares ? " to the FINISH!" : "!")</p>
+                        }
+                        else
+                        {
+                            <p class="muted">@s.TeamName(s.WinnerTeam) is rolling the die…</p>
+                        }
+                        break;
+
+                    case PictPhase.GameOver:
+                        <p class="pt-status-big pt-win">🏆 @s.TeamName(s.WinnerTeam) wins!</p>
+                        <p>They won the all play on the finish square. The word was <b class="pt-word">@s.RevealedWord</b></p>
+                        break;
+                }
+            </section>
+        }
+    </aside>
+</main>
+
+@code {
+    [Parameter, EditorRequired] public PictSnapshot Snapshot { get; set; } = default!;
+
+    private string _joinUrl = "";
+    private bool _qrDrawn;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Snapshot.Phase != PictPhase.Lobby)
+        {
+            _qrDrawn = false;
+            return;
+        }
+        if (_qrDrawn) return;
+        _qrDrawn = true;
+        _joinUrl = await JS.InvokeAsync<string>("bg.renderQr", $"qr-{Snapshot.Code}", $"/pictionary/{Snapshot.Code}");
+        StateHasChanged();
+    }
+
+    private static string DrawerNames(PictSnapshot s) =>
+        string.Join(" and ", s.Drawers.Select(d => s.Player(d.PlayerId)?.Name));
+}

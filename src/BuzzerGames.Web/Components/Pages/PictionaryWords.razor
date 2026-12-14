@@ -1,0 +1,132 @@
+@page "/pictionary/words"
+@inject FolderPictionaryContent Words
+@inject FloorAdminAccess Access
+@inject IJSRuntime JS
+
+<PageTitle>Pictionary · Word bank</PageTitle>
+
+<main class="fl-admin">
+    <header class="fl-admin-head">
+        <h1>Pictionary · Word bank</h1>
+        <a href="/pictionary">Back to the game</a>
+    </header>
+
+    @if (Access.Problem is not null)
+    {
+        <section class="card"><p class="error">@Access.Problem</p></section>
+    }
+    else if (!_unlocked)
+    {
+        <section class="card">
+            <h2>Passcode</h2>
+            <input class="text-input" type="password" placeholder="Passcode" @bind="_pass" @bind:event="oninput" @onkeydown="OnPassKey" />
+            <button class="btn" @onclick="Unlock">Unlock</button>
+            @if (_passError is not null) { <p class="error">@_passError</p> }
+        </section>
+    }
+    else
+    {
+        <section class="card">
+            <p class="muted">A word is "used" once someone has drawn it, and it won't come up again until the whole category has been used (or you reset it here). Words that were only on a card, and not drawn, stay in the shuffle.</p>
+            <div class="button-row">
+                <button class="btn btn-quiet" @onclick="ResetUsed">Make every word fresh again</button>
+                <button class="btn btn-quiet" @onclick="ResetStarters">@(_confirmReset ? "Really? This drops your own words" : "Back to the starter words")</button>
+            </div>
+            @if (_message is not null) { <p class="@(_messageIsError ? "error" : "muted")">@_message</p> }
+        </section>
+
+        @foreach (var category in PictCategories.All)
+        {
+            var c = category;
+            var words = Words.Words(c);
+            <section class="card">
+                <h2><span class="pt-chip" style="background:@PictUi.CategoryColor(c)">@PictCategories.Letter(c)</span> @PictCategories.Name(c) <small class="muted">@words.Count words · @Words.UsedCount(c) used</small></h2>
+                <div class="button-row">
+                    <input class="text-input" placeholder="Add a word" maxlength="@FolderPictionaryContent.WordMaxLength" value="@_new[c]" @oninput="e => _new[c] = e.Value?.ToString() ?? string.Empty" @onkeydown="e => OnAddKey(c, e)" />
+                    <button class="btn" @onclick="() => Add(c)">Add</button>
+                </div>
+                <details>
+                    <summary>Show the words</summary>
+                    <ul class="pt-wordlist">
+                        @foreach (var word in words)
+                        {
+                            var w = word;
+                            <li @key="w">@w <button class="btn btn-quiet btn-small" aria-label="Remove @w" @onclick="() => Remove(c, w)">✕</button></li>
+                        }
+                    </ul>
+                </details>
+            </section>
+        }
+    }
+</main>
+
+@code {
+    private readonly Dictionary<PictCategory, string> _new = PictCategories.All.ToDictionary(c => c, _ => "");
+    private bool _unlocked;
+    private string _pass = "";
+    private string? _passError;
+    private string? _message;
+    private bool _messageIsError;
+    private bool _confirmReset;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || Access.Problem is not null) return;
+        var saved = await JS.InvokeAsync<string?>("bg.getItem", "bg.floor.pass");
+        if (!Access.IsAllowed(saved)) return;
+        _unlocked = true;
+        StateHasChanged();
+    }
+
+    private async Task Unlock()
+    {
+        if (!Access.IsAllowed(_pass)) { _passError = "That isn't the passcode."; return; }
+        _passError = null;
+        _unlocked = true;
+        await JS.InvokeVoidAsync("bg.setItem", "bg.floor.pass", _pass);
+    }
+
+    private async Task OnPassKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Unlock();
+    }
+
+    private void OnAddKey(PictCategory c, KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") Add(c);
+    }
+
+    private void Add(PictCategory c)
+    {
+        var text = _new[c].Trim();
+        if (text.Length == 0) return;
+        var before = Words.Words(c).Count;
+        var after = Words.Add(c, text);
+        if (after > before) { _new[c] = ""; Say($"Added “{text}”."); }
+        else Say($"“{text}” is already in the bank (or isn't a usable word).", true);
+    }
+
+    private void Remove(PictCategory c, string word)
+    {
+        _confirmReset = false;
+        Words.Remove(c, word);
+        Say($"Removed “{word}”.");
+    }
+
+    private void ResetUsed()
+    {
+        _confirmReset = false;
+        Words.ResetUsed();
+        Say("Every word is fresh again.");
+    }
+
+    private void ResetStarters()
+    {
+        if (!_confirmReset) { _confirmReset = true; return; }
+        _confirmReset = false;
+        Words.ResetToStarters();
+        Say("Back to the starter words.");
+    }
+
+    private void Say(string text, bool error = false) => (_message, _messageIsError) = (text, error);
+}
