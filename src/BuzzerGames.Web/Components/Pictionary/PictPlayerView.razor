@@ -1,5 +1,6 @@
 @*
-    A player's phone: pick a team, then draw when it's your turn (with the word and a pen), or watch and guess out loud when it's a teammate's.
+    A player's phone. There is no emcee: the rival team is the judge. In an ordinary round the other team sees the word and taps
+    "They got it" when the drawer's team says it. In an all play each team taps it when the OTHER team says the word.
 *@
 
 @{
@@ -10,7 +11,7 @@
 <main class="phone pt-phone">
     @if (me is null)
     {
-        <section class="card center"><h2>You're not in this game</h2><p class="muted">The emcee may have removed you. Ask to join again.</p></section>
+        <section class="card center"><h2>You're not in this game</h2><p class="muted">Rejoin from the home page.</p></section>
     }
     else
     {
@@ -18,8 +19,11 @@
         var teamName = myTeam >= 0 ? s.TeamName(myTeam) : "no team yet";
         var amDrawer = s.IsDrawer(me.Id);
         var myDrawerInfo = s.Drawers.FirstOrDefault(d => d.PlayerId == me.Id);
-        var word = amDrawer ? Game.WordFor(Token) : null;
+        var word = Game.WordFor(Token);
         var teamDrawing = myTeam >= 0 && s.Drawers.Any(d => d.Team == myTeam);
+        // Who can tap "They got it": the other team in an ordinary round; either team in an all play.
+        var canJudge = s.Phase == PictPhase.Drawing && myTeam >= 0 && (s.AllPlay || myTeam != s.ActiveTeam);
+        var rival = myTeam >= 0 ? s.TeamName(1 - myTeam) : "";
 
         <header class="phone-header">
             <span class="pill">@me.Name</span>
@@ -46,12 +50,27 @@
                     @if (myTeam >= 0)
                     {
                         var place = s.Teams[myTeam].Players.ToList().FindIndex(p => p.Id == me.Id) + 1;
-                        <p class="muted">You're on @teamName. Teams take turns drawing in the order they joined, and you're number @place on yours. Watch the TV; the emcee starts the game.</p>
+                        <p class="muted">You're on @teamName, number @place in its drawing order. Tap the other team to switch.</p>
                     }
-                    else
-                    {
-                        <p class="muted">Each team needs at least @s.MinTeamSize players.</p>
-                    }
+                    <p class="muted">Each team needs at least @s.MinTeamSize players. Anyone can start once everyone has picked.</p>
+                    <details>
+                        <summary>Game settings</summary>
+                        @if (myTeam >= 0)
+                        {
+                            <label>Rename your team
+                                <input class="text-input" maxlength="@PictionaryGame.NameMaxLength" value="@s.TeamName(myTeam)" @onchange="e => Act(Game.SetTeamName(Token, myTeam, e.Value?.ToString() ?? string.Empty))" />
+                            </label>
+                        }
+                        <label>Seconds to draw
+                            <select class="text-input" value="@s.DrawSeconds" @onchange="e => SetSeconds(e.Value?.ToString())">
+                                @foreach (var seconds in new[] { 30, 45, 60, 75, 90, 120, 180 })
+                                {
+                                    <option value="@seconds">@seconds</option>
+                                }
+                            </select>
+                        </label>
+                    </details>
+                    <button class="btn btn-start btn-wide" @onclick="Start">Start the game</button>
                 </section>
                 break;
 
@@ -73,25 +92,50 @@
                     else
                     {
                         <p class="big-message">@s.TeamName(s.ActiveTeam) is up</p>
-                        <p class="hint">@s.Player(s.Drawers.First().PlayerId)?.Name will draw.</p>
+                        <p class="hint">@s.Player(s.Drawers.First().PlayerId)?.Name will draw. @(s.AllPlay ? "" : "You'll see the word once the clock starts, and you judge: tap \"They got it\" when they say it.")</p>
                     }
+                    <details>
+                        <summary>Someone away, or a word that can't be drawn?</summary>
+                        <div class="button-column">
+                            @foreach (var d in s.Drawers)
+                            {
+                                var team = d.Team;
+                                <button class="btn btn-quiet btn-wide" @onclick="() => Act(Game.SwapDrawer(Token, team))">@s.TeamName(team): someone else draws</button>
+                            }
+                            <button class="btn btn-quiet btn-wide" @onclick="() => Act(Game.NewCard(Token))">Deal a different card</button>
+                            <button class="btn btn-quiet btn-wide" @onclick="() => Act(Game.StartRound(Token))">Start the clock now</button>
+                        </div>
+                    </details>
                 </section>
                 break;
 
             case PictPhase.Drawing:
                 @if (amDrawer)
                 {
-                    <section class="card pt-wordcard" style="border-color:@PictUi.CategoryColor(word?.Category ?? s.Category!.Value)">
+                    <section class="card pt-wordcard" style="border-color:@PictUi.CategoryColor(s.Category!.Value)">
                         <div class="pt-wordline">
                             <span class="pt-chip" style="background:@PictUi.CategoryColor(s.Category!.Value)">@PictCategories.Letter(s.Category!.Value)</span>
                             <b class="pt-word">@word?.Word</b>
                             <PictClock Snapshot="s" />
                         </div>
-                        @if (s.AllPlay) { <p class="pt-allplay small">ALL PLAY! The other team is drawing this too.</p> }
+                        @if (s.AllPlay) { <p class="pt-allplay small">ALL PLAY! @rival is drawing this too. Tap below if they get it first.</p> }
                     </section>
                     <PictCanvas @key="@($"d{myTeam}")" Game="Game" Team="myTeam" RoundId="s.RoundId" Drawer="true" Token="Token" />
-                    <button class="btn btn-start btn-wide" @onclick="GotIt">We got it!</button>
-                    <p class="hint">No letters, numbers or talking! Draw, and tap the button when your team says it.</p>
+                    @if (canJudge) { <button class="btn btn-yes btn-wide" @onclick="TheyGotIt">@rival got it!</button> }
+                    <p class="hint">No letters, numbers or talking! @(s.AllPlay ? "" : $"{rival} will tap their button when your team says it.")</p>
+                }
+                else if (canJudge && !s.AllPlay)
+                {
+                    <section class="card pt-wordcard" style="border-color:@PictUi.CategoryColor(s.Category!.Value)">
+                        <div class="pt-wordline">
+                            <span class="pt-chip" style="background:@PictUi.CategoryColor(s.Category!.Value)">@PictCategories.Letter(s.Category!.Value)</span>
+                            <b class="pt-word">@word?.Word</b>
+                            <PictClock Snapshot="s" />
+                        </div>
+                        <p class="hint">You're the judge. Don't say the word! Tap when @s.TeamName(s.ActiveTeam) says it.</p>
+                    </section>
+                    <button class="btn btn-yes btn-wide" @onclick="TheyGotIt">@s.TeamName(s.ActiveTeam) got it!</button>
+                    <PictCanvas @key="@($"j{s.ActiveTeam}")" Game="Game" Team="s.ActiveTeam" RoundId="s.RoundId" />
                 }
                 else
                 {
@@ -102,17 +146,17 @@
                             <PictClock Snapshot="s" />
                         </div>
                         <p class="hint">
-                            @if (!teamDrawing) { <text>@s.TeamName(s.ActiveTeam) is drawing.</text> }
-                            else if (s.AllPlay && _peek) { <text>You're peeking at @s.TeamName(shown)'s drawing.</text> }
-                            else { <text>Guess out loud! Your drawer taps the button when you get it.</text> }
+                            @if (s.AllPlay && _peek) { <text>You're peeking at @s.TeamName(shown)'s drawing.</text> }
+                            else if (s.AllPlay) { <text>ALL PLAY! Guess out loud. If @rival gets it first, tap below.</text> }
+                            else { <text>Guess out loud! @rival will tap their button when you get it.</text> }
                         </p>
                     </section>
                     <PictCanvas @key="@($"v{shown}")" Game="Game" Team="shown" RoundId="s.RoundId" />
-                    @if (teamDrawing && s.AllPlay)
+                    @if (canJudge) { <button class="btn btn-yes btn-wide" @onclick="TheyGotIt">@rival got it!</button> }
+                    @if (s.AllPlay)
                     {
-                        <button class="btn btn-quiet btn-wide" @onclick="() => _peek = !_peek">@(_peek ? "Back to my team's drawing" : $"Peek at {s.TeamName(1 - myTeam)}'s drawing")</button>
+                        <button class="btn btn-quiet btn-wide" @onclick="() => _peek = !_peek">@(_peek ? "Back to my team's drawing" : $"Peek at {rival}'s drawing")</button>
                     }
-                    @if (s.Paused) { <p class="pt-paused">PAUSED</p> }
                 }
                 break;
 
@@ -154,9 +198,14 @@
                 <section class="card center">
                     <p class="big-message">🏆 @s.TeamName(s.WinnerTeam) wins!</p>
                     <p>@(myTeam == s.WinnerTeam ? "That's you! " : "") The word was <b class="pt-word">@s.RevealedWord</b></p>
-                    <p class="muted">The emcee can start another game.</p>
+                    <button class="btn btn-start btn-wide" @onclick="BackToLobby">Play again (back to the lobby)</button>
                 </section>
                 break;
+        }
+
+        @if (s.Phase is PictPhase.Ready or PictPhase.Drawing or PictPhase.Result or PictPhase.Roll)
+        {
+            <p class="pt-quit"><button class="btn btn-quiet btn-small" @onclick="EndGame">@(_confirmEnd ? "Really end the game for everyone?" : "End the game")</button></p>
         }
     }
 </main>
@@ -169,21 +218,42 @@
 
     private string? _error;
     private bool _peek;
+    private bool _confirmEnd;
 
     protected override void OnParametersSet()
     {
         if (Snapshot.Phase != PictPhase.Drawing) _peek = false;
+        if (Snapshot.Phase is PictPhase.Lobby or PictPhase.GameOver) _confirmEnd = false;
     }
 
-    private void Act(Result result) => _error = result.Error;
+    private void Act(Result result)
+    {
+        _error = result.Error;
+        _confirmEnd = false;
+    }
 
     private void PickTeam(int team) => Act(Game.PickTeam(Token, team));
 
+    private void Start() => Act(Game.Start(Token));
+
+    private void SetSeconds(string? value)
+    {
+        if (int.TryParse(value, out var seconds)) Act(Game.SetDrawSeconds(Token, seconds));
+    }
+
     private void ImReady() => Act(Game.Ready(Token));
 
-    private void GotIt() => Act(Game.GotIt(Token));
+    private void TheyGotIt() => Act(Game.TheyGotIt(Token));
 
     private void Next() => Act(Game.Continue(Token));
 
     private void Roll() => Act(Game.RollDie(Token));
+
+    private void BackToLobby() => Act(Game.BackToLobby(Token));
+
+    private void EndGame()
+    {
+        if (!_confirmEnd) { _confirmEnd = true; return; }
+        Act(Game.BackToLobby(Token));
+    }
 }

@@ -33,7 +33,8 @@ sealed class FixedPictContent : IPictionaryContent
 sealed class PictTable
 {
     public PictionaryGame Game { get; }
-    public Guid Emcee { get; }
+    /// <summary>Any player will do for things anyone may do (starting the game, dealing a card).</summary>
+    public Guid Host { get; private set; }
     public FixedPictContent Content { get; }
     public Dictionary<string, Guid> Tokens { get; } = [];
     public Dictionary<Guid, string> Names { get; } = [];
@@ -43,7 +44,6 @@ sealed class PictTable
     {
         Content = new FixedPictContent();
         Game = new PictionaryGame("TEST", Content, new Random(seed), () => Now);
-        Emcee = Game.JoinEmcee().Token;
         foreach (var name in new[] { "Ann", "Bob", "Cy", "Dee", "Eve", "Fay" })
         {
             Tokens[name] = Game.JoinPlayer(name).Token;
@@ -51,7 +51,8 @@ sealed class PictTable
         }
         foreach (var (name, team) in new[] { ("Ann", 0), ("Bob", 1), ("Cy", 0), ("Dee", 1), ("Eve", 0), ("Fay", 1) })
             Check.Ok(Game.PickTeam(Tokens[name], team));
-        if (start) Check.Ok(Game.Start(Emcee));
+        Host = Tokens["Ann"];
+        if (start) Check.Ok(Game.Start(Host));
     }
 
     public PictSnapshot S => Game.Snapshot();
@@ -77,6 +78,22 @@ sealed class PictTable
         Check.Equal(PictPhase.Drawing, S.Phase, "drawing");
     }
 
+    /// <summary>The other team judges: someone on it says "they got it". In an all play it is whoever is on the opposite team to the winner.</summary>
+    public void Win(int team)
+    {
+        Check.True(S.AllPlay || team == S.ActiveTeam, "only the drawing team can win an ordinary round");
+        Check.Ok(Game.TheyGotIt(AnyOn(1 - team)));
+    }
+
+    /// <summary>Nobody gets it: the clock runs out and the turn passes on.</summary>
+    public void PassTurn()
+    {
+        Check.Ok(Game.StartRound(Host));
+        Advance(S.DrawSeconds * 1000 + 1);
+        Check.Equal(PictOutcome.TimedOut, S.Outcome!.Value, "timed out");
+        Check.Ok(Game.Continue(AnyOn(S.NextTeam)));
+    }
+
     public Guid AnyOn(int team) => Tokens[Names.First(kv => S.Players.First(p => p.Id == kv.Key).Team == team).Value];
 
     /// <summary>Plays turns, with the active team winning each one, until the condition holds at the start of a turn.</summary>
@@ -87,10 +104,10 @@ sealed class PictTable
             var s = S;
             Check.Equal(PictPhase.Ready, s.Phase, "at the start of a turn");
             if (condition(s)) return;
-            Check.Ok(Game.StartRound(Emcee));
-            Check.Ok(Game.Award(Emcee, s.ActiveTeam));
-            if (S.Phase == PictPhase.Roll) Check.Ok(Game.RollDie(Emcee));
-            Check.Ok(Game.Continue(Emcee));
+            Check.Ok(Game.StartRound(Host));
+            Win(s.ActiveTeam);
+            if (S.Phase == PictPhase.Roll) Check.Ok(Game.RollDie(AnyOn(S.WinnerTeam)));
+            Check.Ok(Game.Continue(AnyOn(S.NextTeam)));
         }
         throw new Exception("never reached the situation looked for");
     }
@@ -170,14 +187,14 @@ static class PictionaryChecks
             }
         });
 
-        run("pictionary lobby: two teams of at least two, drawing order is joining order, only the emcee starts", () =>
+        run("pictionary lobby: two teams of at least two, drawing order is joining order, anyone can start", () =>
         {
             var t = new PictTable(start: false);
             var s = t.S;
             Check.Equal(PictPhase.Lobby, s.Phase, "lobby");
             Check.Equal("Ann,Cy,Eve", string.Join(",", s.Teams[0].Players.Select(p => p.Name)), "team 0 order");
             Check.Equal("Bob,Dee,Fay", string.Join(",", s.Teams[1].Players.Select(p => p.Name)), "team 1 order");
-            Check.Fails(t.Game.Start(t.Tokens["Ann"]), "a player can't start");
+            Check.Fails(t.Game.Start(Guid.NewGuid()), "a stranger can't start");
             Check.Fails(t.Game.JoinPlayer("ann"), "a duplicate name");
             Check.Fails(t.Game.PickTeam(t.Tokens["Ann"], 2), "there are two teams");
 
@@ -185,28 +202,28 @@ static class PictionaryChecks
             Check.Ok(t.Game.PickTeam(t.Tokens["Cy"], 1));
             Check.Equal("Ann,Eve", string.Join(",", t.S.Teams[0].Players.Select(p => p.Name)), "team 0 after Cy left");
             Check.Equal("Bob,Dee,Fay,Cy", string.Join(",", t.S.Teams[1].Players.Select(p => p.Name)), "Cy joined last");
-            Check.Ok(t.Game.MovePlayer(t.Emcee, t.S.Teams[1].Players[3].Id, 0));
+            Check.Ok(t.Game.MovePlayer(t.Host, t.S.Teams[1].Players[3].Id, 0));
             Check.Equal("Ann,Eve,Cy", string.Join(",", t.S.Teams[0].Players.Select(p => p.Name)), "the emcee moved Cy back");
 
-            Check.Ok(t.Game.MovePlayer(t.Emcee, t.S.Teams[0].Players[2].Id, 1));
-            Check.Ok(t.Game.MovePlayer(t.Emcee, t.S.Teams[0].Players[1].Id, 1));
-            Check.Fails(t.Game.Start(t.Emcee), "team 0 has only one player");
-            Check.Ok(t.Game.MovePlayer(t.Emcee, t.S.Teams[1].Players[4].Id, 0));
+            Check.Ok(t.Game.MovePlayer(t.Host, t.S.Teams[0].Players[2].Id, 1));
+            Check.Ok(t.Game.MovePlayer(t.Host, t.S.Teams[0].Players[1].Id, 1));
+            Check.Fails(t.Game.Start(t.Host), "team 0 has only one player");
+            Check.Ok(t.Game.MovePlayer(t.Host, t.S.Teams[1].Players[4].Id, 0));
             Check.Ok(t.Game.JoinPlayer("Gus"));
-            Check.Fails(t.Game.Start(t.Emcee), "Gus hasn't picked a team");
-            Check.Ok(t.Game.RemovePlayer(t.Emcee, t.S.Players.First(p => p.Name == "Gus").Id));
-            Check.Ok(t.Game.SetTeamName(t.Emcee, 0, "The Sketchers"));
-            Check.Fails(t.Game.SetTeamName(t.Emcee, 1, "the sketchers"), "teams need different names");
-            Check.Ok(t.Game.SetDrawSeconds(t.Emcee, 45));
-            Check.Fails(t.Game.SetDrawSeconds(t.Emcee, 5), "too short");
-            Check.Ok(t.Game.Start(t.Emcee));
+            Check.Fails(t.Game.Start(t.Host), "Gus hasn't picked a team");
+            Check.Ok(t.Game.RemovePlayer(t.Host, t.S.Players.First(p => p.Name == "Gus").Id));
+            Check.Ok(t.Game.SetTeamName(t.Host, 0, "The Sketchers"));
+            Check.Fails(t.Game.SetTeamName(t.Host, 1, "the sketchers"), "teams need different names");
+            Check.Ok(t.Game.SetDrawSeconds(t.Host, 45));
+            Check.Fails(t.Game.SetDrawSeconds(t.Host, 5), "too short");
+            Check.Ok(t.Game.Start(t.Host));
             Check.Fails(t.Game.JoinPlayer("Late"), "nobody joins once it has started");
             Check.Equal(45, t.S.DrawSeconds, "the drawing time");
             Check.Equal("The Sketchers", t.S.TeamName(0), "the new team name");
             Check.True(t.S.Teams.All(x => x.Square == 1), "both teams start on square 1");
         });
 
-        run("pictionary round: the word is secret until the clock starts, and only the drawer (and emcee) see it", () =>
+        run("pictionary round: the word is secret until the clock starts; then only the drawer and the judging team see it", () =>
         {
             var t = new PictTable(seed: 4);
             t.PlayUntil(s => !s.AllPlay && s.Category == PictCategory.Object);
@@ -216,14 +233,14 @@ static class PictionaryChecks
             var other = t.AnyOn(1 - team);
             Check.Fails(t.Game.Ready(other), "the other team isn't drawing in a regular round");
             Check.True(t.Game.WordFor(t.DrawerToken(team)) is null, "the drawer doesn't see it before the clock");
-            Check.True(t.Game.WordFor(t.Emcee) is { } early && early.Word.Length > 0, "the emcee does");
+            Check.True(t.Game.WordFor(other) is null, "the judging team doesn't see it before the clock either");
             Check.Equal(1, s.Drawers.Count, "one drawer");
             Check.True(s.RevealedWord is null, "not on the public screen");
             var drawnBefore = t.Content.Drawn.Count;
             t.BothReady();
             var word = t.Game.WordFor(t.DrawerToken(team));
             Check.True(word is { Word.Length: > 0 }, "the drawer sees the word once the clock runs");
-            Check.True(t.Game.WordFor(other) is null, "the other team doesn't");
+            Check.True(t.Game.WordFor(other) is { } judged && judged.Word == word.Word, "the other team judges, so it sees the word");
             Check.True(t.Game.WordFor(t.AnyOn(team) == t.DrawerToken(team) ? other : t.AnyOn(team)) is null, "a guesser doesn't");
             Check.True(t.S.RevealedWord is null, "still hidden on the public snapshot");
             Check.Equal(drawnBefore + 1, t.Content.Drawn.Count, "the word that is drawn is used up");
@@ -239,19 +256,20 @@ static class PictionaryChecks
             var team = s.ActiveTeam;
             var firstDrawer = t.DrawerName(team);
             t.BothReady();
-            Check.Fails(t.Game.GotIt(t.AnyOn(team) == t.DrawerToken(team) ? t.AnyOn(1 - team) : t.AnyOn(team)), "a guesser can't say it");
-            Check.Fails(t.Game.RollDie(t.Emcee), "nothing to roll yet");
+            Check.Fails(t.Game.TheyGotIt(t.AnyOn(team)), "the drawing team can't judge itself");
+            Check.Fails(t.Game.TheyGotIt(Guid.NewGuid()), "and a stranger can't judge");
+            Check.Fails(t.Game.RollDie(t.AnyOn(team)), "nothing to roll yet");
             var before = t.S.Teams[team].Square;
-            Check.Ok(t.Game.GotIt(t.DrawerToken(team)));
+            Check.Ok(t.Game.TheyGotIt(t.AnyOn(1 - team)));
             Check.Equal(PictPhase.Roll, t.S.Phase, "roll the die");
             Check.Equal(team, t.S.WinnerTeam, "the team that guessed it");
             Check.Equal(PictOutcome.Won, t.S.Outcome!.Value, "won");
             Check.True(t.S.RevealedWord is { Length: > 0 }, "the word is revealed");
-            Check.Fails(t.Game.Continue(t.Emcee), "no moving on before the roll");
+            Check.Fails(t.Game.Continue(t.AnyOn(team)), "no moving on before the roll");
             var rival = t.AnyOn(1 - team);
             Check.Fails(t.Game.RollDie(rival), "the other team can't roll");
             Check.Ok(t.Game.RollDie(t.AnyOn(team)));
-            Check.Fails(t.Game.RollDie(t.Emcee), "one roll only");
+            Check.Fails(t.Game.RollDie(t.AnyOn(team)), "one roll only");
             var roll = t.S.Roll!.Value;
             Check.True(roll is >= 1 and <= 6, "a six-sided die");
             Check.Equal(Math.Min(before + roll, 55), t.S.Teams[team].Square, "the team moved that far");
@@ -284,41 +302,28 @@ static class PictionaryChecks
             Check.Equal(1 - team, t.S.ActiveTeam, "the other team is up");
         });
 
-        run("pictionary clock: pause stops it, the emcee can award or void a round, swap a drawer, or deal a new card", () =>
+        run("pictionary lobby tools: anyone can swap an absent drawer or deal a new card, but only before the clock starts", () =>
         {
             var t = new PictTable(seed: 7);
             t.PlayUntil(s => !s.AllPlay);
             var team = t.S.ActiveTeam;
 
             var firstName = t.DrawerName(team);
-            Check.Ok(t.Game.SwapDrawer(t.Emcee, team));
+            Check.Ok(t.Game.SwapDrawer(t.Host, team));
             Check.True(t.DrawerName(team) != firstName, "the next teammate draws");
-            Check.Fails(t.Game.SwapDrawer(t.Emcee, 1 - team), "the other team isn't drawing");
-            var oldWord = t.Game.WordFor(t.Emcee)!.Word;
-            Check.Ok(t.Game.NewCard(t.Emcee));
+            Check.Fails(t.Game.SwapDrawer(t.Host, 1 - team), "the other team isn't drawing");
+            Check.Fails(t.Game.SwapDrawer(Guid.NewGuid(), team), "a stranger can't");
+            Check.Ok(t.Game.NewCard(t.Host));
             Check.Equal(PictPhase.Ready, t.S.Phase, "still before the clock");
-            _ = oldWord;
-            Check.Fails(t.Game.Pause(t.Emcee), "nothing to pause yet");
             if (t.S.AllPlay) return;
 
-            Check.Ok(t.Game.StartRound(t.Emcee));
-            Check.Fails(t.Game.SwapDrawer(t.Emcee, team), "too late to swap");
-            Check.Fails(t.Game.NewCard(t.Emcee), "too late for a new card");
-            t.Advance(10_000);
-            Check.Ok(t.Game.Pause(t.Emcee));
-            Check.True(t.S.Paused && !t.S.Running, "paused");
-            Check.Fails(t.Game.Draw(t.DrawerToken(team), 1, "#111111", 0.01, [0.1f, 0.1f], true), "no drawing while paused");
-            t.Advance(120_000);
-            Check.Equal(PictPhase.Drawing, t.S.Phase, "paused clocks don't run out");
-            Check.Equal(50_000, t.S.MsLeft, "the time left is kept");
-            Check.Ok(t.Game.Resume(t.Emcee));
-            t.Advance(49_000);
-            Check.Equal(1_000, t.S.MsLeft, "running again");
-            Check.Fails(t.Game.Award(t.Tokens["Ann"], team), "only the emcee awards");
-            Check.Fails(t.Game.Award(t.Emcee, 1 - team), "the other team wasn't drawing");
-            Check.Ok(t.Game.Award(t.Emcee, null));
-            Check.Equal(PictOutcome.TimedOut, t.S.Outcome!.Value, "nobody got it");
-            Check.Equal(1 - team, t.S.NextTeam, "the turn passes");
+            Check.Ok(t.Game.StartRound(t.Host));
+            Check.Fails(t.Game.SwapDrawer(t.Host, team), "too late to swap");
+            Check.Fails(t.Game.NewCard(t.Host), "too late for a new card");
+            t.Advance(59_000);
+            Check.Equal(1_000, t.S.MsLeft, "the clock ran");
+            Check.Ok(t.Game.TheyGotIt(t.AnyOn(1 - team)));
+            Check.Equal(PictPhase.Roll, t.S.Phase, "judged just in time");
         });
 
         run("pictionary all play: both teams draw the same word, whichever drawer taps first wins", () =>
@@ -328,9 +333,6 @@ static class PictionaryChecks
             var s = t.S;
             Check.Equal(2, s.Drawers.Count, "both teams draw");
             var team = s.ActiveTeam;
-            var wordA = t.Game.WordFor(t.Emcee)!;
-            Check.True(wordA.AllPlay, "marked all play");
-
             var a = t.DrawerToken(team);
             var b = t.DrawerToken(1 - team);
             Check.Ok(t.Game.Ready(a));
@@ -338,8 +340,12 @@ static class PictionaryChecks
             Check.True(t.S.Drawers.First(d => d.Team == team).Ready && !t.S.Drawers.First(d => d.Team == 1 - team).Ready, "one ready, one not");
             Check.Ok(t.Game.Ready(b));
             Check.Equal(PictPhase.Drawing, t.S.Phase, "both ready, so go");
-            Check.Equal(wordA.Word, t.Game.WordFor(a)!.Word, "the same word for both");
+            var wordA = t.Game.WordFor(a)!;
+            Check.True(wordA.AllPlay, "marked all play");
             Check.Equal(wordA.Word, t.Game.WordFor(b)!.Word, "the same word for both");
+            Check.True(t.Tokens.Values.Where(tok => tok != a && tok != b).All(tok => t.Game.WordFor(tok) is null), "guessers never see it, even though each team judges the other");
+            // Each team can tap "they got it" when the other team says the word; here the team that was up says the other got it first.
+            Check.Fails(t.Game.TheyGotIt(Guid.NewGuid()), "a stranger can't judge");
             Check.Equal(1, t.Content.Drawn.Count(w => w == wordA.Word), "it is used up once");
         });
 
@@ -351,24 +357,22 @@ static class PictionaryChecks
                 t.PlayUntil(s => s.AllPlay && s.Teams[s.ActiveTeam].Square < 50);
                 var team = t.S.ActiveTeam;
                 var squares = t.S.Teams.Select(x => x.Square).ToList();
-                var mine = t.DrawerToken(team);
-                var rival = t.DrawerToken(1 - team);
                 t.BothReady();
-                Check.Ok(t.Game.GotIt(rival));
+                Check.Ok(t.Game.TheyGotIt(t.AnyOn(team)));   // the team that was up says the other team got it
                 Check.Equal(PictPhase.Result, t.S.Phase, "no roll for a steal");
                 Check.Equal(PictOutcome.Stolen, t.S.Outcome!.Value, "stolen");
                 Check.Equal(1 - team, t.S.WinnerTeam, "the other team");
                 Check.Equal(1 - team, t.S.NextTeam, "and they take the turn");
                 Check.Equal(string.Join(",", squares), string.Join(",", t.S.Teams.Select(x => x.Square)), "nobody moved");
-                Check.Fails(t.Game.GotIt(mine), "a second claim is too late");
-                Check.Ok(t.Game.Continue(t.Emcee));
+                Check.Fails(t.Game.TheyGotIt(t.AnyOn(1 - team)), "a second claim is too late");
+                Check.Ok(t.Game.Continue(t.AnyOn(1 - team)));
                 Check.Equal(1 - team, t.S.ActiveTeam, "the stealer draws next");
 
                 // And the other way round: the team whose turn it was gets it first.
                 t.PlayUntil(s => s.AllPlay && s.Teams[s.ActiveTeam].Square < 50);
                 var up = t.S.ActiveTeam;
                 t.BothReady();
-                Check.Ok(t.Game.GotIt(t.DrawerToken(up)));
+                Check.Ok(t.Game.TheyGotIt(t.AnyOn(1 - up)));   // the other team says the team that was up got it
                 Check.Equal(PictPhase.Roll, t.S.Phase, "the team that was up rolls");
                 Check.Equal(up, t.S.WinnerTeam, "them");
             }
@@ -389,9 +393,7 @@ static class PictionaryChecks
                     if (s.AllPlay) diamonds++;
                 }
                 else Check.True(s.AllPlay, "an AP square is always an all play");
-                Check.Ok(t.Game.StartRound(t.Emcee));
-                Check.Ok(t.Game.Award(t.Emcee, null));   // nobody gets it, so nobody moves and the turn just passes
-                Check.Ok(t.Game.Continue(t.Emcee));
+                t.PassTurn();
             }
             // On square 1 (a P) every turn is ordinary, so all 300 are, and about 1.5 of the 4 ordinary kinds carry a diamond.
             Check.True(ordinary >= 290, "all turns on an ordinary square");
@@ -404,9 +406,7 @@ static class PictionaryChecks
             var t = new PictTable(seed: 10);
             for (var i = 0; i < 12; i++)
             {
-                Check.Ok(t.Game.StartRound(t.Emcee));
-                Check.Ok(t.Game.Award(t.Emcee, null));
-                Check.Ok(t.Game.Continue(t.Emcee));
+                t.PassTurn();
             }
             Check.Equal(12, t.Content.Drawn.Count, "one word per drawing");
             Check.True(t.Content.Picks >= 13 * 5, "a card of five was dealt each time");
@@ -426,28 +426,26 @@ static class PictionaryChecks
                 t.BothReady();
 
                 // The other team gets it first: they steal the turn, the game goes on.
-                Check.Ok(t.Game.GotIt(t.DrawerToken(1 - team)));
+                Check.Ok(t.Game.TheyGotIt(t.AnyOn(team)));
                 Check.Equal(PictPhase.Result, t.S.Phase, "a steal doesn't end it");
                 Check.Equal(55, t.S.Teams[team].Square, "still on the finish");
-                Check.Ok(t.Game.Continue(t.Emcee));
+                Check.Ok(t.Game.Continue(t.AnyOn(1 - team)));
                 Check.Equal(1 - team, t.S.ActiveTeam, "the stealer is up");
 
                 // They fail; it comes back to the team on the finish square, who win it.
-                Check.Ok(t.Game.StartRound(t.Emcee));
-                Check.Ok(t.Game.Award(t.Emcee, null));
-                Check.Ok(t.Game.Continue(t.Emcee));
+                t.PassTurn();
                 Check.Equal(team, t.S.ActiveTeam, "back to the team on the finish");
                 Check.True(t.S.AllPlay, "the finish is always an all play");
                 t.BothReady();
-                Check.Ok(t.Game.GotIt(t.DrawerToken(team)));
+                Check.Ok(t.Game.TheyGotIt(t.AnyOn(1 - team)));
                 Check.Equal(PictPhase.GameOver, t.S.Phase, "game over");
                 Check.Equal(team, t.S.WinnerTeam, "the team on the finish wins");
-                Check.Fails(t.Game.Continue(t.Emcee), "nothing to continue");
-                Check.Ok(t.Game.BackToLobby(t.Emcee));
+                Check.Fails(t.Game.Continue(t.Host), "nothing to continue");
+                Check.Ok(t.Game.BackToLobby(t.Host));
                 Check.Equal(PictPhase.Lobby, t.S.Phase, "lobby");
                 Check.True(t.S.Teams.All(x => x.Square == 1), "squares reset");
                 Check.Equal(3, t.S.Teams[0].Players.Count, "teams kept");
-                Check.Ok(t.Game.Start(t.Emcee));
+                Check.Ok(t.Game.Start(t.Host));
             }
         });
 
@@ -507,7 +505,7 @@ static class PictionaryChecks
             Check.Equal(PictPhase.Result, t.S.Phase, "time up");
             Check.Fails(t.Game.Draw(drawer, 3, "#111111", 0.01, [0.2f, 0.2f], false), "no drawing after time is up");
             var old = t.Game.GetCanvas(team).RoundId;
-            Check.Ok(t.Game.Continue(t.Emcee));
+            Check.Ok(t.Game.Continue(t.AnyOn(t.S.NextTeam)));
             Check.True(t.Game.GetCanvas(team).RoundId != old && t.Game.GetCanvas(team).Strokes.Count == 0, "a new round starts on a blank canvas");
         });
 
@@ -556,9 +554,9 @@ static class PictionaryChecks
                     switch (s.Phase)
                     {
                         case PictPhase.Ready:
-                            if (rng.Next(6) == 0) Check.Ok(t.Game.SwapDrawer(t.Emcee, s.ActiveTeam));
-                            if (rng.Next(6) == 0) Check.Ok(t.Game.NewCard(t.Emcee));
-                            if (rng.Next(2) == 0) t.BothReady(); else Check.Ok(t.Game.StartRound(t.Emcee));
+                            if (rng.Next(6) == 0) Check.Ok(t.Game.SwapDrawer(t.Host, s.ActiveTeam));
+                            if (rng.Next(6) == 0) Check.Ok(t.Game.NewCard(t.Host));
+                            if (rng.Next(2) == 0) t.BothReady(); else Check.Ok(t.Game.StartRound(t.Host));
                             break;
                         case PictPhase.Drawing:
                             var d = s.Drawers[rng.Next(s.Drawers.Count)];
@@ -566,17 +564,14 @@ static class PictionaryChecks
                             t.Game.Draw(token, rng.Next(1000), "#111111", 0.01, [0.5f, 0.5f], true);
                             t.Now = t.Now.AddMilliseconds(rng.Next(500, 25_000));
                             if (t.S.Phase != PictPhase.Drawing) break;   // time ran out while we weren't looking
-                            switch (rng.Next(5))
-                            {
-                                case 0: Check.Ok(t.Game.GotIt(token)); break;
-                                case 1: Check.Ok(t.Game.Award(t.Emcee, s.Drawers[rng.Next(s.Drawers.Count)].Team)); break;
-                                case 2: t.Game.Pause(t.Emcee); t.Now = t.Now.AddSeconds(30); t.Game.Resume(t.Emcee); break;
-                                default: t.Game.Tick(); break;
-                            }
+                            if (rng.Next(3) == 0) { t.Game.Tick(); break; }
+                            // Someone on the judging side says "they got it": in an ordinary round the other team, in an all play either.
+                            var judging = s.AllPlay ? rng.Next(2) : 1 - s.ActiveTeam;
+                            Check.Ok(t.Game.TheyGotIt(t.AnyOn(judging)));
                             break;
                         case PictPhase.Roll:
-                            Check.Ok(t.Game.RollDie(rng.Next(2) == 0 ? t.Emcee : t.AnyOn(s.WinnerTeam)));
-                            Check.Ok(t.Game.Continue(t.Emcee));
+                            Check.Ok(t.Game.RollDie(t.AnyOn(s.WinnerTeam)));
+                            Check.Ok(t.Game.Continue(t.AnyOn(s.NextTeam)));
                             break;
                         case PictPhase.Result:
                             Check.Ok(t.Game.Continue(t.AnyOn(s.NextTeam)));

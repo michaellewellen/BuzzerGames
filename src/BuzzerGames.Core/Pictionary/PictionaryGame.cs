@@ -71,7 +71,6 @@ public sealed class PictionaryGame : IDisposable
     private sealed record Card(string[] Words, bool[] Diamond);
 
     private PictPhase _phase = PictPhase.Lobby;
-    private Guid? _emceeToken;
     private readonly List<Player> _players = [];
     private readonly List<Player>[] _order = [[], []];          // each team's players in drawing order
     private readonly string[] _teamNames = ["Team 1", "Team 2"];
@@ -122,16 +121,9 @@ public sealed class PictionaryGame : IDisposable
     // Joining and the lobby
     // ---------------------------------------------------------------------------------------
 
-    public JoinResult JoinEmcee() => Run(() =>
-    {
-        if (_emceeToken is not null) return JoinResult.Fail("This game already has an emcee.");
-        _emceeToken = Guid.NewGuid();
-        return JoinResult.Success(_emceeToken.Value);
-    });
-
     public JoinResult JoinPlayer(string name) => Run(() =>
     {
-        if (_phase != PictPhase.Lobby) return JoinResult.Fail("The game has already started. Ask the emcee to go back to the lobby.");
+        if (_phase != PictPhase.Lobby) return JoinResult.Fail("The game has already started. Ask someone to go back to the lobby.");
         if (_players.Count >= MaxPlayers) return JoinResult.Fail($"The game is full ({MaxPlayers} players).");
         if (!TryCleanText(name, NameMaxLength, out var clean)) return JoinResult.Fail("Please enter a name.");
         if (_players.Any(p => string.Equals(p.Name, clean, StringComparison.OrdinalIgnoreCase))) return JoinResult.Fail("Someone already has that name.");
@@ -140,9 +132,9 @@ public sealed class PictionaryGame : IDisposable
         return JoinResult.Success(player.Token);
     });
 
-    public Result RemovePlayer(Guid emceeToken, Guid playerId) => Run(() =>
+    public Result RemovePlayer(Guid token, Guid playerId) => Run(() =>
     {
-        if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can do that.");
+        if (!IsMember(token)) return Result.Fail("Only players can do that.");
         if (_phase != PictPhase.Lobby) return Result.Fail("Players can only be removed in the lobby.");
         var player = _players.FirstOrDefault(p => p.Id == playerId);
         if (player is null) return Result.Fail("That player isn't here.");
@@ -159,9 +151,9 @@ public sealed class PictionaryGame : IDisposable
         return Seat(player, team);
     });
 
-    public Result MovePlayer(Guid emceeToken, Guid playerId, int team) => Run(() =>
+    public Result MovePlayer(Guid token, Guid playerId, int team) => Run(() =>
     {
-        if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can do that.");
+        if (!IsMember(token)) return Result.Fail("Only players can do that.");
         var player = _players.FirstOrDefault(p => p.Id == playerId);
         return player is null ? Result.Fail("That player isn't here.") : Seat(player, team);
     });
@@ -183,9 +175,9 @@ public sealed class PictionaryGame : IDisposable
         player.Team = -1;
     }
 
-    public Result SetTeamName(Guid emceeToken, int team, string name) => Run(() =>
+    public Result SetTeamName(Guid token, int team, string name) => Run(() =>
     {
-        if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can do that.");
+        if (!IsMember(token)) return Result.Fail("Only players can do that.");
         if (team is < 0 or > 1) return Result.Fail("There are two teams.");
         if (!TryCleanText(name, NameMaxLength, out var clean)) return Result.Fail("Please enter a name.");
         if (string.Equals(clean, _teamNames[1 - team], StringComparison.OrdinalIgnoreCase)) return Result.Fail("The teams need different names.");
@@ -193,9 +185,9 @@ public sealed class PictionaryGame : IDisposable
         return Result.Success;
     });
 
-    public Result SetDrawSeconds(Guid emceeToken, int seconds) => Run(() =>
+    public Result SetDrawSeconds(Guid token, int seconds) => Run(() =>
     {
-        if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can do that.");
+        if (!IsMember(token)) return Result.Fail("Only players can do that.");
         if (_phase == PictPhase.Drawing) return Result.Fail("Change that between drawings.");
         if (seconds < MinDrawSeconds || seconds > MaxDrawSeconds) return Result.Fail($"Pick between {MinDrawSeconds} and {MaxDrawSeconds} seconds.");
         _drawMs = seconds * 1000;
@@ -203,9 +195,9 @@ public sealed class PictionaryGame : IDisposable
     });
 
     /// <summary>Starts the game: both teams on START, and a random team goes first.</summary>
-    public Result Start(Guid emceeToken) => Run(() =>
+    public Result Start(Guid token) => Run(() =>
     {
-        if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can start the game.");
+        if (!IsMember(token)) return Result.Fail("Only players can start the game.");
         if (_phase != PictPhase.Lobby) return Result.Fail("The game has already started.");
         var waiting = _players.Where(p => p.Team < 0).Select(p => p.Name).ToList();
         if (waiting.Count > 0) return Result.Fail("Still waiting for " + string.Join(", ", waiting) + " to pick a team.");
@@ -219,9 +211,9 @@ public sealed class PictionaryGame : IDisposable
     });
 
     /// <summary>Throws the game away and returns to the lobby. The teams stay as they are.</summary>
-    public Result BackToLobby(Guid emceeToken) => Run(() =>
+    public Result BackToLobby(Guid token) => Run(() =>
     {
-        if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can do that.");
+        if (!IsMember(token)) return Result.Fail("Only players can do that.");
         if (_phase == PictPhase.Lobby) return Result.Fail("You're already in the lobby.");
         _timer?.Dispose();
         _timer = null;
@@ -255,19 +247,19 @@ public sealed class PictionaryGame : IDisposable
         return Result.Success;
     });
 
-    /// <summary>The emcee starts the clock without waiting for everyone to tap.</summary>
-    public Result StartRound(Guid emceeToken) => Run(() =>
+    /// <summary>Anyone starts the clock without waiting for every drawer to tap.</summary>
+    public Result StartRound(Guid token) => Run(() =>
     {
-        if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can do that.");
+        if (!IsMember(token)) return Result.Fail("Only players can do that.");
         if (_phase != PictPhase.Ready) return Result.Fail("There's nothing to start.");
         StartDrawing();
         return Result.Success;
     });
 
     /// <summary>The person whose turn it is to draw is away: the next teammate in the order draws instead.</summary>
-    public Result SwapDrawer(Guid emceeToken, int team) => Run(() =>
+    public Result SwapDrawer(Guid token, int team) => Run(() =>
     {
-        if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can do that.");
+        if (!IsMember(token)) return Result.Fail("Only players can do that.");
         if (_phase != PictPhase.Ready) return Result.Fail("Swap the drawer before the clock starts.");
         if (team is < 0 or > 1 || _drawer[team] is null) return Result.Fail("That team isn't drawing this round.");
         _nextDrawer[team]++;
@@ -277,63 +269,43 @@ public sealed class PictionaryGame : IDisposable
     });
 
     /// <summary>Deals a different card, before the clock starts (for a word that can't be drawn).</summary>
-    public Result NewCard(Guid emceeToken) => Run(() =>
+    public Result NewCard(Guid token) => Run(() =>
     {
-        if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can do that.");
+        if (!IsMember(token)) return Result.Fail("Only players can do that.");
         if (_phase != PictPhase.Ready) return Result.Fail("Deal a new card before the clock starts.");
         SetUpRound(_active);
         return Result.Success;
     });
 
-    /// <summary>A drawer's team has guessed it. In an all play whichever drawer taps first wins the round.</summary>
-    public Result GotIt(Guid token) => Run(() =>
+    /// <summary>
+    /// The other team is the judge. In an ordinary round the drawing team's rivals see the word and tap this when the drawer's team says it.
+    /// In an all play each team taps it when the OTHER team says the word (the honor system). Whoever taps first settles the round.
+    /// </summary>
+    public Result TheyGotIt(Guid token) => Run(() =>
     {
         if (_phase != PictPhase.Drawing) return Result.Fail("Nothing is being drawn right now.");
         var player = _players.FirstOrDefault(p => p.Token == token);
-        if (player is null || !IsDrawer(player)) return Result.Fail("Only a drawer can say their team got it.");
+        if (player is null || player.Team < 0) return Result.Fail("Only players on a team can judge.");
+        int winner;
+        if (_allPlay) winner = 1 - player.Team;
+        else
+        {
+            if (player.Team == _active) return Result.Fail("The other team judges this one.");
+            winner = _active;
+        }
         Fold();
-        Resolve(player.Team);
+        Resolve(winner);
         return Result.Success;
     });
 
-    /// <summary>The emcee decides who got it: a team, or null for nobody.</summary>
-    public Result Award(Guid emceeToken, int? team) => Run(() =>
-    {
-        if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can do that.");
-        if (_phase != PictPhase.Drawing) return Result.Fail("Nothing is being drawn right now.");
-        if (team is not null && (team < 0 || team > 1 || _drawer[team.Value] is null)) return Result.Fail("That team isn't drawing this round.");
-        Fold();
-        Resolve(team ?? -1);
-        return Result.Success;
-    });
-
-    public Result Pause(Guid emceeToken) => Run(() =>
-    {
-        if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can do that.");
-        if (_phase != PictPhase.Drawing) return Result.Fail("There's no drawing to pause.");
-        if (_paused) return Result.Fail("Already paused.");
-        Fold();
-        _paused = true;
-        return Result.Success;
-    });
-
-    public Result Resume(Guid emceeToken) => Run(() =>
-    {
-        if (!IsEmcee(emceeToken)) return Result.Fail("Only the emcee can do that.");
-        if (_phase != PictPhase.Drawing || !_paused) return Result.Fail("The clock isn't paused.");
-        _paused = false;
-        _anchor = _now();
-        return Result.Success;
-    });
-
-    /// <summary>The team that guessed it rolls (anyone on it, or the emcee). The server picks the number; the swipe only asks for it.</summary>
+    /// <summary>The team that guessed it rolls (anyone on it). The server picks the number; the swipe only asks for it.</summary>
     public Result RollDie(Guid token) => Run(() =>
     {
         if (_phase != PictPhase.Roll) return Result.Fail("Nobody is rolling right now.");
         if (_roll is not null) return Result.Fail("The die has already been rolled.");
         var team = _winnerTeam;
         var player = _players.FirstOrDefault(p => p.Token == token);
-        if (!IsEmcee(token) && (player is null || player.Team != team)) return Result.Fail("It isn't your team's roll.");
+        if (player is null || player.Team != team) return Result.Fail("It isn't your team's roll.");
 
         _roll = _rng.Next(1, 7);
         _rollFrom = _square[team];
@@ -342,13 +314,13 @@ public sealed class PictionaryGame : IDisposable
         return Result.Success;
     });
 
-    /// <summary>Moves on to the next drawing: after a result, or once the die has been rolled. The emcee or anyone on the team that is up can tap it.</summary>
+    /// <summary>Moves on to the next drawing: after a result, or once the die has been rolled. Anyone on the team that is up can tap it.</summary>
     public Result Continue(Guid token) => Run(() =>
     {
         if (_phase == PictPhase.Roll && _roll is null) return Result.Fail("The die hasn't been rolled yet.");
         if (_phase is not (PictPhase.Result or PictPhase.Roll)) return Result.Fail("There's nothing to continue.");
         var player = _players.FirstOrDefault(p => p.Token == token);
-        if (!IsEmcee(token) && (player is null || player.Team != _nextTeam)) return Result.Fail("Only the emcee or the team that's up can do that.");
+        if (player is null || player.Team != _nextTeam) return Result.Fail("Only the team that's up can do that.");
         BeginTurn(_nextTeam);
         return Result.Success;
     });
@@ -510,21 +482,22 @@ public sealed class PictionaryGame : IDisposable
     {
         lock (_gate)
         {
-            if (_emceeToken == token) return new Seat(Role.Emcee);
             var player = _players.FirstOrDefault(p => p.Token == token);
             return player is null ? new Seat(Role.Spectator) : new Seat(Role.Player, player.Id);
         }
     }
 
-    /// <summary>The word, for the drawing team's drawer (once the clock is running) or the emcee. Nobody else may see it until the round is over.</summary>
+    /// <summary>The word: for a drawer once the clock is running, and for every player on the judging team in an ordinary round. Nobody else may see it until the round is over.</summary>
     public PictWord? WordFor(Guid token)
     {
         lock (_gate)
         {
             if (_card is null || _phase is PictPhase.Lobby or PictPhase.GameOver) return null;
-            if (IsEmcee(token)) return new PictWord(_category, _word, _allPlay);
             var player = _players.FirstOrDefault(p => p.Token == token);
-            if (player is null || !IsDrawer(player) || _phase == PictPhase.Ready) return null;
+            if (player is null || _phase != PictPhase.Drawing) return null;
+            // The drawer sees it, and so does the judging team in an ordinary round. Nobody else until the round is over.
+            var judge = !_allPlay && player.Team >= 0 && player.Team != _active;
+            if (!IsDrawer(player) && !judge) return null;
             return new PictWord(_category, _word, _allPlay);
         }
     }
@@ -550,7 +523,6 @@ public sealed class PictionaryGame : IDisposable
 
             return new PictSnapshot(
                 _code, _phase, _version,
-                EmceeJoined: _emceeToken is not null, EmceeName: null,
                 Players: players, Teams: teams,
                 ActiveTeam: inRound ? _active : -1,
                 Category: inRound ? _category : null,
@@ -602,7 +574,7 @@ public sealed class PictionaryGame : IDisposable
         return result;
     }
 
-    private bool IsEmcee(Guid token) => _emceeToken is not null && _emceeToken == token;
+    private bool IsMember(Guid token) => _players.Any(p => p.Token == token);
 
     private bool IsDrawer(Player player) => player.Team is >= 0 and <= 1 && ReferenceEquals(_drawer[player.Team], player);
 

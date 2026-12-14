@@ -41,7 +41,7 @@
             {
                 <p class="muted">Picking a team: @string.Join(", ", s.Players.Where(p => p.Team < 0).Select(p => p.Name))</p>
             }
-            <p class="muted">@(s.EmceeJoined ? "✓ The emcee is here" : "Waiting for the emcee")</p>
+            <p class="muted">Each team needs at least @s.MinTeamSize players. Anyone can start the game from their phone.</p>
         }
         else
         {
@@ -68,9 +68,8 @@
                     case PictPhase.Drawing:
                         <p class="pt-bigclock"><PictClock Snapshot="s" /></p>
                         <p><span class="pt-chip big" style="background:@PictUi.CategoryColor(s.Category!.Value)">@PictCategories.Name(s.Category!.Value)</span></p>
-                        @if (s.AllPlay) { <p class="pt-allplay">ALL PLAY! First team to guess it wins.</p> }
+                        @if (s.AllPlay) { <p class="pt-allplay">ALL PLAY! Each team judges the other.</p> }
                         <p class="pt-status-big">@DrawerNames(s) @(s.Drawers.Count == 1 ? "is" : "are") drawing</p>
-                        @if (s.Paused) { <p class="pt-paused">PAUSED</p> }
                         break;
 
                     case PictPhase.Result:

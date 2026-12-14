@@ -7,7 +7,7 @@
 
 <PageTitle>Pictionary · @Code.ToUpperInvariant()</PageTitle>
 
-@* /pictionary/ABCD is a phone (a player or the emcee); /pictionary/ABCD/board is the TV, which never joins. *@
+@* /pictionary/ABCD is a phone (a player); /pictionary/ABCD/board is the TV, which never joins. *@
 
 @if (_game is null)
 {
@@ -25,10 +25,6 @@ else if (_boardMode)
 {
     <PictTvView Snapshot="_snapshot" />
 }
-else if (_seat.Role == Role.Emcee)
-{
-    <PictEmceeView Game="_game" Snapshot="_snapshot" Token="_token" />
-}
 else if (_seat is { Role: Role.Player, PlayerId: not null })
 {
     <PictPlayerView Game="_game" Snapshot="_snapshot" Token="_token" PlayerId="MyId" />
@@ -44,10 +40,6 @@ else
             <h2>Join the game</h2>
             <input class="text-input" placeholder="Your name" maxlength="@PictionaryGame.NameMaxLength" @bind="_name" @bind:event="oninput" @onkeydown="OnNameKey" />
             <button class="btn btn-start btn-wide" @onclick="JoinPlayerAsync">Join</button>
-            @if (!_snapshot.EmceeJoined)
-            {
-                <button class="btn btn-quiet btn-wide" @onclick="JoinEmceeAsync">I'm the emcee</button>
-            }
             @if (_error is not null) { <p class="error">@_error</p> }
         </section>
     </main>
@@ -112,8 +104,6 @@ else
     }
 
     private Task JoinPlayerAsync() => JoinAsync(_game!.JoinPlayer(_name));
-
-    private Task JoinEmceeAsync() => JoinAsync(_game!.JoinEmcee());
 
     private async Task OnNameKey(KeyboardEventArgs e)
     {

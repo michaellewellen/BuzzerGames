@@ -9,9 +9,6 @@ static class PictionaryWebChecks
     private static string Phone(PictTable t, string name) =>
         Render.Html<PictPlayerView>(new() { ["Game"] = t.Game, ["Snapshot"] = t.S, ["Token"] = t.Tokens[name], ["PlayerId"] = t.Game.GetSeat(t.Tokens[name]).PlayerId!.Value });
 
-    private static string Emcee(PictTable t) =>
-        Render.Html<PictEmceeView>(new() { ["Game"] = t.Game, ["Snapshot"] = t.S, ["Token"] = t.Emcee });
-
     public static void Run(Action<string, Action> run)
     {
         Console.WriteLine("Pictionary screens");
@@ -26,21 +23,39 @@ static class PictionaryWebChecks
             Check.True(Render.Has(html, "START") && Render.Has(html, "FINISH"), "start and finish");
         });
 
-        run("Pictionary: the word is on the drawer's phone and the emcee's, never on the TV or a guesser's phone", () =>
+        run("Pictionary: the word is on the drawer's phone and the judging team's, never on the TV or a teammate's phone", () =>
         {
             var t = new PictTable();
             t.PlayUntil(s => !s.AllPlay && s.Category == PictCategory.Object);
-            var mine = t.DrawerName(t.S.ActiveTeam);
+            var team = t.S.ActiveTeam;
+            var mine = t.DrawerName(team);
             Check.Ok(t.Game.Ready(t.Tokens[mine]));
             var word = t.Game.WordFor(t.Tokens[mine])!.Word;
             Check.Equal(PictPhase.Drawing, t.S.Phase, "drawing");
             Check.True(Render.Has(Phone(t, mine), word), "the drawer sees it");
-            Check.True(Render.Has(Emcee(t), word), "the emcee sees it");
             Check.True(!Render.Has(Tv(t), word), "not on the TV");
-            var guesser = t.Names.Values.First(n => n != mine && t.S.Players.First(p => p.Id == t.Game.GetSeat(t.Tokens[n]).PlayerId).Team == t.S.ActiveTeam);
+            string TeamOf(string n) => t.S.Players.First(p => p.Name == n).Team.ToString();
+            var guesser = t.Names.Values.First(n => n != mine && TeamOf(n) == team.ToString());
             Check.True(!Render.Has(Phone(t, guesser), word), "not on a teammate's phone");
-            var rival = t.Names.Values.First(n => t.S.Players.First(p => p.Id == t.Game.GetSeat(t.Tokens[n]).PlayerId).Team != t.S.ActiveTeam);
-            Check.True(!Render.Has(Phone(t, rival), word), "not on the other team's phone");
+            Check.True(!Render.Has(Phone(t, guesser), "got it!"), "a teammate has nothing to tap");
+            var judges = t.Names.Values.Where(n => TeamOf(n) != team.ToString()).ToList();
+            Check.True(judges.All(n => Render.Has(Phone(t, n), word) && Render.Has(Phone(t, n), "got it!")), "every judge sees the word and the button");
+        });
+
+        run("Pictionary: in an all play nobody but the drawers sees the word, and each team gets a button for the other", () =>
+        {
+            var t = new PictTable();
+            t.PlayUntil(s => s.AllPlay);
+            t.BothReady();
+            var word = t.Game.WordFor(t.DrawerToken(0))!.Word;
+            Check.True(!Render.Has(Tv(t), word), "not on the TV");
+            foreach (var n in t.Names.Values)
+            {
+                var html = Phone(t, n);
+                var isDrawer = t.S.Drawers.Any(d => t.Names[d.PlayerId] == n);
+                Check.Equal(isDrawer, Render.Has(html, word), $"{n}: only drawers see the word");
+                Check.True(Render.Has(html, "got it!"), $"{n}: every player has a button");
+            }
         });
 
         run("Pictionary: a roll shows on the TV and the lobby shows the teams", () =>
@@ -49,13 +64,13 @@ static class PictionaryWebChecks
             var lobby = Tv(t);
             Check.True(Render.Has(lobby, "Ann") && Render.Has(lobby, "Fay"), "players listed by team");
             Check.True(Render.Has(Phone(t, "Ann"), "Pick your team"), "phone offers teams");
-            Check.Ok(t.Game.Start(t.Emcee));
+            Check.Ok(t.Game.Start(t.Host));
             t.PlayUntil(s => s.Phase == PictPhase.Ready);
-            Check.Ok(t.Game.StartRound(t.Emcee));
-            Check.Ok(t.Game.Award(t.Emcee, t.S.ActiveTeam));
+            Check.Ok(t.Game.StartRound(t.Host));
+            t.Win(t.S.ActiveTeam);
             Check.Equal(PictPhase.Roll, t.S.Phase, "roll");
             Check.True(Render.Has(Tv(t), "is rolling the die"), "TV waits for the roll");
-            Check.Ok(t.Game.RollDie(t.Emcee));
+            Check.Ok(t.Game.RollDie(t.AnyOn(t.S.WinnerTeam)));
             Check.True(Render.Has(Tv(t), "square"), "TV announces the move");
         });
     }

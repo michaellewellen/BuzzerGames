@@ -1944,3 +1944,4 @@ body:has(.op-p), body:has(.op-e), body:has(.op-join) { background: linear-gradie
 .pt-win { color: var(--gold, #f5c542); font-size: 2.6rem; }
 .pt-qr { width: 15rem; margin: 0 auto; background: #fff; padding: .6rem; border-radius: .6rem; }
 @media (max-width: 70rem) { .pt-tv { grid-template-columns: 1fr; height: auto; } }
+.pt-quit { text-align: center; margin-top: 1rem; opacity: .8; }

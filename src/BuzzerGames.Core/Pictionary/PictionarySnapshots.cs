@@ -27,8 +27,6 @@ public sealed record PictSnapshot(
     string Code,
     PictPhase Phase,
     int Version,
-    bool EmceeJoined,
-    string? EmceeName,
     IReadOnlyList<PictPlayerInfo> Players,
     IReadOnlyList<PictTeamInfo> Teams,
     int ActiveTeam,
