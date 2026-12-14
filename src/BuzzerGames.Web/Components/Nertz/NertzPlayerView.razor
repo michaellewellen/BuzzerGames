@@ -2,7 +2,7 @@
     A player's phone. Their own layout: four work piles across the top, and underneath the Nertz pile (the one to empty), the cards turned over from
     the stream, and the stream itself. The middle piles are on the TV, not here.
 
-    How to play it: tap a card to pick it up, then tap the work pile to put it on. Double-tap a card to send it to the middle.
+    How to play it: drag a card (or a run) onto a work pile, or tap a card to pick it up and then tap the pile. Double-tap a card to send it to the middle.
     Tap the stream to turn over three more.
 *@
 @{
@@ -53,7 +53,7 @@
                     {
                         var pile = h.Work[p];
                         var pi = p;
-                        <div class="nz-col @(pile.Count == 0 ? "empty" : "")" style="--off:@Offset(pile.Count)" @onclick="() => TapPile(pi)">
+                        <div class="nz-col @(pile.Count == 0 ? "empty" : "")" data-pile="@pi" style="--off:@Offset(pile.Count)" @onclick="() => TapPile(pi)">
                             @if (pile.Count == 0)
                             {
                                 <div class="nz-slot"></div>
@@ -62,7 +62,7 @@
                             {
                                 var idx = i;
                                 var card = pile[i];
-                                <div class="nz-stack" @key="card.Id" @onclick="() => TapWork(pi, idx)" @onclick:stopPropagation="true">
+                                <div class="nz-stack" data-src="W:@pi:@idx:@card.Id" @key="card.Id" @onclick="() => TapWork(pi, idx)" @onclick:stopPropagation="true">
                                     <NertzCardView Card="card" Class="@(IsLifted(pi, idx) ? "sel" : "")" />
                                 </div>
                             }
@@ -76,7 +76,7 @@
                 }
 
                 <div class="nz-dock">
-                    <div class="nz-pilebox" @onclick="TapNertz">
+                    <div class="nz-pilebox" data-src="@(h.NertzTop is { } nt ? $"N:0:0:{nt.Id}" : null)" @onclick="TapNertz">
                         @if (h.NertzTop is { } top)
                         {
                             <NertzCardView Card="top" Class="@(IsLiftedZone(NertzZone.Nertz) ? "sel" : "")" />
@@ -96,7 +96,7 @@
                         </button>
                     </div>
 
-                    <div class="nz-pilebox" @onclick="TapWaste">
+                    <div class="nz-pilebox" data-src="@(h.WasteTop is { } wt ? $"S:0:0:{wt.Id}" : null)" @onclick="TapWaste">
                         @if (h.WasteTop is { } waste)
                         {
                             <NertzCardView Card="waste" Class="@(IsLiftedZone(NertzZone.Waste) ? "sel" : "")" />
@@ -192,12 +192,57 @@
     }
 </main>
 
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
 @code {
     [Parameter, EditorRequired] public NertzGame Game { get; set; } = default!;
     [Parameter, EditorRequired] public NertzSnapshot Snapshot { get; set; } = default!;
     [Parameter, EditorRequired] public NertzHand Hand { get; set; } = default!;
     [Parameter, EditorRequired] public Guid Token { get; set; }
     [Parameter, EditorRequired] public Guid PlayerId { get; set; }
+
+    private DotNetObjectReference<NertzPlayerView>? _self;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _self = DotNetObjectReference.Create(this);
+        try { await JS.InvokeVoidAsync("nertzDrag.init", _self); } catch (JSException) { } catch (InvalidOperationException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("nertzDrag.dispose"); } catch { }
+        _self?.Dispose();
+    }
+
+    /// <summary>A card (or run) was dragged from <paramref name="src"/> (kind:pile:index:cardId) and dropped on a work pile.</summary>
+    [JSInvokable]
+    public Task DragDrop(string src, int pile) => InvokeAsync(() =>
+    {
+        _selected = null;
+        if (Hand.Phase != NertzPhase.Playing) { Say("Wait for GO!"); StateHasChanged(); return; }
+        var parts = src.Split(':');
+        if (parts.Length != 4 || !int.TryParse(parts[1], out var from) || !int.TryParse(parts[2], out var index) || !int.TryParse(parts[3], out var id)) return;
+        NertzSource? source = null;
+        switch (parts[0])
+        {
+            case "W" when from is >= 0 and < NertzGame.WorkPiles && index >= 0 && index < Hand.Work[from].Count && Hand.Work[from][index].Id == id:
+                source = NertzSource.Work(from, index, Hand.Work[from][index]);
+                break;
+            case "N" when Hand.NertzTop is { } n && n.Id == id:
+                source = NertzSource.NertzTop(n);
+                break;
+            case "S" when Hand.WasteTop is { } w && w.Id == id:
+                source = NertzSource.WasteTop(w);
+                break;
+        }
+        if (source is null) { Say("That card has moved."); StateHasChanged(); return; }
+        var moved = Game.Move(Token, source.Value, pile);
+        if (!moved.Ok) Say(moved.Error);
+        StateHasChanged();
+    });
 
     private static readonly int[] Targets = [50, 100, 150, 200];
 

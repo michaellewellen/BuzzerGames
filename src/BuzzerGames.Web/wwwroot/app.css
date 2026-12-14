@@ -2056,3 +2056,9 @@ body:has(.op-p), body:has(.op-e), body:has(.op-join) { background: linear-gradie
 .nz-total { min-width: 3.6ch; text-align: right; font-weight: 800; }
 .nz-legend { margin: 0; font-size: .85rem; }
 @media (max-width: 70rem) { .tv.nz-tv { grid-template-columns: 1fr; height: auto; } }
+
+/* Nertz: dragging a card onto a work pile */
+.nz-card { touch-action: none; }
+.nz-stack.nz-dragging, .nz-pilebox.nz-dragging { opacity: .35; }
+.nz-ghost .nz-card { box-shadow: 0 .6rem 1.2rem rgba(0, 0, 0, .7), 0 0 0 2px #ffd60a; }
+.nz-col.drop { outline: 3px dashed #ffd60a; outline-offset: 4px; border-radius: .5rem; }
