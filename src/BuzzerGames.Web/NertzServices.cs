@@ -1,0 +1,59 @@
+using BuzzerGames.Core.Nertz;
+
+namespace BuzzerGames.Web;
+
+public static class NertzServices
+{
+    /// <summary>Registers Nertz. It needs no question bank or data folder: the only thing it keeps is the running games.</summary>
+    public static IServiceCollection AddNertz(this IServiceCollection services)
+    {
+        services.AddSingleton<NertzRoomManager>();
+        return services;
+    }
+}
+
+public static class NertzUi
+{
+    /// <summary>
+    /// One color for each of the 16 decks. The first twelve are the colors of the twelve decks in the box, in the order of the stripe on the lid;
+    /// the last four are extras for a crowded table.
+    /// </summary>
+    public static readonly string[] Colors =
+    [
+        "#1c1ca8", "#1f78e0", "#18c8de", "#0b7a55", "#46dd7f", "#ffd60a", "#ff8a00", "#d11a3a",
+        "#ff5a1f", "#ff9ecf", "#e61fd4", "#7a3ae0", "#f2f2f2", "#8b5a2b", "#9aa0a6", "#b6e000"
+    ];
+
+    public static readonly string[] ColorNames =
+    [
+        "Navy", "Blue", "Cyan", "Forest", "Green", "Yellow", "Orange", "Crimson",
+        "Flame", "Pink", "Magenta", "Purple", "White", "Brown", "Gray", "Lime"
+    ];
+
+    public static string Hex(int color) => Colors[((color % Colors.Length) + Colors.Length) % Colors.Length];
+
+    public static string ColorName(int color) => ColorNames[((color % ColorNames.Length) + ColorNames.Length) % ColorNames.Length];
+
+    /// <summary>
+    /// Where a card's picture lives: <c>wwwroot/cards/KD.png</c>, <c>10H.png</c>, <c>AS.png</c>... To use a different deck, replace those 52 files
+    /// (keep the names) and nothing else needs to change.
+    /// </summary>
+    public static string Image(NertzCard card) => $"/cards/{card.Code}.png";
+
+    public static string SuitGlyph(NertzSuit suit) => suit switch
+    {
+        NertzSuit.Spades => "♠",
+        NertzSuit.Hearts => "♥",
+        NertzSuit.Diamonds => "♦",
+        _ => "♣"
+    };
+
+    public static bool IsRed(NertzSuit suit) => suit is NertzSuit.Hearts or NertzSuit.Diamonds;
+
+    public static string RankText(int rank) => rank switch { 1 => "A", 11 => "J", 12 => "Q", 13 => "K", _ => rank.ToString() };
+
+    /// <summary>"+12", "-26", or "0".</summary>
+    public static string Signed(int n) => n > 0 ? $"+{n}" : n.ToString();
+
+    public static int Seconds(int ms) => (ms + 999) / 1000;
+}

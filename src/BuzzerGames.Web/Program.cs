@@ -70,6 +70,9 @@ builder.Services.AddOnePercent();
 // Pictionary keeps its word bank in the same data folder (a pictionary/ sub-folder).
 builder.Services.AddPictionary();
 
+// Nertz keeps nothing on disk: just the running games.
+builder.Services.AddNertz();
+
 var app = builder.Build();
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);

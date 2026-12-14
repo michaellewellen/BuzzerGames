@@ -1956,3 +1956,103 @@ body:has(.op-p), body:has(.op-e), body:has(.op-join) { background: linear-gradie
 .pt-card.compact { gap: .3rem; padding: .45rem; border-radius: 1.2rem; }
 .pt-card.compact .pt-card-row { padding: .15rem .7rem; font-size: .95rem; }
 .pt-card.compact .pt-card-letter { min-width: 1.6rem; font-size: .75rem; }
+
+/* ======================================================================================================================
+   Nertz. Everyone plays their own layout on a phone; the shared middle is on the TV.
+   A card is 260 x 379, so its height is 1.458 times its width.
+   ====================================================================================================================== */
+
+/* The card: a face-up card is its picture in a frame the color of its owner's deck; a face-down card is a lattice back in that color. */
+.nz-card { position: relative; width: 100%; aspect-ratio: 260 / 379; border-radius: 9% / 6%; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.nz-card.face { background: var(--c); padding: 3px; box-shadow: 0 2px 6px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .4); }
+.nz-card.face img { display: block; width: 100%; height: 100%; border-radius: 7% / 5%; pointer-events: none; -webkit-user-drag: none; }
+.nz-card.back {
+    background-color: #17171c;
+    background-image:
+        linear-gradient(45deg, transparent 44%, var(--c) 44%, var(--c) 56%, transparent 56%),
+        linear-gradient(-45deg, transparent 44%, var(--c) 44%, var(--c) 56%, transparent 56%);
+    background-size: 18px 18px;
+    border: 3px solid var(--c);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .5), inset 0 0 0 2px rgba(255, 255, 255, .55);
+}
+.nz-card.sel { transform: translateY(-.45rem); box-shadow: 0 0 0 3px #ffd60a, 0 .5rem 1rem rgba(0, 0, 0, .65); }
+
+.nz-chip { display: inline-block; flex: none; width: 1rem; height: 1rem; border-radius: 50%; background: var(--c); border: 2px solid #fff; vertical-align: -.1rem; }
+.nz-win { color: var(--gold); }
+.nz-nertz { color: #ff7a3c; letter-spacing: .06em; }
+.nz-tie { color: var(--gold); font-weight: 700; }
+.nz-neg, .nz-table-scores .neg, .nz-tv-scores .neg { color: #ff9a9a; }
+
+/* The big number that counts everyone in, and the GO! that follows it */
+.nz-overlay { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(5, 8, 46, .5); text-align: center; font-size: 1.4rem; font-weight: 700; }
+.nz-overlay p { margin: 0; }
+.nz-countnum { font-size: clamp(6rem, 22vw, 14rem); line-height: 1; font-weight: 900; color: var(--gold); text-shadow: 0 .3rem 1rem rgba(0, 0, 0, .6); }
+.nz-goflash { position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; font-size: clamp(5rem, 20vw, 14rem); font-weight: 900; color: #3ddc84; text-shadow: 0 .3rem 1rem rgba(0, 0, 0, .6); pointer-events: none; animation: nz-go 1s ease-out forwards; }
+@keyframes nz-go { 0% { opacity: 1; transform: scale(.6); } 35% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; transform: scale(1.6); } }
+
+/* The phone */
+.nz-phone { --cw: calc((min(100vw, 34rem) - 2.2rem) / 4); max-width: 34rem; margin: 0 auto; padding: .5rem 1rem 1rem; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; overscroll-behavior: contain; -webkit-tap-highlight-color: transparent; }
+.nz-bar { display: flex; align-items: center; gap: .6rem; padding: .4rem .7rem; border-radius: .6rem; background: rgba(255, 255, 255, .08); border-bottom: 4px solid var(--c); font-size: .85rem; }
+.nz-bar-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.05rem; }
+.nz-bar-stat { opacity: .85; white-space: nowrap; }
+.nz-table { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: .6rem; padding-top: .7rem; }
+.nz-work { display: grid; grid-template-columns: repeat(4, var(--cw)); justify-content: space-between; align-items: start; }
+.nz-col { width: var(--cw); min-height: calc(var(--cw) * 1.458); cursor: pointer; }
+.nz-col .nz-stack + .nz-stack { margin-top: calc(var(--cw) * (var(--off) - 1.458)); }
+.nz-stack { position: relative; cursor: pointer; }
+.nz-slot { width: 100%; aspect-ratio: 260 / 379; border: 2px dashed rgba(255, 255, 255, .3); border-radius: 9% / 6%; display: flex; align-items: center; justify-content: center; font-size: 2rem; opacity: .6; }
+.nz-slot.again { border-style: solid; font-size: 2.4rem; opacity: .9; }
+.nz-dock { display: grid; grid-template-columns: repeat(4, var(--cw)); justify-content: space-between; align-items: start; padding-bottom: .4rem; }
+.nz-pilebox { position: relative; cursor: pointer; text-align: center; }
+.nz-label { display: block; margin-top: .25rem; font-size: .6rem; letter-spacing: .12em; opacity: .65; }
+.nz-badge { position: absolute; top: -.45rem; right: -.35rem; z-index: 2; min-width: 1.6rem; padding: 0 .35rem; border-radius: 999px; background: #000; border: 2px solid #fff; font-size: .85rem; font-weight: 800; line-height: 1.35rem; }
+.nz-stuck { display: flex; align-items: center; justify-content: center; height: calc(var(--cw) * 1.458); text-align: center; }
+.nz-stuck .btn { padding: .35rem .3rem; font-size: .75rem; line-height: 1.1; }
+.nz-toast { position: absolute; left: 50%; bottom: calc(var(--cw) * 1.458 + 2.6rem); transform: translateX(-50%); z-index: 5; width: max-content; max-width: 92%; margin: 0; padding: .4rem .9rem; border-radius: 999px; background: #b3261e; color: #fff; font-size: .9rem; font-weight: 700; text-align: center; box-shadow: 0 .3rem .8rem rgba(0, 0, 0, .5); }
+.nz-lobby .nz-players, .nz-players { list-style: none; margin: .6rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem 1rem; justify-content: center; }
+.nz-targets { justify-content: center; }
+.nz-results { margin-top: .8rem; }
+.nz-table-scores { width: 100%; border-collapse: collapse; margin: .8rem 0; font-size: .95rem; }
+.nz-table-scores th { font-size: .7rem; letter-spacing: .08em; opacity: .65; font-weight: 600; }
+.nz-table-scores th, .nz-table-scores td { padding: .35rem .3rem; text-align: right; }
+.nz-table-scores th:first-child, .nz-table-scores td:first-child { text-align: left; }
+.nz-table-scores tr.me { background: rgba(255, 211, 90, .18); }
+.nz-who { display: flex; align-items: center; gap: .5rem; }
+
+/* The TV */
+.tv.nz-tv { display: grid; grid-template-columns: minmax(0, 1fr) 26rem; gap: 1.2rem; padding: 1.2rem; background: radial-gradient(ellipse at center, #14503b 0%, #082a1f 85%); }
+.nz-tv-table { position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.nz-middle { width: 100%; display: flex; flex-direction: column; gap: 1.4vh; }
+.nz-suitrow { --w: min(calc((100vw - 26rem - 10rem) / var(--cols) - .8rem), calc((100vh - 4rem) / 4 / 1.458 - 1.8vh)); display: flex; align-items: center; gap: 1rem; }
+.nz-suitmark { flex: none; width: 3.2rem; text-align: center; font-size: calc(var(--w) * .55); line-height: 1; color: #eef3f1; opacity: .85; }
+.nz-suitrow.red .nz-suitmark { color: #ff8b8b; }
+.nz-piles { display: flex; align-items: center; gap: .8rem; min-height: calc(var(--w) * 1.458); }
+.nz-pile { position: relative; flex: none; width: var(--w); }
+.nz-pile.done .nz-card { box-shadow: 0 0 0 3px var(--gold), 0 0 1.4rem var(--gold); }
+.nz-pilecount { position: absolute; right: -.35rem; bottom: -.35rem; min-width: 1.5rem; padding: 0 .3rem; border-radius: 999px; background: #000; border: 2px solid #fff; font-size: .8rem; font-weight: 800; text-align: center; line-height: 1.2rem; }
+.nz-pop { animation: nz-pop .35s ease-out; }
+@keyframes nz-pop { from { transform: scale(1.25) translateY(-.5rem); filter: brightness(1.7); } to { transform: none; filter: none; } }
+.nz-empty { font-size: 1.15rem; font-style: italic; opacity: .45; }
+.nz-tv-lobby { text-align: center; }
+.nz-title { margin: 0; font-size: 6rem; letter-spacing: .2em; color: var(--gold); }
+.nz-qr { width: 18rem; margin: 1rem auto; padding: .7rem; background: #fff; border-radius: .7rem; }
+.nz-join { font-size: 2rem; margin: .5rem 0; }
+.nz-tv-results { width: min(100%, 62rem); text-align: center; }
+.nz-tv-results h1 { margin: 0 0 .4rem; font-size: clamp(2.2rem, 7vh, 4.5rem); }
+.nz-tv-scores { width: 100%; margin: 1rem 0; border-collapse: collapse; font-size: clamp(1rem, 3.2vh, 2rem); }
+.nz-tv-scores th { font-size: .55em; letter-spacing: .1em; opacity: .65; font-weight: 600; }
+.nz-tv-scores th, .nz-tv-scores td { padding: .25em .6em; text-align: right; }
+.nz-tv-scores th:first-child, .nz-tv-scores td:first-child { text-align: left; }
+.nz-tv-scores tr.top { background: rgba(255, 211, 90, .2); }
+.nz-tv-side { display: flex; flex-direction: column; gap: .6rem; min-height: 0; }
+.nz-tv-head { display: flex; justify-content: space-between; align-items: baseline; }
+.nz-tv-head h1 { margin: 0; font-size: 2rem; letter-spacing: .12em; color: var(--gold); }
+.nz-board { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .35rem; }
+.nz-boardrow { flex: 1 1 0; min-height: 0; max-height: 4.4rem; display: flex; align-items: center; gap: .7rem; padding: 0 .8rem; border-radius: .6rem; background: rgba(0, 0, 0, .38); font-size: clamp(.9rem, calc(62vh / var(--n) * .42), 1.7rem); }
+.nz-boardrow.stuck { opacity: .55; }
+.nz-boardname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.nz-left { min-width: 2.2ch; text-align: center; font-size: 1.5em; font-weight: 900; color: #ffd60a; }
+.nz-plus { min-width: 3ch; text-align: right; color: #7dffb2; }
+.nz-total { min-width: 3.6ch; text-align: right; font-weight: 800; }
+.nz-legend { margin: 0; font-size: .85rem; }
+@media (max-width: 70rem) { .tv.nz-tv { grid-template-columns: 1fr; height: auto; } }

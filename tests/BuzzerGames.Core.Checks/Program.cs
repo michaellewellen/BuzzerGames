@@ -600,6 +600,7 @@ FeudChecks.Run(Run);
 AmericaSaysChecks.Run(Run);
 OnePercentChecks.Run(Run);
 PictionaryChecks.Run(Run);
+NertzChecks.Run(Run);
 
 Console.WriteLine();
 Console.WriteLine($"{passed} passed, {failed} failed");

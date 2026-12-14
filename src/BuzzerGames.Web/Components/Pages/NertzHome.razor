@@ -1,0 +1,42 @@
+@page "/nertz"
+@inject NertzRoomManager Rooms
+@inject NavigationManager Navigation
+
+<PageTitle>Nertz</PageTitle>
+
+<main class="card center jeopardy-home">
+    <h1>Nertz</h1>
+    <p class="muted">Everybody plays solitaire at once, from their own deck, onto piles in the middle that everybody shares. First to empty their Nertz pile ends the round. Create the game on the TV: it shows the middle and a QR code, and everyone joins on their phone. Up to 16 players, and there is no emcee.</p>
+
+    <button class="btn btn-start" @onclick="CreateGame">Create a new game</button>
+
+    <hr />
+
+    <h2>Have a room code?</h2>
+    <div class="button-row">
+        <input class="text-input code-input" placeholder="ABCD" maxlength="4" @bind="_code" @bind:event="oninput" @onkeydown="OnKeyDown" />
+        <button class="btn" @onclick="JoinGame">Go</button>
+    </div>
+    @if (_error is not null) { <p class="error">@_error</p> }
+
+    <a class="back-link" href="/">All games</a>
+</main>
+
+@code {
+    private string _code = "";
+    private string? _error;
+
+    private void CreateGame() => Navigation.NavigateTo($"/nertz/{Rooms.Create().Code}/board");
+
+    private void JoinGame()
+    {
+        var game = Rooms.Find(_code);
+        if (game is null) { _error = "We couldn't find a game with that code."; return; }
+        Navigation.NavigateTo($"/nertz/{game.Code}");
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") JoinGame();
+    }
+}

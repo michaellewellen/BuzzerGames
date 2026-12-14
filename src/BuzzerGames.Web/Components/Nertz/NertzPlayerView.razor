@@ -1,0 +1,323 @@
+@*
+    A player's phone. Their own layout: four work piles across the top, and underneath the Nertz pile (the one to empty), the cards turned over from
+    the stream, and the stream itself. The middle piles are on the TV, not here.
+
+    How to play it: tap a card to pick it up, then tap the work pile to put it on. Double-tap a card to send it to the middle.
+    Tap the stream to turn over three more.
+*@
+@{
+    var s = Snapshot;
+    var h = Hand;
+    var mine = s.Player(PlayerId);
+}
+
+<main class="nz-phone" style="--c:@NertzUi.Hex(h.Color)">
+    <header class="nz-bar">
+        <i class="nz-chip"></i>
+        <b class="nz-bar-name">@h.Name</b>
+        <span class="nz-bar-stat">Round <b>@s.Round</b></span>
+        <span class="nz-bar-stat">Played <b>@h.Played</b></span>
+        <span class="nz-bar-stat">Score <b>@h.Score</b></span>
+    </header>
+
+    @switch (s.Phase)
+    {
+        case NertzPhase.Lobby:
+            <section class="card center nz-lobby">
+                <h2>You're in!</h2>
+                <p>Your cards are <b class="nz-colorname" style="color:@NertzUi.Hex(h.Color)">@NertzUi.ColorName(h.Color)</b>.</p>
+                <ul class="nz-players">
+                    @foreach (var p in s.Players)
+                    {
+                        <li @key="p.Id"><i class="nz-chip" style="--c:@NertzUi.Hex(p.Color)"></i> @p.Name</li>
+                    }
+                </ul>
+                <p class="muted">Play to</p>
+                <div class="button-row nz-targets">
+                    @foreach (var t in Targets)
+                    {
+                        <button class="btn @(s.TargetScore == t ? "" : "btn-quiet")" @onclick="() => SetTarget(t)">@t</button>
+                    }
+                </div>
+                <button class="btn btn-start btn-wide" @onclick="Start">Deal the cards</button>
+                <p class="muted">Anyone can deal. Two or more is more fun, but one is fine for practice.</p>
+                @if (_message is not null) { <p class="error">@_message</p> }
+            </section>
+            break;
+
+        case NertzPhase.Countdown:
+        case NertzPhase.Playing:
+            <section class="nz-table @(s.Phase == NertzPhase.Countdown ? "locked" : "")">
+                <div class="nz-work">
+                    @for (var p = 0; p < NertzGame.WorkPiles; p++)
+                    {
+                        var pile = h.Work[p];
+                        var pi = p;
+                        <div class="nz-col @(pile.Count == 0 ? "empty" : "")" style="--off:@Offset(pile.Count)" @onclick="() => TapPile(pi)">
+                            @if (pile.Count == 0)
+                            {
+                                <div class="nz-slot"></div>
+                            }
+                            @for (var i = 0; i < pile.Count; i++)
+                            {
+                                var idx = i;
+                                var card = pile[i];
+                                <div class="nz-stack" @key="card.Id" @onclick="() => TapWork(pi, idx)" @onclick:stopPropagation="true">
+                                    <NertzCardView Card="card" Class="@(IsLifted(pi, idx) ? "sel" : "")" />
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+
+                @if (_message is not null)
+                {
+                    <p class="nz-toast">@_message</p>
+                }
+
+                <div class="nz-dock">
+                    <div class="nz-pilebox" @onclick="TapNertz">
+                        @if (h.NertzTop is { } top)
+                        {
+                            <NertzCardView Card="top" Class="@(IsLiftedZone(NertzZone.Nertz) ? "sel" : "")" />
+                            <span class="nz-badge">@h.NertzCount</span>
+                        }
+                        else
+                        {
+                            <div class="nz-slot"></div>
+                        }
+                        <span class="nz-label">NERTZ</span>
+                    </div>
+
+                    <div class="nz-stuck">
+                        <button class="btn btn-small @(h.Stuck ? "" : "btn-quiet")" @onclick="ToggleStuck">
+                            @(h.Stuck ? "Stuck ✓" : "We're stuck")
+                            @if (s.StuckVotes > 0) { <small>@s.StuckVotes of @s.StuckNeeded</small> }
+                        </button>
+                    </div>
+
+                    <div class="nz-pilebox" @onclick="TapWaste">
+                        @if (h.WasteTop is { } waste)
+                        {
+                            <NertzCardView Card="waste" Class="@(IsLiftedZone(NertzZone.Waste) ? "sel" : "")" />
+                        }
+                        else
+                        {
+                            <div class="nz-slot"></div>
+                        }
+                        <span class="nz-label">TURNED</span>
+                    </div>
+
+                    <div class="nz-pilebox" @onclick="Flip">
+                        @if (h.StockCount > 0)
+                        {
+                            <NertzCardView FaceDown="true" Color="h.Color" />
+                            <span class="nz-badge">@h.StockCount</span>
+                        }
+                        else if (h.WasteCount > 0)
+                        {
+                            <div class="nz-slot again">↻</div>
+                        }
+                        else
+                        {
+                            <div class="nz-slot"></div>
+                        }
+                        <span class="nz-label">STREAM</span>
+                    </div>
+                </div>
+
+                @if (s.Phase == NertzPhase.Countdown)
+                {
+                    <div class="nz-overlay">
+                        <p>Get ready</p>
+                        <div class="nz-countnum" data-clock-end="@h.Round" data-clock-ms="@h.GoInMs">@NertzUi.Seconds(h.GoInMs)</div>
+                    </div>
+                }
+                else
+                {
+                    <div class="nz-goflash" @key="h.Round">GO!</div>
+                }
+            </section>
+            break;
+
+        case NertzPhase.RoundOver:
+        case NertzPhase.GameOver:
+            <section class="card center nz-results">
+                @if (s.Phase == NertzPhase.GameOver)
+                {
+                    <h2 class="nz-win">🏆 @(s.Player(s.Winners.FirstOrDefault())?.Name ?? "Somebody") wins!</h2>
+                }
+                else if (s.Caller is { } caller)
+                {
+                    <h2>@(s.Player(caller)?.Name) called NERTZ!</h2>
+                }
+                else
+                {
+                    <h2>The table was stuck</h2>
+                }
+                @if (s.TieAtTheTop)
+                {
+                    <p class="nz-tie">Level at the top. One more round decides it.</p>
+                }
+                <table class="nz-table-scores">
+                    <thead><tr><th></th><th>Played</th><th>Left</th><th>Round</th><th>Total</th></tr></thead>
+                    <tbody>
+                        @foreach (var line in s.Result)
+                        {
+                            var who = s.Player(line.PlayerId);
+                            <tr class="@(line.PlayerId == PlayerId ? "me" : "")" @key="line.PlayerId">
+                                <td class="nz-who"><i class="nz-chip" style="--c:@NertzUi.Hex(who?.Color ?? 0)"></i> @who?.Name</td>
+                                <td>@line.Played</td>
+                                <td>@line.NertzLeft</td>
+                                <td class="@(line.Points < 0 ? "neg" : "")">@NertzUi.Signed(line.Points)</td>
+                                <td><b>@line.Total</b></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <p class="muted">Each card in the middle is +1. Each card left in your Nertz pile is -2.</p>
+                @if (s.Phase == NertzPhase.RoundOver)
+                {
+                    <button class="btn btn-start btn-wide" @onclick="NextRound">Deal the next round</button>
+                    <p class="muted">Anyone can deal. New players can join now, before the deal.</p>
+                }
+                else
+                {
+                    <button class="btn btn-start btn-wide" @onclick="PlayAgain">Play again</button>
+                    <button class="btn btn-quiet btn-wide" @onclick="BackToLobby">Back to the lobby</button>
+                }
+                @if (_message is not null) { <p class="error">@_message</p> }
+            </section>
+            break;
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public NertzGame Game { get; set; } = default!;
+    [Parameter, EditorRequired] public NertzSnapshot Snapshot { get; set; } = default!;
+    [Parameter, EditorRequired] public NertzHand Hand { get; set; } = default!;
+    [Parameter, EditorRequired] public Guid Token { get; set; }
+    [Parameter, EditorRequired] public Guid PlayerId { get; set; }
+
+    private static readonly int[] Targets = [50, 100, 150, 200];
+
+    private NertzSource? _selected;
+    private int _lastTap = -1;
+    private DateTime _lastTapAt;
+    private string? _message;
+    private int _messageId;
+
+    /// <summary>How far each card in a pile of this size is moved down from the one above (as a fraction of the card's width), so long runs still fit.</summary>
+    private static string Offset(int count) => (count switch { <= 6 => 0.42, <= 9 => 0.36, <= 12 => 0.30, _ => 0.25 }).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>A picked-up run is lifted from the card that was tapped down to the end of its pile (if that card is still where it was).</summary>
+    private bool IsLifted(int pile, int index)
+    {
+        if (_selected is not { Zone: NertzZone.Work } sel || sel.Pile != pile || index < sel.Index) return false;
+        var cards = Hand.Work[pile];
+        return sel.Index < cards.Count && cards[sel.Index].Id == sel.CardId;
+    }
+
+    private bool IsLiftedZone(NertzZone zone) =>
+        _selected is { } sel && sel.Zone == zone &&
+        ((zone == NertzZone.Nertz && Hand.NertzTop?.Id == sel.CardId) || (zone == NertzZone.Waste && Hand.WasteTop?.Id == sel.CardId));
+
+    private void Say(string? text)
+    {
+        _message = text;
+        var id = ++_messageId;
+        _ = Task.Delay(2200).ContinueWith(_ => InvokeAsync(() =>
+        {
+            if (id != _messageId) return;
+            _message = null;
+            StateHasChanged();
+        }));
+    }
+
+    private void TapWork(int pile, int index)
+    {
+        var card = Hand.Work[pile][index];
+        Tap(card, NertzSource.Work(pile, index, card), pile);
+    }
+
+    private void TapNertz()
+    {
+        if (Hand.NertzTop is { } card) Tap(card, NertzSource.NertzTop(card), -1);
+    }
+
+    private void TapWaste()
+    {
+        if (Hand.WasteTop is { } card) Tap(card, NertzSource.WasteTop(card), -1);
+    }
+
+    /// <summary>
+    /// One tap on a card. Twice on the same card in quick succession sends it to the middle. Otherwise the first tap picks a card up, and a tap
+    /// on a work pile puts it down there (tapping the same card again just puts it back).
+    /// </summary>
+    private void Tap(NertzCard card, NertzSource src, int workPile)
+    {
+        if (Hand.Phase != NertzPhase.Playing) { Say("Wait for GO!"); return; }
+
+        var now = DateTime.UtcNow;
+        if (_lastTap == card.Id && (now - _lastTapAt).TotalMilliseconds < 450)
+        {
+            _lastTap = -1;
+            _selected = null;
+            var played = Game.PlayToCenter(Token, src);
+            if (!played.Ok) Say(played.Error);
+            return;
+        }
+        _lastTap = card.Id;
+        _lastTapAt = now;
+
+        if (_selected is { } sel)
+        {
+            if (sel.CardId == card.Id) { _selected = null; return; }
+            if (workPile >= 0)
+            {
+                var moved = Game.Move(Token, sel, workPile);
+                if (moved.Ok) { _selected = null; return; }
+                Say(moved.Error);
+            }
+        }
+        _selected = src;
+    }
+
+    private void TapPile(int pile)
+    {
+        if (_selected is not { } sel) return;
+        var moved = Game.Move(Token, sel, pile);
+        if (moved.Ok) _selected = null;
+        else Say(moved.Error);
+    }
+
+    private void Flip()
+    {
+        _selected = null;
+        if (Hand.Phase != NertzPhase.Playing) { Say("Wait for GO!"); return; }
+        var r = Game.Flip(Token);
+        if (!r.Ok) Say(r.Error);
+    }
+
+    private void ToggleStuck()
+    {
+        var r = Game.SetStuck(Token, !Hand.Stuck);
+        if (!r.Ok) Say(r.Error);
+    }
+
+    private void SetTarget(int target) => Report(Game.SetTargetScore(Token, target));
+
+    private void Start() => Report(Game.Start(Token));
+
+    private void NextRound() => Report(Game.NextRound(Token));
+
+    private void PlayAgain() => Report(Game.PlayAgain(Token));
+
+    private void BackToLobby() => Report(Game.BackToLobby(Token));
+
+    private void Report(BuzzerGames.Core.Jeopardy.Result result)
+    {
+        _selected = null;
+        if (!result.Ok) Say(result.Error);
+    }
+}

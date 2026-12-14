@@ -29,6 +29,7 @@
     <Compile Include="..\BuzzerGames.Core.Checks\AmericaSaysChecks.cs" Link="AmericaSaysChecks.cs" />
     <Compile Include="..\BuzzerGames.Core.Checks\OnePercentChecks.cs" Link="OnePercentChecks.cs" />
     <Compile Include="..\BuzzerGames.Core.Checks\PictionaryChecks.cs" Link="PictionaryChecks.cs" />
+    <Compile Include="..\BuzzerGames.Core.Checks\NertzChecks.cs" Link="NertzChecks.cs" />
   </ItemGroup>
 
 </Project>

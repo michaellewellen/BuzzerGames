@@ -25,5 +25,6 @@ public static class GameCatalog
         new("America Says", "/america-says", "Seven answers, first letters only. Beat the clock, steal what they miss, then play for $15,000.", IsPlayable: true, Logo: "america-says.png", Fit: "contain", Backdrop: "radial-gradient(circle at 50% 55%, #b455f5, #2b1a8c 75%)"),
         new("The 1% Club", "/one-percent", "Everyone plays. Fifteen brain teasers, from ones 90% get to one that only 1% do.", IsPlayable: true, Logo: "one-percent.jpg"),
         new("Pictionary", "/pictionary", "Two teams race round the board. Draw on your phone, your team guesses, and the other team judges. Roll to move.", IsPlayable: true, Logo: "pictionary.jpg", Fit: "contain", Backdrop: "#f2c418"),
+        new("Nertz", "/nertz", "Everybody plays solitaire at once onto shared piles in the middle. Race to empty your Nertz pile. No emcee.", IsPlayable: true, Logo: "nertz.png"),
     ];
 }

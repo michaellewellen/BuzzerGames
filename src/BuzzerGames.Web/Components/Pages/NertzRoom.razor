@@ -1,0 +1,153 @@
+@page "/nertz/{Code}"
+@page "/nertz/{Code}/board"
+@implements IDisposable
+@inject NertzRoomManager Rooms
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+<PageTitle>Nertz · @Code.ToUpperInvariant()</PageTitle>
+
+@* /nertz/ABCD is a phone (a player); /nertz/ABCD/board is the TV, which never joins. *@
+
+@if (_game is null)
+{
+    <main class="card center">
+        <h1>Game not found</h1>
+        <p>There's no game with the code <strong>@Code.ToUpperInvariant()</strong>. It may have ended, or the server may have restarted.</p>
+        <a class="btn" href="/nertz">Start or join a game</a>
+    </main>
+}
+else if (!_ready)
+{
+    <main class="card center"><p class="muted">Connecting…</p></main>
+}
+else if (_boardMode)
+{
+    <NertzTvView Snapshot="_snapshot" />
+}
+else if (_hand is not null)
+{
+    <NertzPlayerView Game="_game" Snapshot="_snapshot" Hand="_hand" Token="_token" PlayerId="MyId" />
+}
+else
+{
+    <main class="lobby op-join">
+        <header class="lobby-header">
+            <h1 class="logo">NERTZ</h1>
+            <p class="room-line">Room <span class="room-code">@_snapshot.Code</span></p>
+        </header>
+        <section class="card">
+            <h2>Join the game</h2>
+            <input class="text-input" placeholder="Your name" maxlength="@NertzGame.NameMaxLength" @bind="_name" @bind:event="oninput" @onkeydown="OnNameKey" />
+            <button class="btn btn-start btn-wide" @onclick="JoinPlayerAsync">Join</button>
+            @if (_error is not null) { <p class="error">@_error</p> }
+            @if (_snapshot.Phase is not (NertzPhase.Lobby or NertzPhase.RoundOver))
+            {
+                <p class="muted">A round is being played. You can join between rounds.</p>
+            }
+        </section>
+    </main>
+}
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "seat")] public string? SeatName { get; set; }
+
+    private NertzGame? _game;
+    private NertzSnapshot _snapshot = default!;
+    private NertzHand? _hand;
+    private Guid _token;
+    private bool _ready;
+    private bool _boardMode;
+    private string _name = "";
+    private string? _error;
+    private int _tvPending;   // 1 while a redraw of the big screen is already waiting
+
+    // ?seat=2 is a testing aid: it gives a browser tab its own seat, so one computer can be several players.
+    private string StorageKey => $"bg.nertz.{Code.ToUpperInvariant()}{(string.IsNullOrEmpty(SeatName) ? "" : "." + SeatName)}";
+
+    private Guid _myId;
+    private Guid MyId => _myId;
+
+    protected override void OnInitialized()
+    {
+        _boardMode = new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/').EndsWith("/board", StringComparison.OrdinalIgnoreCase);
+        _game = Rooms.Find(Code);
+        if (_game is null) return;
+        _snapshot = _game.Snapshot();
+        _game.Changed += OnChanged;
+        if (_boardMode) _game.TableChanged += OnTableChanged;
+        else _game.HandChanged += OnHandChanged;
+        if (_boardMode) _ready = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_game is null || _boardMode || !firstRender) return;
+        var saved = await JS.InvokeAsync<string?>("bg.getItem", StorageKey);
+        if (Guid.TryParse(saved, out var token))
+        {
+            _token = token;
+            _hand = _game.Hand(token);
+            _myId = _game.GetSeat(token).PlayerId ?? Guid.Empty;
+        }
+        _ready = true;
+        StateHasChanged();
+    }
+
+    // The phase or the roster changed: everything redraws.
+    private void OnChanged() => _ = InvokeAsync(() =>
+    {
+        _snapshot = _game!.Snapshot();
+        if (_token != Guid.Empty) _hand = _game.Hand(_token);
+        StateHasChanged();
+    });
+
+    // The middle moved. On the big screen this can happen many times a second, so redraws are gathered into one every ~80 ms.
+    private void OnTableChanged()
+    {
+        if (Interlocked.Exchange(ref _tvPending, 1) == 1) return;
+        _ = Task.Delay(80).ContinueWith(_ => InvokeAsync(() =>
+        {
+            Interlocked.Exchange(ref _tvPending, 0);
+            _snapshot = _game!.Snapshot();
+            StateHasChanged();
+        }));
+    }
+
+    // Only this player's own layout changed.
+    private void OnHandChanged(Guid playerId)
+    {
+        if (playerId != MyId) return;
+        _ = InvokeAsync(() =>
+        {
+            _hand = _game!.Hand(_token);
+            StateHasChanged();
+        });
+    }
+
+    private async Task JoinPlayerAsync()
+    {
+        var result = _game!.JoinPlayer(_name);
+        _error = result.Error;
+        if (!result.Ok) return;
+        _token = result.Token;
+        _myId = _game.GetSeat(_token).PlayerId ?? Guid.Empty;
+        _hand = _game.Hand(_token);
+        _snapshot = _game.Snapshot();
+        await JS.InvokeVoidAsync("bg.setItem", StorageKey, _token.ToString());
+    }
+
+    private async Task OnNameKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await JoinPlayerAsync();
+    }
+
+    public void Dispose()
+    {
+        if (_game is null) return;
+        _game.Changed -= OnChanged;
+        _game.TableChanged -= OnTableChanged;
+        _game.HandChanged -= OnHandChanged;
+    }
+}

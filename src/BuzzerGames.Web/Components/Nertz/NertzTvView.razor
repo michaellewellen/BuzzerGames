@@ -1,0 +1,161 @@
+@inject IJSRuntime JS
+
+@*
+    The big screen. The middle is the whole game here: every pile anyone has started, in four rows by suit, each top card framed in the
+    color of the deck it came from. Down the side is who is closest to going out. It never shows anybody's own cards.
+*@
+@{
+    var s = Snapshot;
+    var rows = Enum.GetValues<NertzSuit>().Select(suit => (Suit: suit, Piles: s.Piles.Where(p => p.Suit == suit).OrderBy(p => p.Id).ToList())).ToList();
+    var cols = Math.Max(6, rows.Max(r => r.Piles.Count));
+}
+
+<main class="tv nz-tv">
+    <section class="nz-tv-table" style="--cols:@cols">
+        @switch (s.Phase)
+        {
+            case NertzPhase.Lobby:
+                <div class="nz-tv-lobby">
+                    <h1 class="nz-title">NERTZ</h1>
+                    <div id="qr-@s.Code" class="qr nz-qr"></div>
+                    <p class="nz-join">Scan to join · room <b>@s.Code</b></p>
+                    <p class="muted">@_joinUrl</p>
+                    <p class="muted">Play to @s.TargetScore. Anyone can deal the cards from their phone.</p>
+                </div>
+                break;
+
+            case NertzPhase.RoundOver:
+            case NertzPhase.GameOver:
+                <div class="nz-tv-results">
+                    @if (s.Phase == NertzPhase.GameOver)
+                    {
+                        <h1 class="nz-win">🏆 @(s.Player(s.Winners.FirstOrDefault())?.Name ?? "Somebody") wins!</h1>
+                    }
+                    else if (s.Caller is { } caller)
+                    {
+                        <h1>@(s.Player(caller)?.Name) called <span class="nz-nertz">NERTZ!</span></h1>
+                    }
+                    else
+                    {
+                        <h1>The table is stuck</h1>
+                    }
+                    <p class="muted">Round @s.Round · each card in the middle is +1, each card left in a Nertz pile is -2 · playing to @s.TargetScore</p>
+                    @if (s.TieAtTheTop)
+                    {
+                        <p class="nz-tie">Level at the top. One more round decides it.</p>
+                    }
+                    <table class="nz-tv-scores">
+                        <thead><tr><th></th><th>Played</th><th>Left</th><th>Round</th><th>Total</th></tr></thead>
+                        <tbody>
+                            @foreach (var line in s.Result)
+                            {
+                                var who = s.Player(line.PlayerId);
+                                <tr @key="line.PlayerId" class="@(s.Winners.Contains(line.PlayerId) ? "top" : "")">
+                                    <td class="nz-who"><i class="nz-chip" style="--c:@NertzUi.Hex(who?.Color ?? 0)"></i> @who?.Name</td>
+                                    <td>@line.Played</td>
+                                    <td>@line.NertzLeft</td>
+                                    <td class="@(line.Points < 0 ? "neg" : "")">@NertzUi.Signed(line.Points)</td>
+                                    <td><b>@line.Total</b></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <p class="muted">@(s.Phase == NertzPhase.GameOver ? "Anyone can start a new game from their phone." : "Anyone can deal the next round from their phone. New players can join now.")</p>
+                </div>
+                break;
+
+            default:
+                <div class="nz-middle">
+                    @foreach (var (suit, piles) in rows)
+                    {
+                        <div class="nz-suitrow @(NertzUi.IsRed(suit) ? "red" : "")">
+                            <span class="nz-suitmark">@NertzUi.SuitGlyph(suit)</span>
+                            <div class="nz-piles">
+                                @foreach (var pile in piles)
+                                {
+                                    <div class="nz-pile @(pile.Complete ? "done" : "")" @key="pile.Id">
+                                        <div @key="@($"{pile.Id}:{pile.Count}")" class="nz-pop">
+                                            <NertzCardView Card="@(new NertzCard(pile.TopOwner, pile.Suit, pile.Top))" />
+                                        </div>
+                                        <span class="nz-pilecount">@pile.Count</span>
+                                    </div>
+                                }
+                                @if (piles.Count == 0)
+                                {
+                                    <span class="nz-empty muted">no @(suit.ToString().ToLowerInvariant()) yet</span>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+                @if (s.Phase == NertzPhase.Countdown)
+                {
+                    <div class="nz-overlay">
+                        <p>Round @s.Round · get ready</p>
+                        <div class="nz-countnum" data-clock-end="@s.Round" data-clock-ms="@s.GoInMs">@NertzUi.Seconds(s.GoInMs)</div>
+                    </div>
+                }
+                else
+                {
+                    <div class="nz-goflash" @key="s.Round">GO!</div>
+                }
+                break;
+        }
+    </section>
+
+    <aside class="nz-tv-side">
+        <header class="nz-tv-head">
+            <h1>NERTZ</h1>
+            <span>Room <b>@s.Code</b></span>
+        </header>
+
+        @{
+            var ordered = s.Phase is NertzPhase.Playing or NertzPhase.Countdown
+                ? s.Players.OrderBy(p => p.NertzLeft).ThenByDescending(p => p.Played).ThenBy(p => p.Name).ToList()
+                : s.Players.OrderByDescending(p => p.Score).ThenBy(p => p.Name).ToList();
+        }
+        <ul class="nz-board" style="--n:@Math.Max(ordered.Count, 1)">
+            @foreach (var p in ordered)
+            {
+                <li @key="p.Id" class="nz-boardrow @(p.Stuck ? "stuck" : "")">
+                    <i class="nz-chip" style="--c:@NertzUi.Hex(p.Color)"></i>
+                    <span class="nz-boardname">@p.Name</span>
+                    @if (s.Phase is NertzPhase.Playing or NertzPhase.Countdown)
+                    {
+                        <span class="nz-left" title="Cards left in the Nertz pile">@p.NertzLeft</span>
+                        <span class="nz-plus" title="Cards played to the middle">+@p.Played</span>
+                    }
+                    <span class="nz-total" title="Total score">@p.Score</span>
+                </li>
+            }
+            @if (ordered.Count == 0)
+            {
+                <li class="muted">Nobody yet</li>
+            }
+        </ul>
+        @if (s.Phase is NertzPhase.Playing or NertzPhase.Countdown)
+        {
+            <p class="muted nz-legend"><b>Left</b> in the Nertz pile · <b>+</b> played · <b>total</b>@(s.StuckVotes > 0 ? $" · stuck {s.StuckVotes} of {s.StuckNeeded}" : "")</p>
+        }
+    </aside>
+</main>
+
+@code {
+    [Parameter, EditorRequired] public NertzSnapshot Snapshot { get; set; } = default!;
+
+    private string _joinUrl = "";
+    private bool _qrDrawn;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Snapshot.Phase != NertzPhase.Lobby)
+        {
+            _qrDrawn = false;
+            return;
+        }
+        if (_qrDrawn) return;
+        _qrDrawn = true;
+        _joinUrl = await JS.InvokeAsync<string>("bg.renderQr", $"qr-{Snapshot.Code}", $"/nertz/{Snapshot.Code}");
+        StateHasChanged();
+    }
+}

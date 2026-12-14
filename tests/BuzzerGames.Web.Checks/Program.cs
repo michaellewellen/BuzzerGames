@@ -1106,6 +1106,7 @@ FeudWebChecks.Run(Run);
 AmericaSaysWebChecks.Run(Run);
 OnePercentWebChecks.Run(Run);
 PictionaryWebChecks.Run(Run);
+NertzWebChecks.Run(Run);
 
 Console.WriteLine();
 Console.WriteLine($"{passed} passed, {failed} failed");

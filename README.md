@@ -2,7 +2,7 @@
 
 Making our favorite game shows playable, on phones, with a big screen in the middle of the room.
 
-Right now there are eleven games: **Jeopardy**, **Press Your Luck**, **Password Plus**, **Match Game**, **Card Sharks**, **The Floor**, **Wheel of Fortune**, **$100,000 Pyramid**, **Family Feud**, **America Says** and **The 1% Club**. The site opens on a
+Right now there are twelve games: **Jeopardy**, **Press Your Luck**, **Password Plus**, **Match Game**, **Card Sharks**, **The Floor**, **Wheel of Fortune**, **$100,000 Pyramid**, **Family Feud**, **America Says**, **The 1% Club** and **Nertz**. The site opens on a
 "pick a game" page.
 
 ## How a Jeopardy game works
@@ -212,6 +212,14 @@ Create it on the TV at `/one-percent`. Any number of players scan the QR code an
 **Question maker** at `/one-percent/questions` (admin passcode). **Load the 60 starter puzzles** first, or write your own: a difficulty, the question, an optional picture, and either a typed answer or two to six choices. Each choice can be words, a picture or both. Big phone photos are shrunk before upload. There is also a paste-import box, and **Upload a question pack**: one zip holding `pack.json` (`{"questions":[{"percent":90,"question":"","answer":"","accept":[],"choices":[],"why":"","picture":"pictures/a.jpg","choicePictures":[]}]}`) and the pictures it names. Loading the same pack again adds nothing.
 
 **Sound.** Built-in beeps. To use your own, add `onepercent-start`, `onepercent-think` (plays under the 30 seconds), `onepercent-tick`, `onepercent-timeup` and `onepercent-reveal` to `wwwroot/sounds/` as `.mp3`, `.wav` or `.ogg`.
+
+## How a Nertz game works
+
+Everybody plays solitaire at the same time onto shared piles in the middle. Make a game at `/nertz`; the TV shows the middle and the scores, and everyone scans the QR code and types a name. There is no emcee. Up to 16 players, each with their own colored deck (the first 12 colors match the box).
+
+Each phone has a 13-card Nertz pile, four work piles and a stream flipped three at a time. Tap a card, then tap where it goes; **double-tap** a card to send it to the middle (aces start piles, then build same-suit up to king). Work piles build down in alternating colors. The server decides every race in arrival order, so exactly one player gets each card. Emptying your Nertz pile ends the round: +1 per card in the middle, -2 per Nertz card left. First to the target score (50 to 200, default 100) wins; if two-thirds of the table vote "We're stuck" the round ends with no caller.
+
+Card pictures are the public-domain Byron Knoll deck, rendered to `wwwroot/cards/{Rank}{Suit}.png` (for example `AS.png`, `10H.png`). To use another deck, replace those 52 files with the same names.
 
 ## How a Pictionary game works
 
