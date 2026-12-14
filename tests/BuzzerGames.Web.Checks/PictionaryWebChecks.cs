@@ -58,6 +58,24 @@ static class PictionaryWebChecks
             }
         });
 
+        run("Pictionary: the whole card shows, with diamonds; its words only to the drawer and judges", () =>
+        {
+            var t = new PictTable(seed: 3);
+            t.PlayUntil(s => !s.AllPlay);
+            t.BothReady();
+            var team = t.S.ActiveTeam;
+            var card = t.Game.CardFor(t.DrawerToken(team))!;
+            Check.Equal(5, card.Words.Count, "five words");
+            Check.Equal(5, Render.Count(Tv(t), "pt-card-row"), "five rows on the TV");
+            Check.Equal(t.S.CardDiamonds!.Count(d => d), Render.Count(Tv(t), "pt-card-diamond"), "the TV shows the diamonds");
+            var other = card.Words.First(w => w != t.Game.WordFor(t.DrawerToken(team))!.Word);
+            Check.True(!Render.Has(Tv(t), other), "but not the words");
+            Check.True(Render.Has(Phone(t, t.DrawerName(team)), other), "the drawer sees every word");
+            var mate = t.Tokens.Values.First(tok => tok != t.DrawerToken(team) && t.Game.GetSeat(tok).PlayerId is { } id && t.S.Players.First(p => p.Id == id).Team == team);
+            Check.True(t.Game.CardFor(mate) is null, "a guesser doesn't get the words");
+            Check.True(t.Game.CardFor(t.AnyOn(1 - team)) is not null, "a judge does");
+        });
+
         run("Pictionary: a roll shows on the TV and the lobby shows the teams", () =>
         {
             var t = new PictTable(start: false);

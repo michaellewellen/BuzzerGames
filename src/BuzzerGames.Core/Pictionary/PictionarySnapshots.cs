@@ -47,7 +47,8 @@ public sealed record PictSnapshot(
     int RollTo,
     int DrawSeconds,
     int MinTeamSize,
-    int MaxPlayers)
+    int MaxPlayers,
+    IReadOnlyList<bool>? CardDiamonds = null)
 {
     public PictPlayerInfo? Player(Guid? id) => id is null ? null : Players.FirstOrDefault(p => p.Id == id);
 
@@ -56,7 +57,10 @@ public sealed record PictSnapshot(
     public string TeamName(int team) => team >= 0 && team < Teams.Count ? Teams[team].Name : "";
 }
 
-/// <summary>What a drawer (or the emcee) may see of the card: the kind and the word itself.</summary>
+/// <summary>The whole card as a drawer or judge sees it: a word for each kind (in the order of <see cref="PictCategories.All"/>), which carry a diamond, and which is being drawn.</summary>
+public sealed record PictCardView(IReadOnlyList<string> Words, IReadOnlyList<bool> Diamonds, PictCategory Active);
+
+/// <summary>What a drawer or judge may see of the card: the kind and the word itself.</summary>
 public sealed record PictWord(PictCategory Category, string Word, bool AllPlay);
 
 /// <summary>One stroke of a drawing. Points are a flat list x0, y0, x1, y1, ... where each is a fraction (0 to 1) of the canvas.</summary>

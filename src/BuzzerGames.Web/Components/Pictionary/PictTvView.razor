@@ -60,14 +60,14 @@
                 {
                     case PictPhase.Ready:
                         <p class="pt-status-big">@active!.Name is up</p>
-                        <p><span class="pt-chip big" style="background:@PictUi.CategoryColor(s.Category!.Value)">@PictCategories.Name(s.Category!.Value)</span></p>
+                        <PictCard Diamonds="s.CardDiamonds" Active="s.Category" />
                         @if (s.AllPlay) { <p class="pt-allplay">ALL PLAY! Both teams draw.</p> }
                         <p class="muted">@DrawerNames(s) @(s.Drawers.Count == 1 ? "is" : "are") getting ready…</p>
                         break;
 
                     case PictPhase.Drawing:
                         <p class="pt-bigclock"><PictClock Snapshot="s" /></p>
-                        <p><span class="pt-chip big" style="background:@PictUi.CategoryColor(s.Category!.Value)">@PictCategories.Name(s.Category!.Value)</span></p>
+                        <PictCard Diamonds="s.CardDiamonds" Active="s.Category" />
                         @if (s.AllPlay) { <p class="pt-allplay">ALL PLAY! Each team judges the other.</p> }
                         <p class="pt-status-big">@DrawerNames(s) @(s.Drawers.Count == 1 ? "is" : "are") drawing</p>
                         break;

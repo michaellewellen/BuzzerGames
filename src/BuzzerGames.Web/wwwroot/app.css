@@ -1945,3 +1945,14 @@ body:has(.op-p), body:has(.op-e), body:has(.op-join) { background: linear-gradie
 .pt-qr { width: 15rem; margin: 0 auto; background: #fff; padding: .6rem; border-radius: .6rem; }
 @media (max-width: 70rem) { .pt-tv { grid-template-columns: 1fr; height: auto; } }
 .pt-quit { text-align: center; margin-top: 1rem; opacity: .8; }
+
+/* The card: a black card with one pill for each kind of word */
+.pt-card { display: flex; flex-direction: column; gap: .45rem; padding: .7rem; margin: .6rem auto; max-width: 22rem; background: #000; border: 3px solid #5b5b66; border-radius: 1.6rem; }
+.pt-card-row { display: flex; align-items: center; gap: .6rem; padding: .35rem .9rem; border-radius: 999px; border: 2px solid #1b1b1b; color: #05082e; font-weight: 800; font-size: 1.25rem; opacity: .55; }
+.pt-card-row.on { opacity: 1; outline: 3px solid #fff; outline-offset: 2px; }
+.pt-card-letter { min-width: 2.2rem; font-size: .95rem; opacity: .7; }
+.pt-card-word { flex: 1; text-align: center; text-transform: uppercase; letter-spacing: .03em; }
+.pt-card-diamond { font-size: 1.3rem; line-height: 1; text-shadow: 0 0 .2rem #fff; }
+.pt-card.compact { gap: .3rem; padding: .45rem; border-radius: 1.2rem; }
+.pt-card.compact .pt-card-row { padding: .15rem .7rem; font-size: .95rem; }
+.pt-card.compact .pt-card-letter { min-width: 1.6rem; font-size: .75rem; }

@@ -502,6 +502,16 @@ public sealed class PictionaryGame : IDisposable
         }
     }
 
+    /// <summary>The whole card, for anyone who may see the word. The other four words aren't played; they go back in the mix.</summary>
+    public PictCardView? CardFor(Guid token)
+    {
+        lock (_gate)
+        {
+            if (_card is null || WordFor(token) is null) return null;
+            return new PictCardView(_card.Words.ToList(), _card.Diamond.ToList(), _category);
+        }
+    }
+
     public PictSnapshot Snapshot()
     {
         lock (_gate)
@@ -539,7 +549,8 @@ public sealed class PictionaryGame : IDisposable
                 Roll: _phase == PictPhase.Roll ? _roll : null,
                 RollFrom: _rollFrom, RollTo: _rollTo,
                 DrawSeconds: _drawMs / 1000,
-                MinTeamSize: MinTeamSize, MaxPlayers: MaxPlayers);
+                MinTeamSize: MinTeamSize, MaxPlayers: MaxPlayers,
+                CardDiamonds: inRound && _card is not null ? _card.Diamond.ToList() : null);
         }
     }
 

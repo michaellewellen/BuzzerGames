@@ -20,6 +20,7 @@
         var amDrawer = s.IsDrawer(me.Id);
         var myDrawerInfo = s.Drawers.FirstOrDefault(d => d.PlayerId == me.Id);
         var word = Game.WordFor(Token);
+        var card = Game.CardFor(Token);
         var teamDrawing = myTeam >= 0 && s.Drawers.Any(d => d.Team == myTeam);
         // Who can tap "They got it": the other team in an ordinary round; either team in an all play.
         var canJudge = s.Phase == PictPhase.Drawing && myTeam >= 0 && (s.AllPlay || myTeam != s.ActiveTeam);
@@ -78,6 +79,7 @@
                 <section class="card center">
                     <p><span class="pt-chip big" style="background:@PictUi.CategoryColor(s.Category!.Value)">@PictCategories.Name(s.Category!.Value)</span></p>
                     @if (s.AllPlay) { <p class="pt-allplay">ALL PLAY! Both teams draw the same word.</p> }
+                    <PictCard Diamonds="s.CardDiamonds" Active="s.Category" Compact="true" />
                     @if (amDrawer)
                     {
                         <p class="big-message">You're drawing!</p>
@@ -120,6 +122,7 @@
                         </div>
                         @if (s.AllPlay) { <p class="pt-allplay small">ALL PLAY! @rival is drawing this too. Tap below if they get it first.</p> }
                     </section>
+                    <PictCard Diamonds="s.CardDiamonds" Words="card?.Words" Active="s.Category" Compact="true" />
                     <PictCanvas @key="@($"d{myTeam}")" Game="Game" Team="myTeam" RoundId="s.RoundId" Drawer="true" Token="Token" />
                     @if (canJudge) { <button class="btn btn-yes btn-wide" @onclick="TheyGotIt">@rival got it!</button> }
                     <p class="hint">No letters, numbers or talking! @(s.AllPlay ? "" : $"{rival} will tap their button when your team says it.")</p>
@@ -134,6 +137,7 @@
                         </div>
                         <p class="hint">You're the judge. Don't say the word! Tap when @s.TeamName(s.ActiveTeam) says it.</p>
                     </section>
+                    <PictCard Diamonds="s.CardDiamonds" Words="card?.Words" Active="s.Category" Compact="true" />
                     <button class="btn btn-yes btn-wide" @onclick="TheyGotIt">@s.TeamName(s.ActiveTeam) got it!</button>
                     <PictCanvas @key="@($"j{s.ActiveTeam}")" Game="Game" Team="s.ActiveTeam" RoundId="s.RoundId" />
                 }
@@ -151,6 +155,7 @@
                             else { <text>Guess out loud! @rival will tap their button when you get it.</text> }
                         </p>
                     </section>
+                    <PictCard Diamonds="s.CardDiamonds" Active="s.Category" Compact="true" />
                     <PictCanvas @key="@($"v{shown}")" Game="Game" Team="shown" RoundId="s.RoundId" />
                     @if (canJudge) { <button class="btn btn-yes btn-wide" @onclick="TheyGotIt">@rival got it!</button> }
                     @if (s.AllPlay)

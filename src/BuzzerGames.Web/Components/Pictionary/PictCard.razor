@@ -1,0 +1,29 @@
+@*
+    The whole card: one row for each kind of word, in the order of the board's colors. A diamond marks an ordinary word that is being treated as an all play.
+    Only the word being drawn is played; the other four go back in the mix, and the card is just there to show the lot.
+    Words are shown only to someone who may see them (the drawer, the judges); otherwise the rows show the kind, and the diamonds still show.
+*@
+
+@if (Diamonds is not null)
+{
+    <div class="pt-card @(Compact ? "compact" : "")" role="group" aria-label="The card">
+        @foreach (var c in PictCategories.All)
+        {
+            var i = (int)c;
+            var on = c == Active;
+            var diamond = i < Diamonds.Count && Diamonds[i];
+            <div @key="i" class="pt-card-row @(on ? "on" : "") @(diamond ? "diamond" : "")" style="background:@PictUi.CategoryColor(c)">
+                <span class="pt-card-letter">@PictCategories.Letter(c)</span>
+                <span class="pt-card-word">@(Words is not null && i < Words.Count ? Words[i] : (c == PictCategory.AllPlay ? "All play" : PictCategories.Name(c)))</span>
+                @if (diamond) { <span class="pt-card-diamond" title="Treated as an all play">◆</span> }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<bool>? Diamonds { get; set; }
+    [Parameter] public IReadOnlyList<string>? Words { get; set; }
+    [Parameter] public PictCategory? Active { get; set; }
+    [Parameter] public bool Compact { get; set; }
+}
