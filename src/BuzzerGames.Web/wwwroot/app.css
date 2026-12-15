@@ -2087,3 +2087,4 @@ body:has(.nz-phone.nz-t-4) { background: #0a4552; }
 .nz-look-row > span { width: 3.4rem; font-size: .8rem; opacity: .75; }
 .nz-look-preview { display: flex; gap: .6rem; justify-content: center; margin: .6rem 0 .9rem; }
 .nz-pv { width: 3.6rem; }
+.nz-ghost { background: none; min-height: 0; padding: 0; }

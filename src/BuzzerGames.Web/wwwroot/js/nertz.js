@@ -41,10 +41,8 @@ window.nertzDrag = (function () {
     var els = cardsFor(el);
     var first = el.getBoundingClientRect();
     var ghost = document.createElement('div');
-    ghost.className = 'nz-ghost nz-phone';
+    ghost.className = 'nz-ghost';
     ghost.style.cssText = 'position:fixed;left:0;top:0;width:' + first.width + 'px;pointer-events:none;z-index:1000;';
-    var probe = document.querySelector('.nz-phone');
-    if (probe) ghost.style.setProperty('--cw', first.width + 'px');
     var off = els.length > 1 ? (els[1].getBoundingClientRect().top - first.top) : 0;
     els.forEach(function (n, i) {
       var c = n.querySelector('.nz-card');
