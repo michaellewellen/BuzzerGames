@@ -50,6 +50,14 @@ public sealed record NertzPlayerInfo(Guid Id, string Name, int Color, int NertzL
 /// <summary>One pile in the middle: built from an ace up to the king, by anyone, in one suit.</summary>
 public sealed record NertzPileInfo(int Id, NertzSuit Suit, int Top, int TopOwner, int Count, bool Complete);
 
+/// <summary>How the table looks, chosen in the lobby for everybody: the background, the card backs, and the card fronts. Each is an index into the lists in the web layer.</summary>
+public sealed record NertzLook(int Table = 0, int Back = 0, int Face = 0)
+{
+    public const int Tables = 5;
+    public const int Backs = 4;
+    public const int Faces = 2;
+}
+
 public sealed record NertzRoundLine(Guid PlayerId, int Played, int NertzLeft, int Points, int Total);
 
 public sealed record NertzSnapshot(
@@ -66,8 +74,12 @@ public sealed record NertzSnapshot(
     IReadOnlyList<Guid> Winners,
     bool TieAtTheTop,
     int StuckVotes,
-    int StuckNeeded)
+    int StuckNeeded,
+    NertzLook? Look = null)
 {
+    /// <summary>The table's look (the plain one if none was picked).</summary>
+    public NertzLook Style => Look ?? new NertzLook();
+
     public NertzPlayerInfo? Player(Guid? id) => id is null ? null : Players.FirstOrDefault(p => p.Id == id);
 }
 

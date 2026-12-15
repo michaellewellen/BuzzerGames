@@ -536,6 +536,22 @@ static class NertzChecks
             Check.Fails(t.CenterNertz(0), "playing during the countdown");
         });
 
+        run("Nertz: the table's look is picked in the lobby by a player, validated, shown to everyone and kept for later rounds", () =>
+        {
+            var t = new NertzTable(players: 2, start: false);
+            Check.Equal(0, t.S.Style.Table + t.S.Style.Back + t.S.Style.Face, "plain look to begin with");
+            Check.Fails(t.Game.SetLook(Guid.NewGuid(), 1, 1, 1), "a stranger changing it");
+            Check.Fails(t.Game.SetLook(t.Tokens[0], NertzLook.Tables, 0, 0), "a table off the list");
+            Check.Fails(t.Game.SetLook(t.Tokens[0], 0, -1, 0), "a back off the list");
+            Check.Fails(t.Game.SetLook(t.Tokens[0], 0, 0, NertzLook.Faces), "a face off the list");
+            Check.Ok(t.Game.SetLook(t.Tokens[1], 2, 3, 1));
+            Check.Equal(new NertzLook(2, 3, 1), t.S.Style, "the look");
+            Check.Ok(t.Game.Start(t.Tokens[0]));
+            t.Go();
+            Check.Fails(t.Game.SetLook(t.Tokens[0], 1, 1, 0), "changing it once the cards are dealt");
+            Check.Equal(new NertzLook(2, 3, 1), t.S.Style, "unchanged");
+        });
+
         run("Nertz: the first to reach the target score at the end of a round wins the game", () =>
         {
             var t = new NertzTable(players: 2, start: false, deckFor: NertzDecks.Decks(new() { [0] = (NertzDecks.SpadesOut, null) }));

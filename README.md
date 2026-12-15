@@ -219,7 +219,7 @@ Everybody plays solitaire at the same time onto shared piles in the middle. Make
 
 Each phone has a 13-card Nertz pile, four work piles and a stream flipped three at a time. Tap a card, then tap where it goes; **double-tap** a card to send it to the middle (aces start piles, then build same-suit up to king). Work piles build down in alternating colors. The server decides every race in arrival order, so exactly one player gets each card. Emptying your Nertz pile ends the round: +1 per card in the middle, -2 per Nertz card left. First to the target score (50 to 200, default 100) wins; if two-thirds of the table vote "We're stuck" the round ends with no caller.
 
-Card pictures are the public-domain Byron Knoll deck, rendered to `wwwroot/cards/{Rank}{Suit}.png` (for example `AS.png`, `10H.png`). To use another deck, replace those 52 files with the same names.
+The lobby lets anyone pick how the table looks for everybody: the table color, the card backs, and the card fronts (classic, or a four-color deck with green clubs and blue diamonds). Card pictures are the public-domain Byron Knoll deck, rendered to `wwwroot/cards/{Rank}{Suit}.png` (for example `AS.png`, `10H.png`), with the four-color set in `wwwroot/cards4/`. To use another deck, replace those 52 files with the same names.
 
 ## How a Pictionary game works
 

@@ -11,7 +11,8 @@
     var mine = s.Player(PlayerId);
 }
 
-<main class="nz-phone" style="--c:@NertzUi.Hex(h.Color)">
+<CascadingValue Value="s.Style">
+<main class="nz-phone @NertzUi.LookClass(s.Style)" style="--c:@NertzUi.Hex(h.Color)">
     <header class="nz-bar">
         <i class="nz-chip"></i>
         <b class="nz-bar-name">@h.Name</b>
@@ -38,6 +39,35 @@
                     {
                         <button class="btn @(s.TargetScore == t ? "" : "btn-quiet")" @onclick="() => SetTarget(t)">@t</button>
                     }
+                </div>
+                <p class="muted">How it looks (for everybody)</p>
+                <div class="nz-look">
+                    <div class="nz-look-row"><span>Table</span>
+                        @for (var i = 0; i < NertzLook.Tables; i++)
+                        {
+                            var n = i;
+                            <button class="btn btn-small @(s.Style.Table == n ? "" : "btn-quiet")" @onclick="() => Look(n, s.Style.Back, s.Style.Face)">@NertzUi.TableNames[n]</button>
+                        }
+                    </div>
+                    <div class="nz-look-row"><span>Backs</span>
+                        @for (var i = 0; i < NertzLook.Backs; i++)
+                        {
+                            var n = i;
+                            <button class="btn btn-small @(s.Style.Back == n ? "" : "btn-quiet")" @onclick="() => Look(s.Style.Table, n, s.Style.Face)">@NertzUi.BackNames[n]</button>
+                        }
+                    </div>
+                    <div class="nz-look-row"><span>Cards</span>
+                        @for (var i = 0; i < NertzLook.Faces; i++)
+                        {
+                            var n = i;
+                            <button class="btn btn-small @(s.Style.Face == n ? "" : "btn-quiet")" @onclick="() => Look(s.Style.Table, s.Style.Back, n)">@NertzUi.FaceNames[n]</button>
+                        }
+                    </div>
+                    <div class="nz-look-preview">
+                        <div class="nz-pv"><NertzCardView FaceDown="true" Color="h.Color" /></div>
+                        <div class="nz-pv"><NertzCardView Card="@(new NertzCard(h.Color, NertzSuit.Clubs, 13))" /></div>
+                        <div class="nz-pv"><NertzCardView Card="@(new NertzCard(h.Color, NertzSuit.Diamonds, 9))" /></div>
+                    </div>
                 </div>
                 <button class="btn btn-start btn-wide" @onclick="Start">Deal the cards</button>
                 <p class="muted">Anyone can deal. Two or more is more fun, but one is fine for practice.</p>
@@ -191,6 +221,7 @@
             break;
     }
 </main>
+</CascadingValue>
 
 @inject IJSRuntime JS
 @implements IAsyncDisposable
@@ -349,6 +380,8 @@
         var r = Game.SetStuck(Token, !Hand.Stuck);
         if (!r.Ok) Say(r.Error);
     }
+
+    private void Look(int table, int back, int face) => Report(Game.SetLook(Token, table, back, face));
 
     private void SetTarget(int target) => Report(Game.SetTargetScore(Token, target));
 

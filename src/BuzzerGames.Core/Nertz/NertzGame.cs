@@ -70,6 +70,7 @@ public sealed class NertzGame : IDisposable
     private int _nextPileId = 1;
     private int _round;
     private int _target = DefaultTarget;
+    private NertzLook _look = new();
     private DateTime _goAt;
     private Guid? _caller;
     private List<NertzRoundLine> _lines = [];
@@ -140,6 +141,18 @@ public sealed class NertzGame : IDisposable
         if (_phase != NertzPhase.Lobby) return Result.Fail("Change that in the lobby.");
         if (target < MinTarget || target > MaxTarget) return Result.Fail($"Pick between {MinTarget} and {MaxTarget}.");
         _target = target;
+        _phaseDirty = true;
+        return Result.Success;
+    });
+
+    /// <summary>How the table looks (background, card backs, card fronts), for everyone. Chosen in the lobby, before the first deal.</summary>
+    public Result SetLook(Guid token, int table, int back, int face) => Run(() =>
+    {
+        if (!IsMember(token)) return Result.Fail("Only players can do that.");
+        if (_phase != NertzPhase.Lobby) return Result.Fail("Change that in the lobby.");
+        if (table < 0 || table >= NertzLook.Tables || back < 0 || back >= NertzLook.Backs || face < 0 || face >= NertzLook.Faces)
+            return Result.Fail("That choice isn't on the list.");
+        _look = new NertzLook(table, back, face);
         _phaseDirty = true;
         return Result.Success;
     });
@@ -327,7 +340,7 @@ public sealed class NertzGame : IDisposable
         {
             var players = _players.Select(p => new NertzPlayerInfo(p.Id, p.Name, p.Color, p.Nertz.Count, p.Played, p.Score, p.Stuck)).ToList();
             var piles = _piles.Select(x => new NertzPileInfo(x.Id, x.Suit, x.Top.Rank, x.Top.Owner, x.Cards.Count, x.Complete)).ToList();
-            return new NertzSnapshot(_code, _phase, _version, _round, _target, players, piles, GoInMs(), _caller, _lines, _winners, _tie, StuckVotes(), StuckNeeded());
+            return new NertzSnapshot(_code, _phase, _version, _round, _target, players, piles, GoInMs(), _caller, _lines, _winners, _tie, StuckVotes(), StuckNeeded(), _look);
         }
     }
 

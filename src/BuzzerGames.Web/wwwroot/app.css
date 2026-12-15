@@ -2062,3 +2062,28 @@ body:has(.op-p), body:has(.op-e), body:has(.op-join) { background: linear-gradie
 .nz-stack.nz-dragging, .nz-pilebox.nz-dragging { opacity: .35; }
 .nz-ghost .nz-card { box-shadow: 0 .6rem 1.2rem rgba(0, 0, 0, .7), 0 0 0 2px #ffd60a; }
 .nz-col.drop { outline: 3px dashed #ffd60a; outline-offset: 4px; border-radius: .5rem; }
+
+/* Nertz looks: the table (background), the card backs, and a small preview in the lobby. The lobby picks them for everybody. */
+.nz-t-0 { --nz-bg: radial-gradient(ellipse at center, #14503b 0%, #082a1f 85%); --nz-solid: #0b3a2a; }
+.nz-t-1 { --nz-bg: radial-gradient(ellipse at center, #1c2b78 0%, #0b1240 85%); --nz-solid: #0f1a55; }
+.nz-t-2 { --nz-bg: radial-gradient(ellipse at center, #3a3d44 0%, #17181c 85%); --nz-solid: #232529; }
+.nz-t-3 { --nz-bg: radial-gradient(ellipse at center, #6e1d33 0%, #2c0914 85%); --nz-solid: #3d0f1d; }
+.nz-t-4 { --nz-bg: radial-gradient(ellipse at center, #11697a 0%, #06303a 85%); --nz-solid: #0a4552; }
+.tv.nz-tv { background: var(--nz-bg); }
+body:has(.nz-phone) { background: var(--nz-solid, #0b3a2a); }
+body:has(.nz-phone.nz-t-0) { background: #0b3a2a; }
+body:has(.nz-phone.nz-t-1) { background: #0f1a55; }
+body:has(.nz-phone.nz-t-2) { background: #232529; }
+body:has(.nz-phone.nz-t-3) { background: #3d0f1d; }
+body:has(.nz-phone.nz-t-4) { background: #0a4552; }
+.nz-phone { background: var(--nz-bg); }
+
+.nz-b-1 .nz-card.back { background-image: repeating-linear-gradient(90deg, transparent 0 7px, var(--c) 7px 12px); background-size: auto; }
+.nz-b-2 .nz-card.back { background-image: radial-gradient(circle, var(--c) 28%, transparent 31%); background-size: 14px 14px; }
+.nz-b-3 .nz-card.back { background-image: radial-gradient(circle at center, transparent 30%, var(--c) 31% 40%, transparent 41% 55%, var(--c) 56% 65%, transparent 66%); background-size: 100% 68%; background-position: center; background-repeat: no-repeat; }
+
+.nz-look { width: 100%; text-align: left; }
+.nz-look-row { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: .35rem 0; }
+.nz-look-row > span { width: 3.4rem; font-size: .8rem; opacity: .75; }
+.nz-look-preview { display: flex; gap: .6rem; justify-content: center; margin: .6rem 0 .9rem; }
+.nz-pv { width: 3.6rem; }

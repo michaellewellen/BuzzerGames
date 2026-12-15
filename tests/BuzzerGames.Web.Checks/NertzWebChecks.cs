@@ -161,13 +161,31 @@ static class NertzWebChecks
             Check.True(Render.Has(html, "Navy"), "your deck's color is named");
         });
 
+        run("Nertz: the lobby offers the table, backs and cards; the choice carries to the TV and to the cards shown", () =>
+        {
+            var t = Table(start: false);
+            var phone = Phone(t, 0);
+            foreach (var name in NertzUi.TableNames.Concat(NertzUi.BackNames).Concat(NertzUi.FaceNames)) Check.True(Render.Has(phone, ">" + name + "<"), name + " on offer");
+            Check.True(Render.Has(Phone(t, 0), "nz-t-0 nz-b-0"), "the plain look to begin with");
+            Check.Ok(t.Game.SetLook(t.Tokens[1], 3, 2, 1));
+            var tv = Tv(t);
+            Check.True(Render.Has(tv, "nz-t-3 nz-b-2"), "the TV takes the table and backs");
+            Check.True(Render.Has(tv, "Burgundy table") && Render.Has(tv, "Dots backs") && Render.Has(tv, "Four-color cards"), "the TV says what was picked");
+            Check.True(Render.Has(Phone(t, 0), "nz-t-3 nz-b-2"), "so does every phone");
+            Check.Ok(t.Game.Start(t.Tokens[0]));
+            t.Go();
+            Check.Ok(t.CenterNertz(0));   // A♥
+            Check.True(Render.Has(Tv(t), "/cards4/AH.png"), "the middle uses the four-color pictures");
+            Check.True(Render.Has(Phone(t, 0), "/cards4/2C.png") && !Render.Has(Phone(t, 0), "/cards/2C.png"), "and so does a phone");
+        });
+
         run("Nertz: all 52 card pictures are there, and the home page has a Nertz tile with a picture", () =>
         {
-            var cards = Path.Combine(WwwRoot(), "cards");
             var missing = new List<string>();
-            foreach (var suit in Enum.GetValues<NertzSuit>())
-                for (var rank = 1; rank <= 13; rank++)
-                    if (!File.Exists(Path.Combine(cards, new NertzCard(0, suit, rank).Code + ".png"))) missing.Add(new NertzCard(0, suit, rank).Code);
+            foreach (var folder in new[] { "cards", "cards4" })
+                foreach (var suit in Enum.GetValues<NertzSuit>())
+                    for (var rank = 1; rank <= 13; rank++)
+                        if (!File.Exists(Path.Combine(WwwRoot(), folder, new NertzCard(0, suit, rank).Code + ".png"))) missing.Add(folder + "/" + new NertzCard(0, suit, rank).Code);
             Check.True(missing.Count == 0, "missing card pictures: " + string.Join(", ", missing));
 
             var tile = BuzzerGames.Web.Games.GameCatalog.All.Single(g => g.Name == "Nertz");

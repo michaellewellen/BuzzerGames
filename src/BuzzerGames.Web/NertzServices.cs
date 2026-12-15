@@ -38,7 +38,17 @@ public static class NertzUi
     /// Where a card's picture lives: <c>wwwroot/cards/KD.png</c>, <c>10H.png</c>, <c>AS.png</c>... To use a different deck, replace those 52 files
     /// (keep the names) and nothing else needs to change.
     /// </summary>
-    public static string Image(NertzCard card) => $"/cards/{card.Code}.png";
+    public static string Image(NertzCard card, int face = 0) => face == 1 ? $"/cards4/{card.Code}.png" : $"/cards/{card.Code}.png";
+
+    /// <summary>The choices the lobby offers for how the table looks. Order matters: the number is what the game stores.</summary>
+    public static readonly string[] TableNames = ["Green felt", "Navy", "Charcoal", "Burgundy", "Teal"];
+
+    public static readonly string[] BackNames = ["Lattice", "Stripes", "Dots", "Rings"];
+
+    public static readonly string[] FaceNames = ["Classic", "Four-color"];
+
+    /// <summary>CSS classes that carry a look onto a screen.</summary>
+    public static string LookClass(NertzLook look) => $"nz-t-{look.Table} nz-b-{look.Back}";
 
     public static string SuitGlyph(NertzSuit suit) => suit switch
     {

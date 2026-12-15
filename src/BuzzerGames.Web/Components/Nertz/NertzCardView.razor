@@ -5,7 +5,7 @@
 @if (Card is { } c && !FaceDown)
 {
     <div class="nz-card face @Class" style="--c:@NertzUi.Hex(c.Owner)">
-        <img src="@NertzUi.Image(c)" alt="@c.Code" draggable="false" />
+        <img src="@NertzUi.Image(c, Look?.Face ?? 0)" alt="@c.Code" draggable="false" />
     </div>
 }
 else
@@ -14,6 +14,9 @@ else
 }
 
 @code {
+    /// <summary>The table's look, passed down by the screen that shows the card (plain if there is none).</summary>
+    [CascadingParameter] public NertzLook? Look { get; set; }
+
     [Parameter] public NertzCard? Card { get; set; }
     [Parameter] public bool FaceDown { get; set; }
 

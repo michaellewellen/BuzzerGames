@@ -10,7 +10,8 @@
     var cols = Math.Max(6, rows.Max(r => r.Piles.Count));
 }
 
-<main class="tv nz-tv">
+<CascadingValue Value="s.Style">
+<main class="tv nz-tv @NertzUi.LookClass(s.Style)">
     <section class="nz-tv-table" style="--cols:@cols">
         @switch (s.Phase)
         {
@@ -20,7 +21,8 @@
                     <div id="qr-@s.Code" class="qr nz-qr"></div>
                     <p class="nz-join">Scan to join · room <b>@s.Code</b></p>
                     <p class="muted">@_joinUrl</p>
-                    <p class="muted">Play to @s.TargetScore. Anyone can deal the cards from their phone.</p>
+                    <p class="muted">Play to @s.TargetScore · @NertzUi.TableNames[s.Style.Table] table · @NertzUi.BackNames[s.Style.Back] backs · @NertzUi.FaceNames[s.Style.Face] cards</p>
+                    <p class="muted">Anyone can change how it looks, or deal the cards, from their phone.</p>
                 </div>
                 break;
 
@@ -139,6 +141,7 @@
         }
     </aside>
 </main>
+</CascadingValue>
 
 @code {
     [Parameter, EditorRequired] public NertzSnapshot Snapshot { get; set; } = default!;
