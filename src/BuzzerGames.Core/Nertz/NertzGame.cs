@@ -23,6 +23,9 @@ public sealed class NertzGame : IDisposable
 {
     public const int MinPlayers = 1;      // one is only practice, but it's handy for trying things out
     public const int MaxPlayers = 16;
+
+    /// <summary>How many decks a player can choose from: the twelve in the box. Players past twelve get an extra deck automatically.</summary>
+    public const int DeckChoices = 12;
     public const int NameMaxLength = 16;
     public const int NertzSize = 13;
     public const int WorkPiles = 4;
@@ -43,7 +46,7 @@ public sealed class NertzGame : IDisposable
         public Guid Id { get; } = Guid.NewGuid();
         public Guid Token { get; } = Guid.NewGuid();
         public required string Name { get; init; }
-        public required int Color { get; init; }
+        public required int Color { get; set; }
 
         public bool Dealt { get; set; }
         public List<NertzCard> Nertz { get; set; } = [];      // the top is the last card
@@ -71,6 +74,7 @@ public sealed class NertzGame : IDisposable
     private int _round;
     private int _target = DefaultTarget;
     private NertzLook _look = new();
+    private readonly List<NertzRoundRecord> _history = [];
     private DateTime _goAt;
     private Guid? _caller;
     private List<NertzRoundLine> _lines = [];
@@ -145,15 +149,32 @@ public sealed class NertzGame : IDisposable
         return Result.Success;
     });
 
-    /// <summary>How the table looks (background, card backs, card fronts), for everyone. Chosen in the lobby, before the first deal.</summary>
-    public Result SetLook(Guid token, int table, int back, int face, int backColor = 0) => Run(() =>
+    /// <summary>How the table looks (background and card fronts), for everyone. Chosen in the lobby, before the first deal.</summary>
+    public Result SetLook(Guid token, int table, int face) => Run(() =>
     {
         if (!IsMember(token)) return Result.Fail("Only players can do that.");
         if (_phase != NertzPhase.Lobby) return Result.Fail("Change that in the lobby.");
-        if (table < 0 || table >= NertzLook.Tables || back < 0 || back >= NertzLook.Backs || face < 0 || face >= NertzLook.Faces || backColor < 0 || backColor >= NertzLook.BackColors)
+        if (table < 0 || table >= NertzLook.Tables || face < 0 || face >= NertzLook.Faces)
             return Result.Fail("That choice isn't on the list.");
-        _look = new NertzLook(table, back, face, backColor);
+        _look = new NertzLook(table, face);
         _phaseDirty = true;
+        return Result.Success;
+    });
+
+    /// <summary>
+    /// A player picks which of the twelve decks is theirs (0 to 11). Nobody else may hold the same deck. Chosen in the lobby, before the first deal.
+    /// A table of more than twelve gets the extra decks (12 and up) handed out automatically as people join.
+    /// </summary>
+    public Result ChooseDeck(Guid token, int deck) => Run(() =>
+    {
+        var me = _players.FirstOrDefault(p => p.Token == token);
+        if (me is null) return Result.Fail("Only players can do that.");
+        if (_phase != NertzPhase.Lobby) return Result.Fail("Pick your deck in the lobby.");
+        if (deck < 0 || deck >= DeckChoices) return Result.Fail("That deck isn't on the list.");
+        if (me.Color == deck) return Result.Success;
+        if (_players.Any(p => p.Color == deck)) return Result.Fail("Somebody already has that deck.");
+        me.Color = deck;
+        _phaseDirty = _tableDirty = true;
         return Result.Success;
     });
 
@@ -165,6 +186,7 @@ public sealed class NertzGame : IDisposable
         if (_players.Count < MinPlayers) return Result.Fail("Nobody has joined yet.");
         foreach (var p in _players) p.Score = 0;
         _round = 0;
+        _history.Clear();
         Deal();
         return Result.Success;
     });
@@ -185,6 +207,7 @@ public sealed class NertzGame : IDisposable
         if (_phase != NertzPhase.GameOver) return Result.Fail("The game isn't over.");
         foreach (var p in _players) p.Score = 0;
         _round = 0;
+        _history.Clear();
         Deal();
         return Result.Success;
     });
@@ -199,6 +222,7 @@ public sealed class NertzGame : IDisposable
         _piles.Clear();
         foreach (var p in _players) Reset(p);
         _round = 0;
+        _history.Clear();
         _caller = null;
         _lines = [];
         _winners = [];
@@ -340,7 +364,7 @@ public sealed class NertzGame : IDisposable
         {
             var players = _players.Select(p => new NertzPlayerInfo(p.Id, p.Name, p.Color, p.Nertz.Count, p.Played, p.Score, p.Stuck)).ToList();
             var piles = _piles.Select(x => new NertzPileInfo(x.Id, x.Suit, x.Top.Rank, x.Top.Owner, x.Cards.Count, x.Complete)).ToList();
-            return new NertzSnapshot(_code, _phase, _version, _round, _target, players, piles, GoInMs(), _caller, _lines, _winners, _tie, StuckVotes(), StuckNeeded(), _look);
+            return new NertzSnapshot(_code, _phase, _version, _round, _target, players, piles, GoInMs(), _caller, _lines, _winners, _tie, StuckVotes(), StuckNeeded(), _look, _history.ToList());
         }
     }
 
@@ -567,6 +591,8 @@ public sealed class NertzGame : IDisposable
             lines.Add(new NertzRoundLine(p.Id, p.Played, p.Nertz.Count, points, p.Score));
         }
         _lines = lines.OrderByDescending(l => l.Points).ThenBy(l => l.NertzLeft).ToList();
+        var best = lines.Count == 0 ? 0 : lines.Max(l => l.Points);
+        _history.Add(new NertzRoundRecord(_round, _caller, _lines, lines.Where(l => l.Points == best).Select(l => l.PlayerId).ToList()));
 
         var top = _players.Max(p => p.Score);
         var leaders = _players.Where(p => p.Score == top).ToList();

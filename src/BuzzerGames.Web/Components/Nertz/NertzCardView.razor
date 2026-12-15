@@ -10,7 +10,7 @@
 }
 else
 {
-    <div class="nz-card back @Class" style="--c:@NertzUi.BackHex(Look, Color)"></div>
+    <div class="nz-card back @Class" style="--c:@NertzUi.Hex(Color)"><img src="@NertzUi.BackImage(Color)" alt="" draggable="false" /></div>
 }
 
 @code {
@@ -20,7 +20,7 @@ else
     [Parameter] public NertzCard? Card { get; set; }
     [Parameter] public bool FaceDown { get; set; }
 
-    /// <summary>The color of a face-down card's back (a face-up card takes its color from the card itself).</summary>
+    /// <summary>The deck whose back a face-down card shows (a face-up card takes its deck from the card itself).</summary>
     [Parameter] public int Color { get; set; }
 
     [Parameter] public string? Class { get; set; }

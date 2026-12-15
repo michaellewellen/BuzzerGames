@@ -15,24 +15,30 @@ public static class NertzServices
 public static class NertzUi
 {
     /// <summary>
-    /// One color for each of the 16 decks. The first twelve are the colors of the twelve decks in the box, in the order of the stripe on the lid;
-    /// the last four are extras for a crowded table.
+    /// One color for each deck: the twelve decks in the box (the printed backs in wwwroot/backs, numbered from 0), then four extras for a table of more
+    /// than twelve. This is the color of a deck's frame on the face of its cards, and of its chip beside a name.
     /// </summary>
     public static readonly string[] Colors =
     [
-        "#1c1ca8", "#1f78e0", "#18c8de", "#0b7a55", "#46dd7f", "#ffd60a", "#ff8a00", "#d11a3a",
-        "#ff5a1f", "#ff9ecf", "#e61fd4", "#7a3ae0", "#f2f2f2", "#8b5a2b", "#9aa0a6", "#b6e000"
+        "#e8504b", "#5b8de0", "#f0b030", "#9a4fc0", "#6cbf3a", "#9a9a9a", "#b0a840", "#f28a30",
+        "#ea6a9a", "#2fb59a", "#8d78e0", "#a68a64", "#f4f4f4", "#3a3d44", "#10a9c2", "#c21fa8"
     ];
 
     public static readonly string[] ColorNames =
     [
-        "Navy", "Blue", "Cyan", "Forest", "Green", "Yellow", "Orange", "Crimson",
-        "Flame", "Pink", "Magenta", "Purple", "White", "Brown", "Gray", "Lime"
+        "Red", "Blue", "Gold", "Purple", "Green", "Gray", "Olive", "Orange",
+        "Pink", "Mint", "Lavender", "Tan", "White", "Charcoal", "Cyan", "Magenta"
     ];
 
     public static string Hex(int color) => Colors[((color % Colors.Length) + Colors.Length) % Colors.Length];
 
     public static string ColorName(int color) => ColorNames[((color % ColorNames.Length) + ColorNames.Length) % ColorNames.Length];
+
+    /// <summary>"Deck 5 · Green".</summary>
+    public static string DeckName(int deck) => $"Deck {((deck % Colors.Length) + Colors.Length) % Colors.Length + 1} · {ColorName(deck)}";
+
+    /// <summary>The picture of a deck's back (the same for every card in it): <c>wwwroot/backs/0.png</c> to <c>15.png</c>.</summary>
+    public static string BackImage(int deck) => $"/backs/{((deck % Colors.Length) + Colors.Length) % Colors.Length}.png";
 
     /// <summary>
     /// Where a card's picture lives: <c>wwwroot/cards/KD.png</c>, <c>10H.png</c>, <c>AS.png</c>... To use a different deck, replace those 52 files
@@ -43,21 +49,10 @@ public static class NertzUi
     /// <summary>The choices the lobby offers for how the table looks. Order matters: the number is what the game stores.</summary>
     public static readonly string[] TableNames = ["Green felt", "Navy", "Charcoal", "Burgundy", "Teal"];
 
-    public static readonly string[] BackNames = ["Lattice", "Stripes", "Dots", "Rings"];
-
-    /// <summary>The back colors on offer. The first leaves each player's own deck color; the others put one color on every back.</summary>
-    public static readonly string[] BackColorNames = ["Deck color", "Green", "Navy", "Charcoal", "Burgundy", "Teal"];
-
-    private static readonly string[] BackColorHex = ["", "#3ddc84", "#5b7bff", "#b4b8c2", "#ff5c7a", "#2fd0e0"];
-
-    /// <summary>The color a card back is drawn in: the table's choice, or the player's own deck color.</summary>
-    public static string BackHex(NertzLook? look, int deckColor) =>
-        look is { BackColor: > 0 and < NertzLook.BackColors } ? BackColorHex[look.BackColor] : Hex(deckColor);
-
     public static readonly string[] FaceNames = ["Classic", "Four-color"];
 
     /// <summary>CSS classes that carry a look onto a screen.</summary>
-    public static string LookClass(NertzLook look) => $"nz-t-{look.Table} nz-b-{look.Back}";
+    public static string LookClass(NertzLook look) => $"nz-t-{look.Table}";
 
     public static string SuitGlyph(NertzSuit suit) => suit switch
     {

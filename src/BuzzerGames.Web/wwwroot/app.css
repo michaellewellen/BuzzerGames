@@ -1966,15 +1966,8 @@ body:has(.op-p), body:has(.op-e), body:has(.op-join) { background: linear-gradie
 .nz-card { position: relative; width: 100%; aspect-ratio: 260 / 379; border-radius: 9% / 6%; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 .nz-card.face { background: var(--c); padding: 3px; box-shadow: 0 2px 6px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .4); }
 .nz-card.face img { display: block; width: 100%; height: 100%; border-radius: 7% / 5%; pointer-events: none; -webkit-user-drag: none; }
-.nz-card.back {
-    background-color: #17171c;
-    background-image:
-        linear-gradient(45deg, transparent 44%, var(--c) 44%, var(--c) 56%, transparent 56%),
-        linear-gradient(-45deg, transparent 44%, var(--c) 44%, var(--c) 56%, transparent 56%);
-    background-size: 18px 18px;
-    border: 3px solid var(--c);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, .5), inset 0 0 0 2px rgba(255, 255, 255, .55);
-}
+.nz-card.back { background: none; box-shadow: 0 2px 6px rgba(0, 0, 0, .5); }
+.nz-card.back img { display: block; width: 100%; height: 100%; border-radius: 8% / 5.5%; pointer-events: none; -webkit-user-drag: none; }
 .nz-card.sel { transform: translateY(-.45rem); box-shadow: 0 0 0 3px #ffd60a, 0 .5rem 1rem rgba(0, 0, 0, .65); }
 
 .nz-chip { display: inline-block; flex: none; width: 1rem; height: 1rem; border-radius: 50%; background: var(--c); border: 2px solid #fff; vertical-align: -.1rem; }
@@ -2078,9 +2071,6 @@ body:has(.nz-phone.nz-t-3) { background: #3d0f1d; }
 body:has(.nz-phone.nz-t-4) { background: #0a4552; }
 .nz-phone { background: var(--nz-bg); }
 
-.nz-b-1 .nz-card.back { background-image: repeating-linear-gradient(90deg, transparent 0 7px, var(--c) 7px 12px); background-size: auto; }
-.nz-b-2 .nz-card.back { background-image: radial-gradient(circle, var(--c) 28%, transparent 31%); background-size: 14px 14px; }
-.nz-b-3 .nz-card.back { background-image: radial-gradient(circle at center, transparent 30%, var(--c) 31% 40%, transparent 41% 55%, var(--c) 56% 65%, transparent 66%); background-size: 100% 68%; background-position: center; background-repeat: no-repeat; }
 
 .nz-look { width: 100%; text-align: left; }
 .nz-look-row { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: .35rem 0; }
@@ -2088,3 +2078,31 @@ body:has(.nz-phone.nz-t-4) { background: #0a4552; }
 .nz-look-preview { display: flex; gap: .6rem; justify-content: center; margin: .6rem 0 .9rem; }
 .nz-pv { width: 3.6rem; }
 .nz-ghost { background: none; min-height: 0; padding: 0; }
+
+/* Choosing a deck in the lobby: the twelve backs, taken ones dimmed with the owner's name */
+.nz-decks { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; width: 100%; margin: .4rem 0 .8rem; }
+.nz-deck { position: relative; padding: .25rem .25rem .2rem; border: 2px solid transparent; border-radius: .6rem; background: rgba(255, 255, 255, .06); color: inherit; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: .2rem; }
+.nz-deck img { width: 100%; display: block; border-radius: 6px; }
+.nz-deck span { font-size: .68rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nz-deck.mine { border-color: #ffd60a; background: rgba(255, 214, 10, .16); }
+.nz-deck.taken { opacity: .4; cursor: default; }
+
+/* The score sheet: a column for each round, the round's best score starred, the overall leader crowned */
+.nz-sheet { width: 100%; border-collapse: collapse; margin: .8rem 0 .3rem; font-size: .9rem; }
+.nz-sheet th { font-size: .7rem; letter-spacing: .08em; opacity: .65; font-weight: 600; }
+.nz-sheet th, .nz-sheet td { padding: .3rem .35rem; text-align: right; white-space: nowrap; }
+.nz-sheet th:first-child, .nz-sheet td:first-child { text-align: left; }
+.nz-sheet .nz-sheetname { overflow: hidden; text-overflow: ellipsis; max-width: 7rem; display: inline-block; vertical-align: bottom; }
+.nz-sheet tr.lead { background: rgba(255, 211, 90, .14); }
+.nz-sheet tr.me { box-shadow: inset 3px 0 0 #ffd60a; }
+.nz-sheet .nz-cell.won { color: #ffd60a; font-weight: 800; background: rgba(255, 211, 90, .16); }
+.nz-sheet .nz-cell.neg { color: #ff9a9a; }
+.nz-sheet th.now, .nz-sheet td.now { border-left: 1px solid rgba(255, 255, 255, .15); }
+.nz-sheettotal { font-size: 1.05em; }
+.nz-star { color: #ffd60a; margin-right: .15em; }
+.nz-crown { margin-left: .3rem; }
+.nz-sheetkey { font-size: .75rem; margin: .2rem 0 .6rem; }
+.nz-tv-sheet { width: 100%; margin: 1rem 0; }
+.nz-tv-sheet .nz-sheet { font-size: clamp(1rem, 3vh, 1.9rem); }
+.nz-tv-sheet .nz-sheetname { max-width: 14rem; }
+.nz-tv-sheet .nz-sheetkey { font-size: clamp(.8rem, 1.8vh, 1.1rem); }

@@ -50,17 +50,17 @@ public sealed record NertzPlayerInfo(Guid Id, string Name, int Color, int NertzL
 /// <summary>One pile in the middle: built from an ace up to the king, by anyone, in one suit.</summary>
 public sealed record NertzPileInfo(int Id, NertzSuit Suit, int Top, int TopOwner, int Count, bool Complete);
 
-/// <summary>How the table looks, chosen in the lobby for everybody: the background, the card backs, and the card fronts. Each is an index into the lists in the web layer.</summary>
-public sealed record NertzLook(int Table = 0, int Back = 0, int Face = 0, int BackColor = 0)
+/// <summary>How the table looks, chosen in the lobby for everybody: the background, and the card fronts. Each is an index into the lists in the web layer.</summary>
+public sealed record NertzLook(int Table = 0, int Face = 0)
 {
-    /// <summary>0 = each player's own deck color; the rest are shared colors for every back.</summary>
-    public const int BackColors = 6;
     public const int Tables = 5;
-    public const int Backs = 4;
     public const int Faces = 2;
 }
 
 public sealed record NertzRoundLine(Guid PlayerId, int Played, int NertzLeft, int Points, int Total);
+
+/// <summary>One finished round, kept for the score sheet: who called Nertz (null if the table was stuck), every player's line, and who scored the most that round (more than one if level).</summary>
+public sealed record NertzRoundRecord(int Round, Guid? Caller, IReadOnlyList<NertzRoundLine> Lines, IReadOnlyList<Guid> Winners);
 
 public sealed record NertzSnapshot(
     string Code,
@@ -77,8 +77,23 @@ public sealed record NertzSnapshot(
     bool TieAtTheTop,
     int StuckVotes,
     int StuckNeeded,
-    NertzLook? Look = null)
+    NertzLook? Look = null,
+    IReadOnlyList<NertzRoundRecord>? Rounds = null)
 {
+    /// <summary>Every finished round so far, oldest first (empty before the first round ends).</summary>
+    public IReadOnlyList<NertzRoundRecord> History => Rounds ?? [];
+
+    /// <summary>The player or players on top of the running total (nobody before the first round ends).</summary>
+    public IReadOnlyList<Guid> Leaders
+    {
+        get
+        {
+            if (History.Count == 0 || Players.Count == 0) return [];
+            var top = Players.Max(p => p.Score);
+            return Players.Where(p => p.Score == top).Select(p => p.Id).ToList();
+        }
+    }
+
     /// <summary>The table's look (the plain one if none was picked).</summary>
     public NertzLook Style => Look ?? new NertzLook();
 

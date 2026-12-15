@@ -539,18 +539,65 @@ static class NertzChecks
         run("Nertz: the table's look is picked in the lobby by a player, validated, shown to everyone and kept for later rounds", () =>
         {
             var t = new NertzTable(players: 2, start: false);
-            Check.Equal(0, t.S.Style.Table + t.S.Style.Back + t.S.Style.Face, "plain look to begin with");
-            Check.Fails(t.Game.SetLook(Guid.NewGuid(), 1, 1, 1), "a stranger changing it");
-            Check.Fails(t.Game.SetLook(t.Tokens[0], NertzLook.Tables, 0, 0), "a table off the list");
-            Check.Fails(t.Game.SetLook(t.Tokens[0], 0, -1, 0), "a back off the list");
-            Check.Fails(t.Game.SetLook(t.Tokens[0], 0, 0, NertzLook.Faces), "a face off the list");
-            Check.Fails(t.Game.SetLook(t.Tokens[0], 0, 0, 0, NertzLook.BackColors), "a back color off the list");
-            Check.Ok(t.Game.SetLook(t.Tokens[1], 2, 3, 1, 4));
-            Check.Equal(new NertzLook(2, 3, 1, 4), t.S.Style, "the look");
+            Check.Equal(0, t.S.Style.Table + t.S.Style.Face, "plain look to begin with");
+            Check.Fails(t.Game.SetLook(Guid.NewGuid(), 1, 1), "a stranger changing it");
+            Check.Fails(t.Game.SetLook(t.Tokens[0], NertzLook.Tables, 0), "a table off the list");
+            Check.Fails(t.Game.SetLook(t.Tokens[0], -1, 0), "a table below the list");
+            Check.Fails(t.Game.SetLook(t.Tokens[0], 0, NertzLook.Faces), "a face off the list");
+            Check.Ok(t.Game.SetLook(t.Tokens[1], 2, 1));
+            Check.Equal(new NertzLook(2, 1), t.S.Style, "the look");
             Check.Ok(t.Game.Start(t.Tokens[0]));
             t.Go();
-            Check.Fails(t.Game.SetLook(t.Tokens[0], 1, 1, 0), "changing it once the cards are dealt");
-            Check.Equal(new NertzLook(2, 3, 1, 4), t.S.Style, "unchanged");
+            Check.Fails(t.Game.SetLook(t.Tokens[0], 1, 0), "changing it once the cards are dealt");
+            Check.Equal(new NertzLook(2, 1), t.S.Style, "unchanged");
+        });
+
+        run("Nertz: each player chooses one of the twelve decks in the lobby, and no two players can hold the same one", () =>
+        {
+            var t = new NertzTable(players: 3, start: false);
+            Check.Equal("0,1,2", string.Join(",", t.S.Players.Select(p => p.Color)), "decks handed out in order at first");
+            Check.Fails(t.Game.ChooseDeck(Guid.NewGuid(), 5), "a stranger choosing");
+            Check.Fails(t.Game.ChooseDeck(t.Tokens[0], -1), "a deck below the list");
+            Check.Fails(t.Game.ChooseDeck(t.Tokens[0], NertzGame.DeckChoices), "an extra deck (they are only handed out automatically)");
+            Check.Fails(t.Game.ChooseDeck(t.Tokens[0], 1), "somebody else's deck");
+            Check.Ok(t.Game.ChooseDeck(t.Tokens[0], 7));
+            Check.Equal(7, t.H(0).Color, "the phone's own deck");
+            Check.Equal(7, t.S.Player(t.Ids[0])!.Color, "the table sees it");
+            Check.Ok(t.Game.ChooseDeck(t.Tokens[0], 7));   // the same one again is fine
+            Check.Ok(t.Game.ChooseDeck(t.Tokens[1], 0));   // the deck player 0 just gave up
+            Check.Ok(t.Game.Start(t.Tokens[0]));
+            t.Go();
+            Check.Equal(0, t.H(1).WasteCount, "dealt");
+            Check.Fails(t.Game.ChooseDeck(t.Tokens[2], 9), "changing deck once the cards are dealt");
+            Check.True(t.H(0).Work.All(w => w.All(c => c.Owner == 7)), "the cards dealt are from the chosen deck");
+        });
+
+        run("Nertz: the score sheet remembers every round: who won it, who went out, and the running leader", () =>
+        {
+            var t = new NertzTable(players: 3, start: false, deckFor: NertzDecks.Decks(new() { [0] = (NertzDecks.SpadesOut, null) }));
+            Check.Equal(0, t.S.History.Count, "no rounds yet");
+            Check.Equal(0, t.S.Leaders.Count, "no leader before a round is played");
+            Check.Ok(t.Game.Start(t.Tokens[0]));
+            t.Go();
+            for (var i = 0; i < 13; i++) Check.Ok(t.CenterNertz(0));
+            var s = t.S;
+            Check.Equal(1, s.History.Count, "one round on the sheet");
+            Check.Equal(1, s.History[0].Round, "its number");
+            Check.Equal<Guid?>(t.Ids[0], s.History[0].Caller, "who went out");
+            Check.Equal(1, s.History[0].Winners.Count, "one winner");
+            Check.Equal(t.Ids[0], s.History[0].Winners[0], "the one with the most points");
+            Check.Equal(3, s.History[0].Lines.Count, "everyone's line");
+            Check.Equal(t.Ids[0], s.Leaders.Single(), "and the overall leader");
+            Check.Ok(t.Game.NextRound(t.Tokens[1]));
+            t.Go();
+            Check.Ok(t.Game.SetStuck(t.Tokens[0], true));
+            Check.Ok(t.Game.SetStuck(t.Tokens[1], true));   // two of three ends the round
+            s = t.S;
+            Check.Equal(2, s.History.Count, "a stuck round is on the sheet too");
+            Check.True(s.History[1].Caller is null, "nobody went out");
+            Check.True(s.History[1].Winners.Count >= 1, "someone still scored the most");
+            Check.Ok(t.Game.BackToLobby(t.Tokens[0]));
+            Check.Equal(0, t.S.History.Count, "the sheet is cleared with the game");
         });
 
         run("Nertz: the first to reach the target score at the end of a round wins the game", () =>

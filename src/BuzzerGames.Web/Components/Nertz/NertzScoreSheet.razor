@@ -1,0 +1,68 @@
+@*
+    The score sheet: a row for each player, a column for each round played, and the running total. The best score of each round is starred, and
+    whoever leads overall wears the crown. On the big screen it also shows how the last round went (cards played, cards left in the Nertz pile).
+*@
+@{
+    var s = Snapshot;
+    var rounds = s.History;
+    var shown = rounds.Skip(Math.Max(0, rounds.Count - MaxRounds)).ToList();
+    var hidden = rounds.Count - shown.Count;
+    var leaders = s.Leaders;
+    var last = rounds.Count > 0 ? rounds[^1] : null;
+    var ordered = s.Players.OrderByDescending(p => p.Score).ThenBy(p => p.Name).ToList();
+}
+
+<table class="nz-sheet @(Compact ? "compact" : "")">
+    <thead>
+        <tr>
+            <th></th>
+            @if (!Compact)
+            {
+                <th>Played</th>
+                <th>Left</th>
+            }
+            @if (hidden > 0) { <th title="@hidden earlier rounds">…</th> }
+            @foreach (var r in shown) { <th class="@(r == last ? "now" : "")">R@(r.Round)</th> }
+            <th>Total</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var p in ordered)
+        {
+            var lead = leaders.Contains(p.Id);
+            var lastLine = last?.Lines.FirstOrDefault(l => l.PlayerId == p.Id);
+            <tr @key="p.Id" class="@(lead ? "lead" : "") @(p.Id == MeId ? "me" : "")">
+                <td class="nz-who"><i class="nz-chip" style="--c:@NertzUi.Hex(p.Color)"></i> <span class="nz-sheetname">@p.Name</span>@if (lead) { <span class="nz-crown" title="Leads overall">👑</span> }</td>
+                @if (!Compact)
+                {
+                    <td>@(lastLine?.Played.ToString() ?? "–")</td>
+                    <td>@(lastLine?.NertzLeft.ToString() ?? "–")</td>
+                }
+                @if (hidden > 0) { <td></td> }
+                @foreach (var r in shown)
+                {
+                    var line = r.Lines.FirstOrDefault(l => l.PlayerId == p.Id);
+                    var won = line is not null && r.Winners.Contains(p.Id);
+                    <td class="nz-cell @(won ? "won" : "") @(line is { Points: < 0 } ? "neg" : "") @(r == last ? "now" : "")">
+                        @if (line is null) { <span class="muted">–</span> }
+                        else { @if (won) { <span class="nz-star" title="Won round @r.Round">★</span> } @NertzUi.Signed(line.Points) }
+                    </td>
+                }
+                <td class="nz-sheettotal"><b>@p.Score</b></td>
+            </tr>
+        }
+    </tbody>
+</table>
+<p class="muted nz-sheetkey"><span class="nz-star">★</span> won the round · 👑 leads overall@(last?.Caller is { } c ? $" · round {last.Round}: {s.Player(c)?.Name} went out" : "")</p>
+
+@code {
+    [Parameter, EditorRequired] public NertzSnapshot Snapshot { get; set; } = default!;
+
+    /// <summary>A narrow version for a phone: no detail columns, fewer rounds.</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    /// <summary>The player to highlight (on their own phone).</summary>
+    [Parameter] public Guid MeId { get; set; }
+
+    private int MaxRounds => Compact ? 6 : 12;
+}

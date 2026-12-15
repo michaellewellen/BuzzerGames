@@ -81,7 +81,7 @@ static class NertzWebChecks
             Check.True(!Render.Has(mine, "/cards/QD.png"), "P1's nertz top isn't either");
             Check.True(Render.Has(mine, ">13<"), "13 in the Nertz pile");
             Check.True(Render.Has(mine, ">35<"), "35 in the stream");
-            Check.Equal(5, Render.Count(mine, "<img"), "four work piles and the Nertz top");
+            Check.Equal(6, Render.Count(mine, "<img"), "four work piles, the Nertz top, and the back of the stream");
             var theirs = Phone(t, 1);
             Check.True(Render.Has(theirs, "/cards/KD.png") && Render.Has(theirs, "/cards/JD.png"), "P1 sees their own");
             Check.True(!Render.Has(theirs, "/cards/2C.png"), "and not P0's");
@@ -94,7 +94,7 @@ static class NertzWebChecks
             var waste = t.H(0).WasteTop!.Value;
             var html = Phone(t, 0);
             Check.True(Render.Has(html, $"/cards/{waste.Code}.png"), "the top turned card is showing");
-            Check.Equal(6, Render.Count(html, "<img"), "five plus the turned card");
+            Check.Equal(7, Render.Count(html, "<img"), "five, the turned card and the back of the stream");
             Check.True(Render.Has(html, ">32<"), "32 left in the stream");
         });
 
@@ -165,20 +165,59 @@ static class NertzWebChecks
         {
             var t = Table(start: false);
             var phone = Phone(t, 0);
-            foreach (var name in NertzUi.TableNames.Concat(NertzUi.BackNames).Concat(NertzUi.BackColorNames).Concat(NertzUi.FaceNames)) Check.True(Render.Has(phone, ">" + name + "<"), name + " on offer");
-            Check.True(Render.Has(Phone(t, 0), "nz-t-0 nz-b-0"), "the plain look to begin with");
-            Check.True(Render.Has(Phone(t, 0), "--c:" + NertzUi.Hex(t.H(0).Color)), "backs start in each player's own color");
-            Check.Ok(t.Game.SetLook(t.Tokens[1], 3, 2, 1, 1));
-            Check.True(Render.Has(Phone(t, 0), "nz-card back  \" style=\"--c:#3ddc84\"") || Render.Has(Phone(t, 0), "--c:#3ddc84"), "and in the chosen color once one is picked");
+            foreach (var name in NertzUi.TableNames.Concat(NertzUi.FaceNames)) Check.True(Render.Has(phone, ">" + name + "<"), name + " on offer");
+            Check.True(Render.Has(Phone(t, 0), "nz-t-0"), "the plain look to begin with");
+            Check.Ok(t.Game.SetLook(t.Tokens[1], 3, 1));
             var tv = Tv(t);
-            Check.True(Render.Has(tv, "nz-t-3 nz-b-2"), "the TV takes the table and backs");
-            Check.True(Render.Has(tv, "Burgundy table") && Render.Has(tv, "green Dots backs") && Render.Has(tv, "Four-color cards"), "the TV says what was picked");
-            Check.True(Render.Has(Phone(t, 0), "nz-t-3 nz-b-2"), "so does every phone");
+            Check.True(Render.Has(tv, "nz-t-3"), "the TV takes the table");
+            Check.True(Render.Has(tv, "Burgundy table") && Render.Has(tv, "Four-color cards"), "the TV says what was picked");
+            Check.True(Render.Has(Phone(t, 0), "nz-t-3"), "so does every phone");
             Check.Ok(t.Game.Start(t.Tokens[0]));
             t.Go();
             Check.Ok(t.CenterNertz(0));   // A♥
             Check.True(Render.Has(Tv(t), "/cards4/AH.png"), "the middle uses the four-color pictures");
             Check.True(Render.Has(Phone(t, 0), "/cards4/2C.png") && !Render.Has(Phone(t, 0), "/cards/2C.png"), "and so does a phone");
+        });
+
+        run("Nertz: the lobby shows the twelve decks, marks the ones taken with the owner's name, and a pick changes the deck on the phone and the board", () =>
+        {
+            var t = Table(start: false);
+            var html = Phone(t, 0);
+            Check.Equal(12, Render.Count(html, "<button class=\"nz-deck "), "twelve decks to choose from");
+            Check.True(Render.Has(html, "/backs/0.png") && Render.Has(html, "/backs/11.png"), "each with its own back");
+            Check.True(Render.Has(html, ">P1<") && Render.Has(html, ">P2<"), "taken decks carry the name of who has them");
+            Check.Equal(2, Render.Count(html, " taken\""), "and are dimmed");
+            Check.Equal(1, Render.Count(html, "nz-deck mine"), "your own is marked");
+            Check.Ok(t.Game.ChooseDeck(t.Tokens[0], 8));
+            Check.True(System.Text.RegularExpressions.Regex.IsMatch(Phone(t, 0), "nz-deck mine\\s*\"\\s+style=\"--c:" + NertzUi.Hex(8)), "the new pick is marked");
+            Check.True(Render.Has(Tv(t), "--c:" + NertzUi.Hex(8)), "and the board's chip follows");
+        });
+
+        run("Nertz: during play, backs show the player's own deck back and the face frames take its color", () =>
+        {
+            var t = Table();
+            Check.True(Render.Has(Phone(t, 0), "/backs/0.png"), "P0's stream shows deck 1's back");
+            Check.True(Render.Has(Phone(t, 1), "/backs/1.png") && !Render.Has(Phone(t, 1), "/backs/0.png"), "P1's shows deck 2's");
+        });
+
+        run("Nertz: the score sheet stars each round's best score, crowns the leader and keeps every round", () =>
+        {
+            var t = new NertzTable(3, deckFor: NertzDecks.Decks(new() { [0] = (NertzDecks.SpadesOut, null) }));
+            for (var i = 0; i < 13; i++) Check.Ok(t.CenterNertz(0));
+            var tv = Tv(t);
+            Check.True(Render.Has(tv, ">R1<"), "a column for round 1");
+            Check.True(Render.Has(tv, "nz-crown"), "the leader wears the crown");
+            Check.Equal(1, Render.Count(tv, "nz-cell won"), "one round winner this round");
+            Check.True(Render.Has(tv, "nz-star"), "starred");
+            Check.Ok(t.Game.NextRound(t.Tokens[1]));
+            t.Go();
+            Check.Ok(t.Game.SetStuck(t.Tokens[0], true));
+            Check.Ok(t.Game.SetStuck(t.Tokens[1], true));   // two of three ends the round
+            var after = Tv(t);
+            Check.True(Render.Has(after, ">R1<") && Render.Has(after, ">R2<"), "both rounds are on the sheet");
+            var phone = Phone(t, 1);
+            Check.True(Render.Has(phone, "nz-sheet compact"), "the phone has the compact sheet");
+            Check.True(Render.Has(phone, ">R2<"), "with the rounds so far");
         });
 
         run("Nertz: all 52 card pictures are there, and the home page has a Nertz tile with a picture", () =>
@@ -198,6 +237,7 @@ static class NertzWebChecks
 
         run("Nertz: all 16 deck colors are different, and every name has a color", () =>
         {
+            for (var d = 0; d < NertzUi.Colors.Length; d++) Check.True(File.Exists(Path.Combine(WwwRoot(), "backs", d + ".png")), "a back for deck " + d);
             Check.Equal(NertzGame.MaxPlayers, NertzUi.Colors.Distinct().Count(), "16 different colors");
             Check.Equal(NertzUi.Colors.Length, NertzUi.ColorNames.Distinct().Count(), "16 different names");
             Check.Equal(NertzUi.Colors[3], NertzUi.Hex(3 + 16), "colors wrap round");

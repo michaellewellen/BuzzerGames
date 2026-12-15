@@ -26,7 +26,19 @@
         case NertzPhase.Lobby:
             <section class="card center nz-lobby">
                 <h2>You're in!</h2>
-                <p>Your cards are <b class="nz-colorname" style="color:@NertzUi.Hex(h.Color)">@NertzUi.ColorName(h.Color)</b>.</p>
+                <p>Pick your deck. Each one is a different back and color.</p>
+                <div class="nz-decks">
+                    @for (var d = 0; d < NertzGame.DeckChoices; d++)
+                    {
+                        var deck = d;
+                        var owner = s.Players.FirstOrDefault(p => p.Color == deck);
+                        var mineDeck = deck == h.Color;
+                        <button class="nz-deck @(mineDeck ? "mine" : "") @(owner is not null && !mineDeck ? "taken" : "")" style="--c:@NertzUi.Hex(deck)" disabled="@(owner is not null && !mineDeck)" title="@NertzUi.DeckName(deck)" @onclick="() => Choose(deck)">
+                            <img src="@NertzUi.BackImage(deck)" alt="@NertzUi.DeckName(deck)" />
+                            <span>@(owner?.Name ?? NertzUi.ColorName(deck))</span>
+                        </button>
+                    }
+                </div>
                 <ul class="nz-players">
                     @foreach (var p in s.Players)
                     {
@@ -46,28 +58,14 @@
                         @for (var i = 0; i < NertzLook.Tables; i++)
                         {
                             var n = i;
-                            <button class="btn btn-small @(s.Style.Table == n ? "" : "btn-quiet")" @onclick="() => Look(n, s.Style.Back, s.Style.Face, s.Style.BackColor)">@NertzUi.TableNames[n]</button>
-                        }
-                    </div>
-                    <div class="nz-look-row"><span>Backs</span>
-                        @for (var i = 0; i < NertzLook.Backs; i++)
-                        {
-                            var n = i;
-                            <button class="btn btn-small @(s.Style.Back == n ? "" : "btn-quiet")" @onclick="() => Look(s.Style.Table, n, s.Style.Face, s.Style.BackColor)">@NertzUi.BackNames[n]</button>
-                        }
-                    </div>
-                    <div class="nz-look-row"><span>Back color</span>
-                        @for (var i = 0; i < NertzLook.BackColors; i++)
-                        {
-                            var n = i;
-                            <button class="btn btn-small @(s.Style.BackColor == n ? "" : "btn-quiet")" @onclick="() => Look(s.Style.Table, s.Style.Back, s.Style.Face, n)">@NertzUi.BackColorNames[n]</button>
+                            <button class="btn btn-small @(s.Style.Table == n ? "" : "btn-quiet")" @onclick="() => Look(n, s.Style.Face)">@NertzUi.TableNames[n]</button>
                         }
                     </div>
                     <div class="nz-look-row"><span>Cards</span>
                         @for (var i = 0; i < NertzLook.Faces; i++)
                         {
                             var n = i;
-                            <button class="btn btn-small @(s.Style.Face == n ? "" : "btn-quiet")" @onclick="() => Look(s.Style.Table, s.Style.Back, n, s.Style.BackColor)">@NertzUi.FaceNames[n]</button>
+                            <button class="btn btn-small @(s.Style.Face == n ? "" : "btn-quiet")" @onclick="() => Look(s.Style.Table, n)">@NertzUi.FaceNames[n]</button>
                         }
                     </div>
                     <div class="nz-look-preview">
@@ -196,23 +194,9 @@
                 {
                     <p class="nz-tie">Level at the top. One more round decides it.</p>
                 }
-                <table class="nz-table-scores">
-                    <thead><tr><th></th><th>Played</th><th>Left</th><th>Round</th><th>Total</th></tr></thead>
-                    <tbody>
-                        @foreach (var line in s.Result)
-                        {
-                            var who = s.Player(line.PlayerId);
-                            <tr class="@(line.PlayerId == PlayerId ? "me" : "")" @key="line.PlayerId">
-                                <td class="nz-who"><i class="nz-chip" style="--c:@NertzUi.Hex(who?.Color ?? 0)"></i> @who?.Name</td>
-                                <td>@line.Played</td>
-                                <td>@line.NertzLeft</td>
-                                <td class="@(line.Points < 0 ? "neg" : "")">@NertzUi.Signed(line.Points)</td>
-                                <td><b>@line.Total</b></td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-                <p class="muted">Each card in the middle is +1. Each card left in your Nertz pile is -2.</p>
+                <NertzScoreSheet Snapshot="s" Compact="true" MeId="PlayerId" />
+
+                <p class="muted">Each card in the middle is +1. Each card left in a Nertz pile is -2.</p>
                 @if (s.Phase == NertzPhase.RoundOver)
                 {
                     <button class="btn btn-start btn-wide" @onclick="NextRound">Deal the next round</button>
@@ -388,7 +372,9 @@
         if (!r.Ok) Say(r.Error);
     }
 
-    private void Look(int table, int back, int face, int backColor) => Report(Game.SetLook(Token, table, back, face, backColor));
+    private void Look(int table, int face) => Report(Game.SetLook(Token, table, face));
+
+    private void Choose(int deck) => Report(Game.ChooseDeck(Token, deck));
 
     private void SetTarget(int target) => Report(Game.SetTargetScore(Token, target));
 
