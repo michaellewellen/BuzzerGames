@@ -21,7 +21,7 @@ static class WizardWebChecks
     {
         Console.WriteLine("Wizard screens");
 
-        run("Wizard: the table seats everyone round the edge, with a trump card in the middle and a mark for every void suit", () =>
+        run("Wizard: the table seats everyone round the edge, with a trump card in the middle and no void marks", () =>
         {
             foreach (var n in new[] { 3, 4, 5, 6 })
             {
@@ -29,8 +29,7 @@ static class WizardWebChecks
                 Check.Equal(n, Render.Count(html, "class=\"wz-seat"), $"{n} seats");
                 Check.True(Render.Has(html, "wz-n" + n), "table shape class");
                 Check.True(Render.Has(html, "wz-trumpcard"), "the trump card");
-                Check.True(Render.Shows(html, "no ♠") && Render.Shows(html, "no ♦"), "void marks for spades and diamonds");
-                Check.True(!Render.Shows(html, "no ♥") && !Render.Shows(html, "no ♣"), "and only those");
+                Check.True(!Render.Shows(html, "no ♠") && !Render.Has(html, "wz-void"), "no void marks: counting cards is up to the player");
                 Check.Equal(n >= 5 ? 1 : 0, Render.Count(html, "<polygon"), "a pentagon or hexagon from five seats");
             }
         });

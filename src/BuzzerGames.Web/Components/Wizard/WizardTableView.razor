@@ -1,7 +1,6 @@
 @*
     The table, seen from one seat: the player looking at the screen is at the bottom and everyone else sits round the edge in turn order, clockwise.
-    Each seat shows its name, its bid and the tricks it has won, its score, the dealer's button, and a "no ♠" mark for every suit it has been seen
-    unable to follow (so a card counter can see who is short). The card each seat has played this trick lies on the table in front of it, and the
+    Each seat shows its name, its bid and the tricks it has won, its score, the dealer's button. The card each seat has played this trick lies on the table in front of it, and the
     trump card is in the middle. On the TV the same table is drawn bigger, from the first seat.
 *@
 @{
@@ -45,15 +44,6 @@
                 else if (s.Phase == WizPhase.Bidding) { <span class="wz-bid pending">bid?</span> }
                 <span class="wz-score">@seat.Score</span>
             </div>
-            @if (seat.VoidMask != 0)
-            {
-                <div class="wz-voids" title="Seen unable to follow these suits">
-                    @for (var su = 0; su < 4; su++)
-                    {
-                        if ((seat.VoidMask & (1 << su)) != 0) { <span class="wz-void @(WizardUi.Red(su) ? "red" : "")">no @WizardUi.Glyph(su)</span> }
-                    }
-                </div>
-            }
         </div>
         @if (play is not null)
         {
