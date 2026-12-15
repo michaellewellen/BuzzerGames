@@ -259,9 +259,13 @@ public sealed class NertzGame : IDisposable
         if (!TryPlayer(token, out var p, out var fail)) return fail;
         if (p.Stock.Count == 0)
         {
+            // The stream is used up: this tap only turns the turned pile back over, so you see the stream full and the turned pile empty.
+            // The next tap turns over the first three again.
             if (p.Waste.Count == 0) return Result.Fail("There's nothing left to turn over.");
             p.Stock = Enumerable.Reverse(p.Waste).ToList();
             p.Waste = [];
+            Acted(p);
+            return Result.Success;
         }
         for (var i = 0; i < FlipCount && p.Stock.Count > 0; i++)
         {

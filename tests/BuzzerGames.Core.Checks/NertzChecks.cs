@@ -217,7 +217,7 @@ static class NertzChecks
             Check.Equal(6, t.H(0).WasteCount, "six turned");
         });
 
-        run("Nertz: when the stream runs out it flips back over in the same order, so the same cards come up", () =>
+        run("Nertz: when the stream runs out, one tap turns the pile back over (nothing turned), and the next turns over the same first three", () =>
         {
             var t = new NertzTable(players: 1, seed: 5);
             var tops = new List<string>();
@@ -225,7 +225,11 @@ static class NertzChecks
             Check.Equal(0, t.H(0).StockCount, "the stream is used up (11 flips of three and one of two)");
             Check.Equal(35, t.H(0).WasteCount, "all 35 are turned over");
             Check.Ok(t.Flip(0));
-            Check.Equal(32, t.H(0).StockCount, "turned over and drawn again");
+            Check.Equal(35, t.H(0).StockCount, "the pile is turned back over, whole");
+            Check.Equal(0, t.H(0).WasteCount, "and nothing is turned yet");
+            Check.True(t.H(0).WasteTop is null, "no card to play until the next tap");
+            Check.Ok(t.Flip(0));
+            Check.Equal(32, t.H(0).StockCount, "then three are drawn again");
             Check.Equal(tops[0], t.H(0).WasteTop!.Value.Code, "the same three cards come up first");
             for (var i = 1; i < 12; i++) { Check.Ok(t.Flip(0)); Check.Equal(tops[i], t.H(0).WasteTop!.Value.Code, $"flip {i + 1} of the second time through"); }
             Check.True(t.Game.Audit().Count == 0, "audit: " + string.Join("; ", t.Game.Audit()));
