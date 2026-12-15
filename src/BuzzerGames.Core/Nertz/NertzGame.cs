@@ -56,6 +56,7 @@ public sealed class NertzGame : IDisposable
         public int Played { get; set; }
         public int Score { get; set; }
         public bool Stuck { get; set; }
+        public bool Ready { get; set; }       // in the lobby: has settled on a deck
     }
 
     private sealed class Pile(int id, NertzSuit suit)
@@ -171,9 +172,23 @@ public sealed class NertzGame : IDisposable
         if (me is null) return Result.Fail("Only players can do that.");
         if (_phase != NertzPhase.Lobby) return Result.Fail("Pick your deck in the lobby.");
         if (deck < 0 || deck >= DeckChoices) return Result.Fail("That deck isn't on the list.");
-        if (me.Color == deck) return Result.Success;
-        if (_players.Any(p => p.Color == deck)) return Result.Fail("Somebody already has that deck.");
+        if (me.Color != deck && _players.Any(p => p.Color == deck)) return Result.Fail("Somebody already has that deck.");
         me.Color = deck;
+        me.Ready = true;   // picking one is settling on it
+        _phaseDirty = _tableDirty = true;
+        return Result.Success;
+    });
+
+    /// <summary>
+    /// A player says they're happy with the deck they have (or takes that back to change it). The cards can't be dealt until every player has settled
+    /// on a deck, so nobody is dealt in with a deck they didn't choose.
+    /// </summary>
+    public Result SetDeckReady(Guid token, bool ready) => Run(() =>
+    {
+        var me = _players.FirstOrDefault(p => p.Token == token);
+        if (me is null) return Result.Fail("Only players can do that.");
+        if (_phase != NertzPhase.Lobby) return Result.Fail("Pick your deck in the lobby.");
+        me.Ready = ready;
         _phaseDirty = _tableDirty = true;
         return Result.Success;
     });
@@ -184,6 +199,8 @@ public sealed class NertzGame : IDisposable
         if (!IsMember(token)) return Result.Fail("Only players can start the game.");
         if (_phase != NertzPhase.Lobby) return Result.Fail("The game has already started.");
         if (_players.Count < MinPlayers) return Result.Fail("Nobody has joined yet.");
+        var waiting = _players.Where(p => !p.Ready).Select(p => p.Name).ToList();
+        if (waiting.Count > 0) return Result.Fail("Waiting for " + string.Join(", ", waiting) + " to pick a deck.");
         foreach (var p in _players) p.Score = 0;
         _round = 0;
         _history.Clear();
@@ -362,7 +379,7 @@ public sealed class NertzGame : IDisposable
     {
         lock (_gate)
         {
-            var players = _players.Select(p => new NertzPlayerInfo(p.Id, p.Name, p.Color, p.Nertz.Count, p.Played, p.Score, p.Stuck)).ToList();
+            var players = _players.Select(p => new NertzPlayerInfo(p.Id, p.Name, p.Color, p.Nertz.Count, p.Played, p.Score, p.Stuck, p.Ready)).ToList();
             var piles = _piles.Select(x => new NertzPileInfo(x.Id, x.Suit, x.Top.Rank, x.Top.Owner, x.Cards.Count, x.Complete)).ToList();
             return new NertzSnapshot(_code, _phase, _version, _round, _target, players, piles, GoInMs(), _caller, _lines, _winners, _tie, StuckVotes(), StuckNeeded(), _look, _history.ToList());
         }

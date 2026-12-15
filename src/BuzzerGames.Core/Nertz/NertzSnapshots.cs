@@ -45,7 +45,7 @@ public readonly record struct NertzSource(NertzZone Zone, int Pile, int Index, i
     public static NertzSource Work(int pile, int index, NertzCard card) => new(NertzZone.Work, pile, index, card.Id);
 }
 
-public sealed record NertzPlayerInfo(Guid Id, string Name, int Color, int NertzLeft, int Played, int Score, bool Stuck);
+public sealed record NertzPlayerInfo(Guid Id, string Name, int Color, int NertzLeft, int Played, int Score, bool Stuck, bool Ready = false);
 
 /// <summary>One pile in the middle: built from an ace up to the king, by anyone, in one suit.</summary>
 public sealed record NertzPileInfo(int Id, NertzSuit Suit, int Top, int TopOwner, int Count, bool Complete);

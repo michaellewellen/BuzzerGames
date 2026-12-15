@@ -57,8 +57,15 @@ sealed class NertzTable
             Tokens.Add(join.Token);
             Ids.Add(Game.GetSeat(join.Token).PlayerId!.Value);
         }
-        if (start) Check.Ok(Game.Start(Tokens[0]));
+        if (start) Check.Ok(Begin());
         if (start && go) Go();
+    }
+
+    /// <summary>Everyone settles on the deck they were given, then the cards are dealt.</summary>
+    public Result Begin()
+    {
+        foreach (var token in Tokens) Check.Ok(Game.SetDeckReady(token, true));
+        return Game.Start(Tokens[0]);
     }
 
     public NertzSnapshot S => Game.Snapshot();
@@ -160,7 +167,7 @@ static class NertzChecks
             var layout1 = Enumerable.Range(0, 3).Select(i => t.H(i).NertzTop!.Value.Code + string.Join("", t.H(i).Work.Select(w => w[0].Code))).ToList();
             Check.True(layout1.Distinct().Count() == 3, "three different layouts");
             Check.Ok(t.Game.BackToLobby(t.Tokens[0]));
-            Check.Ok(t.Game.Start(t.Tokens[0]));
+            Check.Ok(t.Begin());
             t.Go();
             var layout2 = Enumerable.Range(0, 3).Select(i => t.H(i).NertzTop!.Value.Code + string.Join("", t.H(i).Work.Select(w => w[0].Code))).ToList();
             Check.True(!layout1.SequenceEqual(layout2), "a new deal differs from the last");
@@ -546,7 +553,7 @@ static class NertzChecks
             Check.Fails(t.Game.SetLook(t.Tokens[0], 0, NertzLook.Faces), "a face off the list");
             Check.Ok(t.Game.SetLook(t.Tokens[1], 2, 1));
             Check.Equal(new NertzLook(2, 1), t.S.Style, "the look");
-            Check.Ok(t.Game.Start(t.Tokens[0]));
+            Check.Ok(t.Begin());
             t.Go();
             Check.Fails(t.Game.SetLook(t.Tokens[0], 1, 0), "changing it once the cards are dealt");
             Check.Equal(new NertzLook(2, 1), t.S.Style, "unchanged");
@@ -565,11 +572,36 @@ static class NertzChecks
             Check.Equal(7, t.S.Player(t.Ids[0])!.Color, "the table sees it");
             Check.Ok(t.Game.ChooseDeck(t.Tokens[0], 7));   // the same one again is fine
             Check.Ok(t.Game.ChooseDeck(t.Tokens[1], 0));   // the deck player 0 just gave up
-            Check.Ok(t.Game.Start(t.Tokens[0]));
+            Check.Ok(t.Begin());
             t.Go();
             Check.Equal(0, t.H(1).WasteCount, "dealt");
             Check.Fails(t.Game.ChooseDeck(t.Tokens[2], 9), "changing deck once the cards are dealt");
             Check.True(t.H(0).Work.All(w => w.All(c => c.Owner == 7)), "the cards dealt are from the chosen deck");
+        });
+
+        run("Nertz: the cards can't be dealt until every player has settled on a deck, and picking a deck settles it", () =>
+        {
+            var t = new NertzTable(players: 3, start: false);
+            Check.True(t.S.Players.All(p => !p.Ready), "nobody is ready when they join");
+            var early = t.Game.Start(t.Tokens[0]);
+            Check.Fails(early, "dealing before anyone has picked");
+            Check.True(early.Error!.Contains("P0") && early.Error.Contains("P2"), "it says who is being waited for");
+            Check.Ok(t.Game.ChooseDeck(t.Tokens[0], 5));
+            Check.True(t.S.Player(t.Ids[0])!.Ready, "picking a deck settles it");
+            Check.Ok(t.Game.SetDeckReady(t.Tokens[1], true));
+            Check.Fails(t.Game.Start(t.Tokens[0]), "one player still hasn't picked");
+            Check.Ok(t.Game.SetDeckReady(t.Tokens[1], false));
+            Check.True(!t.S.Player(t.Ids[1])!.Ready, "and a player can take it back to change their mind");
+            Check.Ok(t.Game.SetDeckReady(t.Tokens[1], true));
+            Check.Ok(t.Game.SetDeckReady(t.Tokens[2], true));
+            Check.Fails(t.Game.SetDeckReady(Guid.NewGuid(), true), "a stranger");
+            var late = t.Game.JoinPlayer("Late");
+            Check.Ok(late);
+            Check.Fails(t.Game.Start(t.Tokens[0]), "somebody joined after everyone was ready");
+            Check.Ok(t.Game.SetDeckReady(late.Token, true));
+            Check.Ok(t.Game.Start(t.Tokens[0]));
+            t.Go();
+            Check.Fails(t.Game.SetDeckReady(t.Tokens[0], false), "changing it once the cards are dealt");
         });
 
         run("Nertz: the score sheet remembers every round: who won it, who went out, and the running leader", () =>
@@ -577,7 +609,7 @@ static class NertzChecks
             var t = new NertzTable(players: 3, start: false, deckFor: NertzDecks.Decks(new() { [0] = (NertzDecks.SpadesOut, null) }));
             Check.Equal(0, t.S.History.Count, "no rounds yet");
             Check.Equal(0, t.S.Leaders.Count, "no leader before a round is played");
-            Check.Ok(t.Game.Start(t.Tokens[0]));
+            Check.Ok(t.Begin());
             t.Go();
             for (var i = 0; i < 13; i++) Check.Ok(t.CenterNertz(0));
             var s = t.S;
@@ -608,7 +640,7 @@ static class NertzChecks
             Check.Fails(t.Game.SetTargetScore(Guid.NewGuid(), 50), "a stranger setting it");
             Check.Ok(t.Game.SetTargetScore(t.Tokens[0], 30));
             Check.Equal(30, t.S.TargetScore, "target");
-            Check.Ok(t.Game.Start(t.Tokens[0]));
+            Check.Ok(t.Begin());
             t.Go();
             Check.Fails(t.Game.SetTargetScore(t.Tokens[0], 50), "changing it mid-game");
             for (var i = 0; i < 13; i++) Check.Ok(t.CenterNertz(0));
@@ -632,7 +664,7 @@ static class NertzChecks
             };
             var t = new NertzTable(players: 2, start: false, deckFor: NertzDecks.Decks(spec));
             Check.Ok(t.Game.SetTargetScore(t.Tokens[0], 10));
-            Check.Ok(t.Game.Start(t.Tokens[0]));
+            Check.Ok(t.Begin());
             t.Go();
             for (var i = 0; i < 12; i++) { Check.Ok(t.CenterNertz(0)); Check.Ok(t.CenterNertz(1)); }   // each plays A♠ to Q♠
             Check.Equal(NertzPhase.Playing, t.S.Phase, "nobody out yet");
@@ -649,7 +681,7 @@ static class NertzChecks
         {
             var t = new NertzTable(players: 2, start: false, deckFor: NertzDecks.Decks(new() { [0] = (NertzDecks.SpadesOut, null) }));
             Check.Ok(t.Game.SetTargetScore(t.Tokens[0], 10));
-            Check.Ok(t.Game.Start(t.Tokens[0]));
+            Check.Ok(t.Begin());
             t.Go();
             for (var i = 0; i < 13; i++) Check.Ok(t.CenterNertz(0));
             Check.Equal(NertzPhase.GameOver, t.S.Phase, "P0 reached 10");
@@ -748,6 +780,7 @@ static class NertzChecks
             var game = new NertzGame("TEST", new Random(1), deckFor: _ => NertzDecks.Deck(0).Take(40));
             var token = game.JoinPlayer("Ann").Token;
             var threw = false;
+            Check.Ok(game.SetDeckReady(token, true));
             try { game.Start(token); } catch (InvalidOperationException) { threw = true; }
             Check.True(threw, "Start should throw for a 40-card deck");
         });

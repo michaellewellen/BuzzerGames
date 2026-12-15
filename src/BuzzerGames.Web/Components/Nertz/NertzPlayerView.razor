@@ -26,7 +26,7 @@
         case NertzPhase.Lobby:
             <section class="card center nz-lobby">
                 <h2>You're in!</h2>
-                <p>Pick your deck. Each one is a different back and color.</p>
+                <p><b>Step 1.</b> Pick your deck. Each one is a different back and color.</p>
                 <div class="nz-decks">
                     @for (var d = 0; d < NertzGame.DeckChoices; d++)
                     {
@@ -39,10 +39,18 @@
                         </button>
                     }
                 </div>
+                @if (mine?.Ready == true)
+                {
+                    <button class="btn btn-quiet btn-wide nz-lock" @onclick="() => Ready(false)">✓ @NertzUi.DeckName(h.Color) is yours · tap to change</button>
+                }
+                else
+                {
+                    <button class="btn btn-wide nz-lock" @onclick="() => Ready(true)">Keep @NertzUi.DeckName(h.Color)</button>
+                }
                 <ul class="nz-players">
                     @foreach (var p in s.Players)
                     {
-                        <li @key="p.Id"><i class="nz-chip" style="--c:@NertzUi.Hex(p.Color)"></i> @p.Name</li>
+                        <li @key="p.Id" class="@(p.Ready ? "ready" : "waiting")"><i class="nz-chip" style="--c:@NertzUi.Hex(p.Color)"></i> @p.Name <span>@(p.Ready ? "✓" : "picking…")</span></li>
                     }
                 </ul>
                 <p class="muted">Play to</p>
@@ -74,8 +82,19 @@
                         <div class="nz-pv"><NertzCardView Card="@(new NertzCard(h.Color, NertzSuit.Diamonds, 9))" /></div>
                     </div>
                 </div>
-                <button class="btn btn-start btn-wide" @onclick="Start">Deal the cards</button>
-                <p class="muted">Anyone can deal. Two or more is more fun, but one is fine for practice.</p>
+                @{
+                    var waiting = s.Players.Where(p => !p.Ready).Select(p => p.Name).ToList();
+                }
+                <p><b>Step 2.</b> When everyone has picked a deck, anyone can deal.</p>
+                <button class="btn btn-start btn-wide" disabled="@(waiting.Count > 0)" @onclick="Start">Deal the cards</button>
+                @if (waiting.Count > 0)
+                {
+                    <p class="muted">Waiting for @string.Join(", ", waiting) to pick a deck.</p>
+                }
+                else
+                {
+                    <p class="muted">Everyone is ready. Two or more is more fun, but one is fine for practice.</p>
+                }
                 @if (_message is not null) { <p class="error">@_message</p> }
             </section>
             break;
@@ -375,6 +394,8 @@
     private void Look(int table, int face) => Report(Game.SetLook(Token, table, face));
 
     private void Choose(int deck) => Report(Game.ChooseDeck(Token, deck));
+
+    private void Ready(bool ready) => Report(Game.SetDeckReady(Token, ready));
 
     private void SetTarget(int target) => Report(Game.SetTargetScore(Token, target));
 

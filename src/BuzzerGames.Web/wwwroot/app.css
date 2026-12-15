@@ -2106,3 +2106,14 @@ body:has(.nz-phone.nz-t-4) { background: #0a4552; }
 .nz-tv-sheet .nz-sheet { font-size: clamp(1rem, 3vh, 1.9rem); }
 .nz-tv-sheet .nz-sheetname { max-width: 14rem; }
 .nz-tv-sheet .nz-sheetkey { font-size: clamp(.8rem, 1.8vh, 1.1rem); }
+
+/* The lobby's two steps: everybody settles on a deck, then the deal button opens up */
+.nz-lock { margin: .2rem 0 .6rem; }
+.nz-players li span { opacity: .75; font-size: .8em; margin-left: .3rem; }
+.nz-players li.ready span { color: #7dffb0; opacity: 1; }
+.nz-tv-roster { list-style: none; margin: 1.2rem auto; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .5rem .9rem; max-width: 46rem; text-align: left; font-size: clamp(1rem, 2.6vh, 1.5rem); }
+.nz-tv-roster li { display: flex; align-items: center; gap: .5rem; padding: .35rem .7rem; border-radius: .6rem; background: rgba(255, 255, 255, .07); }
+.nz-tv-roster li span { margin-left: auto; font-size: .75em; opacity: .75; }
+.nz-tv-roster li.ready span { color: #7dffb0; opacity: 1; }
+.nz-wait { font-weight: 700; font-size: clamp(1.1rem, 3vh, 1.8rem); color: #ffd60a; }
+.nz-wait.go { color: #3ddc84; }

@@ -136,7 +136,7 @@ static class NertzWebChecks
 
             var u = new NertzTable(2, start: false, deckFor: NertzDecks.Decks(new() { [0] = (NertzDecks.SpadesOut, null) }));
             Check.Ok(u.Game.SetTargetScore(u.Tokens[0], 10));
-            Check.Ok(u.Game.Start(u.Tokens[0]));
+            Check.Ok(u.Begin());
             u.Go();
             for (var i = 0; i < 13; i++) Check.Ok(u.CenterNertz(0));
             Check.True(Render.Has(Tv(u), "P0 wins!"), "the TV names the winner");
@@ -172,7 +172,7 @@ static class NertzWebChecks
             Check.True(Render.Has(tv, "nz-t-3"), "the TV takes the table");
             Check.True(Render.Has(tv, "Burgundy table") && Render.Has(tv, "Four-color cards"), "the TV says what was picked");
             Check.True(Render.Has(Phone(t, 0), "nz-t-3"), "so does every phone");
-            Check.Ok(t.Game.Start(t.Tokens[0]));
+            Check.Ok(t.Begin());
             t.Go();
             Check.Ok(t.CenterNertz(0));   // A♥
             Check.True(Render.Has(Tv(t), "/cards4/AH.png"), "the middle uses the four-color pictures");
@@ -218,6 +218,29 @@ static class NertzWebChecks
             var phone = Phone(t, 1);
             Check.True(Render.Has(phone, "nz-sheet compact"), "the phone has the compact sheet");
             Check.True(Render.Has(phone, ">R2<"), "with the rounds so far");
+        });
+
+        run("Nertz: the lobby is two steps: pick a deck, then deal once everyone has, on the phones and on the board", () =>
+        {
+            var t = Table(start: false);
+            var phone = Phone(t, 0);
+            Check.True(Render.Has(phone, "Step 1") && Render.Has(phone, "Step 2"), "both steps are laid out");
+            Check.True(Render.Shows(phone, "Keep Deck 1 · Red"), "a button to keep the deck you were given");
+            Check.True(Render.Has(phone, "Waiting for P0, P1, P2 to pick a deck."), "the phone says who is being waited for");
+            Check.True(Render.Has(phone, "btn btn-start btn-wide\" disabled"), "and the deal button is not available yet");
+            Check.True(Render.Shows(Tv(t), "Everyone picks a deck, then anyone can deal.") && Render.Shows(Tv(t), "picking a deck…"), "the board shows the same");
+            Check.Ok(t.Game.ChooseDeck(t.Tokens[0], 4));
+            Check.Ok(t.Game.SetDeckReady(t.Tokens[1], true));
+            Check.True(Render.Has(Phone(t, 2), "Waiting for P2 to pick a deck."), "it narrows as people settle");
+            Check.True(Render.Shows(Phone(t, 0), "is yours · tap to change"), "a settled player can change their mind");
+            Check.Ok(t.Game.SetDeckReady(t.Tokens[2], true));
+            foreach (var i in new[] { 0, 1, 2 })
+            {
+                var p = Phone(t, i);
+                Check.True(!Render.Has(p, "btn btn-start btn-wide\" disabled"), "the deal button is open on every phone");
+                Check.True(Render.Has(p, "Everyone is ready."), "and says so");
+            }
+            Check.True(Render.Has(Tv(t), "Everyone is ready. Deal from any phone."), "the board too");
         });
 
         run("Nertz: all 52 card pictures are there, and the home page has a Nertz tile with a picture", () =>

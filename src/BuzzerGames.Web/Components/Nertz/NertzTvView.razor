@@ -21,8 +21,26 @@
                     <div id="qr-@s.Code" class="qr nz-qr"></div>
                     <p class="nz-join">Scan to join · room <b>@s.Code</b></p>
                     <p class="muted">@_joinUrl</p>
+                    <ul class="nz-tv-roster">
+                        @foreach (var p in s.Players)
+                        {
+                            <li @key="p.Id" class="@(p.Ready ? "ready" : "waiting")"><i class="nz-chip" style="--c:@NertzUi.Hex(p.Color)"></i> @p.Name <span>@(p.Ready ? "✓ " + NertzUi.DeckName(p.Color) : "picking a deck…")</span></li>
+                        }
+                    </ul>
+                    @if (s.Players.Count == 0)
+                    {
+                        <p class="muted">Waiting for players to scan in.</p>
+                    }
+                    else if (s.Players.Any(p => !p.Ready))
+                    {
+                        <p class="nz-wait">Everyone picks a deck, then anyone can deal.</p>
+                    }
+                    else
+                    {
+                        <p class="nz-wait go">Everyone is ready. Deal from any phone.</p>
+                    }
                     <p class="muted">Play to @s.TargetScore · @NertzUi.TableNames[s.Style.Table] table · @NertzUi.FaceNames[s.Style.Face] cards</p>
-                    <p class="muted">Anyone can change how it looks, or deal the cards, from their phone.</p>
+                    <p class="muted">Anyone can change how it looks from their phone.</p>
                 </div>
                 break;
 
