@@ -1,0 +1,72 @@
+@inject IJSRuntime JS
+
+@*
+    The big screen (optional). It joins nobody and shows nobody's hand: the same table as on the phones, bigger, and the score down the side.
+*@
+@{
+    var s = Snapshot;
+}
+
+<main class="tv wz-tv">
+    @switch (s.Phase)
+    {
+        case WizPhase.Lobby:
+            <div class="wz-tv-lobby">
+                <h1 class="wz-title">WIZARD</h1>
+                <div id="qr-@s.Code" class="qr wz-qr"></div>
+                <p class="wz-join">Scan to join · room <b>@s.Code</b></p>
+                <p class="muted">@_joinUrl</p>
+                <ul class="wz-tv-roster">
+                    @foreach (var p in s.Seats) { <li @key="p.Id">@p.Name</li> }
+                </ul>
+                @if (s.Seats.Count == 0) { <p class="muted">Waiting for players to scan in.</p> }
+                else { <p class="wz-wait">@s.TableSize seats · computers: @WizardUi.BotNames[(int)s.BotSetting] · anyone can deal from their phone.</p> }
+            </div>
+            break;
+
+        case WizPhase.RoundOver:
+        case WizPhase.GameOver:
+            <div class="wz-tv-results">
+                @if (s.Phase == WizPhase.GameOver)
+                {
+                    <h1>🏆 @string.Join(" & ", s.Winners.Select(w => s.Seat(w)?.Name ?? "?")) @(s.Winners.Count == 1 ? "wins" : "win")!</h1>
+                }
+                else
+                {
+                    <h1>Round @s.Round is done</h1>
+                }
+                <WizardScoreSheet Snapshot="s" />
+            </div>
+            break;
+
+        default:
+            <div class="wz-tv-play">
+                <div class="wz-tv-board">
+                    <div class="wz-tv-head">Round <b>@s.Round</b> of @s.Rounds · @s.Round card@(s.Round == 1 ? "" : "s") each</div>
+                    <WizardTableView Snapshot="s" Big="true" />
+                </div>
+                <aside class="wz-tv-side"><WizardScoreSheet Snapshot="s" Compact="true" /></aside>
+            </div>
+            break;
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public WizSnapshot Snapshot { get; set; } = default!;
+
+    private string _joinUrl = "";
+    private bool _qrDrawn;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Snapshot.Phase != WizPhase.Lobby)
+        {
+            _qrDrawn = false;
+            return;
+        }
+        if (_qrDrawn) return;
+        _qrDrawn = true;
+        _joinUrl = await JS.InvokeAsync<string>("bg.renderQr", $"qr-{Snapshot.Code}", $"/wizard/{Snapshot.Code}");
+        StateHasChanged();
+    }
+}

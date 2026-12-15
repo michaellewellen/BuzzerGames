@@ -1,0 +1,204 @@
+@*
+    A player's phone. The whole game can be played here: the table (with you at the bottom) shows who has played what, your hand lies underneath,
+    and the bid or trump chooser appears when it is your turn. To play a card, tap it to lift it, then tap it again.
+*@
+@{
+    var s = Snapshot;
+    var h = Hand;
+    var mine = s.Seat(PlayerId);
+    var actor = s.Actor is { } a ? s.Seat(a) : null;
+}
+
+<main class="wz-phone">
+    <header class="wz-bar">
+        <b class="wz-bar-name">@h.Name</b>
+        @if (s.Phase != WizPhase.Lobby)
+        {
+            <span class="wz-bar-stat">Round <b>@s.Round</b>/@s.Rounds</span>
+            <span class="wz-bar-stat">Score <b>@(mine?.Score ?? 0)</b></span>
+        }
+        else
+        {
+            <span class="wz-bar-stat">Room <b>@s.Code</b></span>
+        }
+    </header>
+
+    @switch (s.Phase)
+    {
+        case WizPhase.Lobby:
+            <section class="card center wz-lobby">
+                <h2>You're in!</h2>
+                <p class="muted">Room <b>@s.Code</b>. Anyone else can join from the Wizard page with this code. The TV is optional: you can play entirely on your phones.</p>
+                <ul class="wz-roster">
+                    @foreach (var p in s.Seats)
+                    {
+                        <li @key="p.Id">@p.Name@if (p.Id == PlayerId) { <span class="muted"> (you)</span> }</li>
+                    }
+                </ul>
+
+                <h3>Seats at the table</h3>
+                <div class="wz-choices">
+                    @for (var size = WizardGame.MinTable; size <= WizardGame.MaxTable; size++)
+                    {
+                        var sz = size;
+                        <button class="btn @(s.TableSize == sz ? "btn-start" : "btn-quiet")" @onclick="() => SetTable(sz, s.BotSetting)">@sz</button>
+                    }
+                </div>
+                <p class="muted">@(Math.Max(0, s.TableSize - s.Humans) == 0 ? "Everybody is a person." : $"{s.TableSize - s.Humans} computer player{(s.TableSize - s.Humans == 1 ? "" : "s")} will fill the empty seat{(s.TableSize - s.Humans == 1 ? "" : "s")}.")</p>
+
+                <h3>How well the computers play</h3>
+                <div class="wz-choices">
+                    @foreach (var level in Enum.GetValues<WizBotSetting>())
+                    {
+                        var lv = level;
+                        <button class="btn @(s.BotSetting == lv ? "btn-start" : "btn-quiet")" @onclick="() => SetTable(s.TableSize, lv)">@WizardUi.BotNames[(int)lv]</button>
+                    }
+                </div>
+                <p class="muted">@LevelBlurb(s.BotSetting)</p>
+
+                <button class="btn btn-start btn-wide" @onclick="StartGame">Deal the first round</button>
+                <p class="muted">@s.Rounds rounds at a table of @Math.Max(s.TableSize, s.Humans), from one card each up to @(s.Rounds).</p>
+            </section>
+            break;
+
+        case WizPhase.RoundOver:
+        case WizPhase.GameOver:
+            <section class="card center wz-results">
+                @if (s.Phase == WizPhase.GameOver)
+                {
+                    <h2>🏆 @WinnerText(s) @(s.Winners.Count == 1 ? "wins" : "win")!</h2>
+                }
+                else
+                {
+                    <h2>Round @s.Round is done</h2>
+                }
+                <WizardScoreSheet Snapshot="s" MeId="PlayerId" Compact="true" />
+                @if (s.Phase == WizPhase.RoundOver)
+                {
+                    <button class="btn btn-start btn-wide" @onclick="Continue">Deal round @(s.Round + 1)</button>
+                }
+                else
+                {
+                    <button class="btn btn-start btn-wide" @onclick="PlayAgain">Play again</button>
+                    <button class="btn btn-quiet btn-wide" @onclick="BackToLobby">Back to the lobby</button>
+                }
+            </section>
+            break;
+
+        default:
+            <WizardTableView Snapshot="s" MeId="PlayerId" />
+
+            <section class="wz-prompt">
+                @if (h.ToChooseTrump)
+                {
+                    <p><b>A Wizard was turned up.</b> You deal, so you choose the trump:</p>
+                    <div class="wz-choices">
+                        @for (var su = 0; su < 4; su++)
+                        {
+                            var suit = su;
+                            <button class="btn wz-suitbtn @(WizardUi.Red(suit) ? "red" : "")" @onclick="() => Trump(suit)">@WizardUi.Glyph(suit) @WizardUi.SuitName(suit)</button>
+                        }
+                    </div>
+                }
+                else if (h.ToBid)
+                {
+                    <p><b>Your bid.</b> How many tricks will you take?@(BidsSoFar(s))</p>
+                    <div class="wz-choices wz-bids">
+                        @for (var b = 0; b <= h.MaxBid; b++)
+                        {
+                            var bid = b;
+                            <button class="btn btn-quiet" @onclick="() => PlaceBid(bid)">@bid</button>
+                        }
+                    </div>
+                }
+                else if (h.ToPlay)
+                {
+                    <p><b>Your turn.</b> Tap a card to lift it, tap it again to play.@(s.Led is { } led ? $" Led: {WizardUi.Glyph(led)}" : "")</p>
+                }
+                else if (s.TrickWinner is { } w)
+                {
+                    <p><b>@(s.Seat(w)?.Name)</b> takes the trick.</p>
+                }
+                else if (actor is not null)
+                {
+                    <p>@actor.Name is @(s.Phase switch { WizPhase.ChoosingTrump => "choosing trump", WizPhase.Bidding => "bidding", _ => "playing" })…</p>
+                }
+                @if (_message is not null) { <p class="error">@_message</p> }
+            </section>
+
+            <div class="wz-hand" style="--n:@h.Cards.Count">
+                @for (var i = 0; i < h.Cards.Count; i++)
+                {
+                    var card = h.Cards[i];
+                    var legal = h.ToPlay && h.Legal.Contains(card);
+                    var last = i == h.Cards.Count - 1;
+                    <button @key="card" class="wz-card @(_lifted == card ? "lifted" : "") @(h.ToPlay && !legal ? "illegal" : "") @(legal ? "legal" : "") @(last ? "last" : "")" @onclick="() => Tap(card, legal, h.ToPlay)" aria-label="@WizCard.Name(card)">
+                        <img src="@WizardUi.Image(card)" alt="@WizCard.Name(card)" draggable="false" />
+                    </button>
+                }
+            </div>
+
+            <button class="btn btn-quiet wz-scorebtn" @onclick="() => _showScores = !_showScores">@(_showScores ? "Hide the scores" : "Show the scores")</button>
+            @if (_showScores)
+            {
+                <section class="card center"><WizardScoreSheet Snapshot="s" MeId="PlayerId" Compact="true" /></section>
+            }
+            break;
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public WizardGame Game { get; set; } = default!;
+    [Parameter, EditorRequired] public WizSnapshot Snapshot { get; set; } = default!;
+    [Parameter, EditorRequired] public WizHand Hand { get; set; } = default!;
+    [Parameter, EditorRequired] public Guid Token { get; set; }
+    [Parameter, EditorRequired] public Guid PlayerId { get; set; }
+
+    private int _lifted = -1;
+    private string? _message;
+    private bool _showScores;
+
+    protected override void OnParametersSet()
+    {
+        if (_lifted >= 0 && !Hand.Cards.Contains(_lifted)) _lifted = -1;
+        if (!Hand.ToPlay) _lifted = -1;
+    }
+
+    private void Tap(int card, bool legal, bool myTurn)
+    {
+        _message = null;
+        if (!myTurn) return;
+        if (!legal) { _message = "You have to follow suit: play a card of the suit that was led (or a Wizard or Jester)."; _lifted = -1; return; }
+        if (_lifted != card) { _lifted = card; return; }
+        _lifted = -1;
+        Report(Game.Play(Token, card));
+    }
+
+    private void PlaceBid(int bid) => Report(Game.Bid(Token, bid));
+    private void Trump(int suit) => Report(Game.ChooseTrump(Token, suit));
+    private void SetTable(int size, WizBotSetting level) => Report(Game.SetTable(Token, size, level));
+    private void StartGame() => Report(Game.Start(Token));
+    private void Continue() => Report(Game.Continue(Token));
+    private void PlayAgain() => Report(Game.PlayAgain(Token));
+    private void BackToLobby() => Report(Game.BackToLobby(Token));
+
+    private void Report(BuzzerGames.Core.Jeopardy.Result result) => _message = result.Ok ? null : result.Error;
+
+    private static string WinnerText(WizSnapshot s) => string.Join(" & ", s.Winners.Select(w => s.Seat(w)?.Name ?? "?"));
+
+    private static string BidsSoFar(WizSnapshot s)
+    {
+        var bids = s.Seats.Where(x => x.Bid is not null).ToList();
+        if (bids.Count == 0) return "";
+        var total = bids.Sum(x => x.Bid!.Value);
+        return $" So far {total} tricks bid for {s.Round} cards.";
+    }
+
+    private static string LevelBlurb(WizBotSetting level) => level switch
+    {
+        WizBotSetting.Easy => "Easy: sensible, but careless. A good place to learn.",
+        WizBotSetting.Medium => "Medium: counts its cards, reads the other bids, and plays to its own bid.",
+        WizBotSetting.Hard => "Hard: works out what the others could hold and plays out guesses before every bid and card. It thinks a moment.",
+        _ => "Random: each computer player gets its own level, so you won't know who to watch."
+    };
+}

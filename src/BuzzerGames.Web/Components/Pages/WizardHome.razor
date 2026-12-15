@@ -1,0 +1,44 @@
+@page "/wizard"
+@inject WizardRoomManager Rooms
+@inject NavigationManager Navigation
+
+<PageTitle>Wizard</PageTitle>
+
+<main class="card center jeopardy-home">
+    <h1>Wizard</h1>
+    <p class="muted">The trick-taking game where you bid how many tricks you'll win, and score for hitting it exactly. Three to six seats: people take some and computer players (Easy, Medium, Hard or Random) fill the rest. Play it entirely on your phones; the TV is optional.</p>
+
+    <button class="btn btn-start" @onclick="CreateOnPhone">Create a game on this phone (I'll play)</button>
+    <button class="btn btn-quiet" @onclick="CreateForTv">Create a game for the TV</button>
+
+    <hr />
+
+    <h2>Have a room code?</h2>
+    <div class="button-row">
+        <input class="text-input code-input" placeholder="ABCD" maxlength="4" @bind="_code" @bind:event="oninput" @onkeydown="OnKeyDown" />
+        <button class="btn" @onclick="JoinGame">Go</button>
+    </div>
+    @if (_error is not null) { <p class="error">@_error</p> }
+
+    <a class="back-link" href="/">All games</a>
+</main>
+
+@code {
+    private string _code = "";
+    private string? _error;
+
+    private void CreateOnPhone() => Navigation.NavigateTo($"/wizard/{Rooms.Create().Code}");
+    private void CreateForTv() => Navigation.NavigateTo($"/wizard/{Rooms.Create().Code}/board");
+
+    private void JoinGame()
+    {
+        var game = Rooms.Find(_code);
+        if (game is null) { _error = "We couldn't find a game with that code."; return; }
+        Navigation.NavigateTo($"/wizard/{game.Code}");
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") JoinGame();
+    }
+}

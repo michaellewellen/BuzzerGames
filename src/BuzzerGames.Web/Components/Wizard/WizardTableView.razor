@@ -1,0 +1,72 @@
+@*
+    The table, seen from one seat: the player looking at the screen is at the bottom and everyone else sits round the edge in turn order, clockwise.
+    Each seat shows its name, its bid and the tricks it has won, its score, the dealer's button, and a "no ♠" mark for every suit it has been seen
+    unable to follow (so a card counter can see who is short). The card each seat has played this trick lies on the table in front of it, and the
+    trump card is in the middle. On the TV the same table is drawn bigger, from the first seat.
+*@
+@{
+    var s = Snapshot;
+    var n = s.Seats.Count;
+    var me = MeId == Guid.Empty ? 0 : Math.Max(0, s.Seats.ToList().FindIndex(x => x.Id == MeId));
+    var poly = WizardUi.Polygon(n);
+}
+
+<div class="wz-table wz-n@(n) @(Big ? "big" : "")">
+    <svg class="wz-felt" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        @if (poly is not null) { <polygon points="@poly" /> }
+        else if (n == 4) { <rect x="4" y="4" width="92" height="92" rx="16" /> }
+        else { <ellipse cx="50" cy="50" rx="47" ry="47" /> }
+    </svg>
+
+    <div class="wz-center">
+        @if (s.TrumpCard is { } tc)
+        {
+            <img class="wz-trumpcard" src="@WizardUi.Image(tc)" alt="Trump card" />
+        }
+        <div class="wz-trumpname @(s.TrumpSuit is { } ts && WizardUi.Red(ts) ? "red" : "")">
+            @if (s.Phase == WizPhase.ChoosingTrump) { <span>Choosing trump…</span> }
+            else if (s.TrumpSuit is { } suit) { <span class="wz-trumpsuit">@WizardUi.Glyph(suit)</span> <span>Trump</span> }
+            else { <span>No trump</span> }
+        </div>
+    </div>
+
+    @for (var i = 0; i < n; i++)
+    {
+        var seat = s.Seats[i];
+        var pos = (i - me + n) % n;
+        var (bx, by) = WizardUi.Place(pos, n, n >= 5 ? 42 : 40);
+        var (cx, cy) = WizardUi.Place(pos, n, n >= 5 ? 19 : 21);
+        var play = s.Trick.FirstOrDefault(p => p.SeatId == seat.Id);
+        var won = s.TrickWinner == seat.Id;
+        <div @key="seat.Id" class="wz-seat @(seat.IsActor ? "acting" : "") @(seat.Id == MeId ? "me" : "") @(seat.IsBot ? "bot" : "")" style="left:@(WizardUi.F(bx))%;top:@(WizardUi.F(by))%">
+            <div class="wz-name">@if (seat.IsBot) { <span class="wz-botmark" title="@seat.Level bot">🤖</span> }@seat.Name@if (seat.IsDealer) { <span class="wz-dealer" title="Dealer">D</span> }</div>
+            <div class="wz-tally">
+                @if (seat.Bid is { } bid) { <span class="wz-bid @(seat.Won == bid ? "exact" : seat.Won > bid ? "over" : "")" title="Bid @bid, won @seat.Won">@seat.Won/@bid</span> }
+                else if (s.Phase == WizPhase.Bidding) { <span class="wz-bid pending">bid?</span> }
+                <span class="wz-score">@seat.Score</span>
+            </div>
+            @if (seat.VoidMask != 0)
+            {
+                <div class="wz-voids" title="Seen unable to follow these suits">
+                    @for (var su = 0; su < 4; su++)
+                    {
+                        if ((seat.VoidMask & (1 << su)) != 0) { <span class="wz-void @(WizardUi.Red(su) ? "red" : "")">no @WizardUi.Glyph(su)</span> }
+                    }
+                </div>
+            }
+        </div>
+        @if (play is not null)
+        {
+            <img @key="@($"p{seat.Id}")" class="wz-play @(won ? "winner" : "")" style="left:@(WizardUi.F(cx))%;top:@(WizardUi.F(cy))%" src="@WizardUi.Image(play.Card)" alt="@WizCard.Name(play.Card) played by @seat.Name" />
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public WizSnapshot Snapshot { get; set; } = default!;
+
+    /// <summary>Whose seat is shown at the bottom (empty on the TV, where the first seat is).</summary>
+    [Parameter] public Guid MeId { get; set; }
+
+    [Parameter] public bool Big { get; set; }
+}

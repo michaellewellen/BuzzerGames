@@ -73,6 +73,9 @@ builder.Services.AddPictionary();
 // Nertz keeps nothing on disk: just the running games.
 builder.Services.AddNertz();
 
+// Wizard keeps nothing on disk either: just the running games.
+builder.Services.AddWizard();
+
 var app = builder.Build();
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);

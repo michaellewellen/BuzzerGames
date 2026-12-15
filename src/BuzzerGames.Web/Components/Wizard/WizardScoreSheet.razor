@@ -1,0 +1,60 @@
+@*
+    The score sheet: a row for each player, a column for each round, and the running total. Every cell shows how the round went (bid / tricks
+    taken) and the points; the best score of each round is starred, and whoever leads overall wears the crown.
+*@
+@{
+    var s = Snapshot;
+    var shown = s.History.Skip(Math.Max(0, s.History.Count - MaxRounds)).ToList();
+    var hidden = s.History.Count - shown.Count;
+    var leaders = s.Leaders;
+    var ordered = s.Seats.OrderByDescending(p => p.Score).ThenBy(p => p.Name).ToList();
+}
+
+<table class="wz-sheet @(Compact ? "compact" : "")">
+    <thead>
+        <tr>
+            <th></th>
+            @if (hidden > 0) { <th title="@hidden earlier rounds">…</th> }
+            @foreach (var r in shown) { <th>R@(r.Round)</th> }
+            <th>Total</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var p in ordered)
+        {
+            var lead = leaders.Contains(p.Id);
+            <tr @key="p.Id" class="@(lead ? "lead" : "") @(p.Id == MeId ? "me" : "")">
+                <td class="wz-who">@if (p.IsBot) { <span title="@p.Level bot">🤖</span> }<span class="wz-sheetname">@p.Name</span>@if (lead) { <span class="wz-crown" title="Leads overall">👑</span> }</td>
+                @if (hidden > 0) { <td></td> }
+                @foreach (var r in shown)
+                {
+                    var line = r.Lines.FirstOrDefault(l => l.SeatId == p.Id);
+                    var best = line is not null && line.Points == r.Lines.Max(l => l.Points);
+                    <td class="wz-cell @(best ? "best" : "") @(line is { Points: < 0 } ? "neg" : "")">
+                        @if (line is null) { <span class="muted">–</span> }
+                        else
+                        {
+                            @if (best) { <span class="wz-star" title="Best score of round @r.Round">★</span> }
+                            <b>@WizardUi.Signed(line.Points)</b>
+                            <small>@line.Took/@line.Bid</small>
+                        }
+                    </td>
+                }
+                <td class="wz-sheettotal"><b>@p.Score</b></td>
+            </tr>
+        }
+    </tbody>
+</table>
+<p class="muted wz-sheetkey"><span class="wz-star">★</span> best score of the round · 👑 leads overall · small numbers are tricks taken / bid</p>
+
+@code {
+    [Parameter, EditorRequired] public WizSnapshot Snapshot { get; set; } = default!;
+
+    /// <summary>A narrow version for a phone: fewer rounds.</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    /// <summary>The player to highlight (on their own phone).</summary>
+    [Parameter] public Guid MeId { get; set; }
+
+    private int MaxRounds => Compact ? 6 : 12;
+}
