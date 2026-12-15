@@ -51,8 +51,10 @@ public sealed record NertzPlayerInfo(Guid Id, string Name, int Color, int NertzL
 public sealed record NertzPileInfo(int Id, NertzSuit Suit, int Top, int TopOwner, int Count, bool Complete);
 
 /// <summary>How the table looks, chosen in the lobby for everybody: the background, the card backs, and the card fronts. Each is an index into the lists in the web layer.</summary>
-public sealed record NertzLook(int Table = 0, int Back = 0, int Face = 0)
+public sealed record NertzLook(int Table = 0, int Back = 0, int Face = 0, int BackColor = 0)
 {
+    /// <summary>0 = each player's own deck color; the rest are shared colors for every back.</summary>
+    public const int BackColors = 6;
     public const int Tables = 5;
     public const int Backs = 4;
     public const int Faces = 2;

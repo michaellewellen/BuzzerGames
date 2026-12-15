@@ -46,21 +46,28 @@
                         @for (var i = 0; i < NertzLook.Tables; i++)
                         {
                             var n = i;
-                            <button class="btn btn-small @(s.Style.Table == n ? "" : "btn-quiet")" @onclick="() => Look(n, s.Style.Back, s.Style.Face)">@NertzUi.TableNames[n]</button>
+                            <button class="btn btn-small @(s.Style.Table == n ? "" : "btn-quiet")" @onclick="() => Look(n, s.Style.Back, s.Style.Face, s.Style.BackColor)">@NertzUi.TableNames[n]</button>
                         }
                     </div>
                     <div class="nz-look-row"><span>Backs</span>
                         @for (var i = 0; i < NertzLook.Backs; i++)
                         {
                             var n = i;
-                            <button class="btn btn-small @(s.Style.Back == n ? "" : "btn-quiet")" @onclick="() => Look(s.Style.Table, n, s.Style.Face)">@NertzUi.BackNames[n]</button>
+                            <button class="btn btn-small @(s.Style.Back == n ? "" : "btn-quiet")" @onclick="() => Look(s.Style.Table, n, s.Style.Face, s.Style.BackColor)">@NertzUi.BackNames[n]</button>
+                        }
+                    </div>
+                    <div class="nz-look-row"><span>Back color</span>
+                        @for (var i = 0; i < NertzLook.BackColors; i++)
+                        {
+                            var n = i;
+                            <button class="btn btn-small @(s.Style.BackColor == n ? "" : "btn-quiet")" @onclick="() => Look(s.Style.Table, s.Style.Back, s.Style.Face, n)">@NertzUi.BackColorNames[n]</button>
                         }
                     </div>
                     <div class="nz-look-row"><span>Cards</span>
                         @for (var i = 0; i < NertzLook.Faces; i++)
                         {
                             var n = i;
-                            <button class="btn btn-small @(s.Style.Face == n ? "" : "btn-quiet")" @onclick="() => Look(s.Style.Table, s.Style.Back, n)">@NertzUi.FaceNames[n]</button>
+                            <button class="btn btn-small @(s.Style.Face == n ? "" : "btn-quiet")" @onclick="() => Look(s.Style.Table, s.Style.Back, n, s.Style.BackColor)">@NertzUi.FaceNames[n]</button>
                         }
                     </div>
                     <div class="nz-look-preview">
@@ -381,7 +388,7 @@
         if (!r.Ok) Say(r.Error);
     }
 
-    private void Look(int table, int back, int face) => Report(Game.SetLook(Token, table, back, face));
+    private void Look(int table, int back, int face, int backColor) => Report(Game.SetLook(Token, table, back, face, backColor));
 
     private void SetTarget(int target) => Report(Game.SetTargetScore(Token, target));
 

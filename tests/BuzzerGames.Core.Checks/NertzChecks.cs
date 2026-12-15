@@ -544,12 +544,13 @@ static class NertzChecks
             Check.Fails(t.Game.SetLook(t.Tokens[0], NertzLook.Tables, 0, 0), "a table off the list");
             Check.Fails(t.Game.SetLook(t.Tokens[0], 0, -1, 0), "a back off the list");
             Check.Fails(t.Game.SetLook(t.Tokens[0], 0, 0, NertzLook.Faces), "a face off the list");
-            Check.Ok(t.Game.SetLook(t.Tokens[1], 2, 3, 1));
-            Check.Equal(new NertzLook(2, 3, 1), t.S.Style, "the look");
+            Check.Fails(t.Game.SetLook(t.Tokens[0], 0, 0, 0, NertzLook.BackColors), "a back color off the list");
+            Check.Ok(t.Game.SetLook(t.Tokens[1], 2, 3, 1, 4));
+            Check.Equal(new NertzLook(2, 3, 1, 4), t.S.Style, "the look");
             Check.Ok(t.Game.Start(t.Tokens[0]));
             t.Go();
             Check.Fails(t.Game.SetLook(t.Tokens[0], 1, 1, 0), "changing it once the cards are dealt");
-            Check.Equal(new NertzLook(2, 3, 1), t.S.Style, "unchanged");
+            Check.Equal(new NertzLook(2, 3, 1, 4), t.S.Style, "unchanged");
         });
 
         run("Nertz: the first to reach the target score at the end of a round wins the game", () =>

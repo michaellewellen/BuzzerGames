@@ -146,13 +146,13 @@ public sealed class NertzGame : IDisposable
     });
 
     /// <summary>How the table looks (background, card backs, card fronts), for everyone. Chosen in the lobby, before the first deal.</summary>
-    public Result SetLook(Guid token, int table, int back, int face) => Run(() =>
+    public Result SetLook(Guid token, int table, int back, int face, int backColor = 0) => Run(() =>
     {
         if (!IsMember(token)) return Result.Fail("Only players can do that.");
         if (_phase != NertzPhase.Lobby) return Result.Fail("Change that in the lobby.");
-        if (table < 0 || table >= NertzLook.Tables || back < 0 || back >= NertzLook.Backs || face < 0 || face >= NertzLook.Faces)
+        if (table < 0 || table >= NertzLook.Tables || back < 0 || back >= NertzLook.Backs || face < 0 || face >= NertzLook.Faces || backColor < 0 || backColor >= NertzLook.BackColors)
             return Result.Fail("That choice isn't on the list.");
-        _look = new NertzLook(table, back, face);
+        _look = new NertzLook(table, back, face, backColor);
         _phaseDirty = true;
         return Result.Success;
     });

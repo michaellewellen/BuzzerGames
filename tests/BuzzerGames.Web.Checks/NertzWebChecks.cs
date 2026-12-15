@@ -165,12 +165,14 @@ static class NertzWebChecks
         {
             var t = Table(start: false);
             var phone = Phone(t, 0);
-            foreach (var name in NertzUi.TableNames.Concat(NertzUi.BackNames).Concat(NertzUi.FaceNames)) Check.True(Render.Has(phone, ">" + name + "<"), name + " on offer");
+            foreach (var name in NertzUi.TableNames.Concat(NertzUi.BackNames).Concat(NertzUi.BackColorNames).Concat(NertzUi.FaceNames)) Check.True(Render.Has(phone, ">" + name + "<"), name + " on offer");
             Check.True(Render.Has(Phone(t, 0), "nz-t-0 nz-b-0"), "the plain look to begin with");
-            Check.Ok(t.Game.SetLook(t.Tokens[1], 3, 2, 1));
+            Check.True(Render.Has(Phone(t, 0), "--c:" + NertzUi.Hex(t.H(0).Color)), "backs start in each player's own color");
+            Check.Ok(t.Game.SetLook(t.Tokens[1], 3, 2, 1, 1));
+            Check.True(Render.Has(Phone(t, 0), "nz-card back  \" style=\"--c:#3ddc84\"") || Render.Has(Phone(t, 0), "--c:#3ddc84"), "and in the chosen color once one is picked");
             var tv = Tv(t);
             Check.True(Render.Has(tv, "nz-t-3 nz-b-2"), "the TV takes the table and backs");
-            Check.True(Render.Has(tv, "Burgundy table") && Render.Has(tv, "Dots backs") && Render.Has(tv, "Four-color cards"), "the TV says what was picked");
+            Check.True(Render.Has(tv, "Burgundy table") && Render.Has(tv, "green Dots backs") && Render.Has(tv, "Four-color cards"), "the TV says what was picked");
             Check.True(Render.Has(Phone(t, 0), "nz-t-3 nz-b-2"), "so does every phone");
             Check.Ok(t.Game.Start(t.Tokens[0]));
             t.Go();

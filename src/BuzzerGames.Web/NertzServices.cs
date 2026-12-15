@@ -45,6 +45,15 @@ public static class NertzUi
 
     public static readonly string[] BackNames = ["Lattice", "Stripes", "Dots", "Rings"];
 
+    /// <summary>The back colors on offer. The first leaves each player's own deck color; the others put one color on every back.</summary>
+    public static readonly string[] BackColorNames = ["Deck color", "Green", "Navy", "Charcoal", "Burgundy", "Teal"];
+
+    private static readonly string[] BackColorHex = ["", "#3ddc84", "#5b7bff", "#b4b8c2", "#ff5c7a", "#2fd0e0"];
+
+    /// <summary>The color a card back is drawn in: the table's choice, or the player's own deck color.</summary>
+    public static string BackHex(NertzLook? look, int deckColor) =>
+        look is { BackColor: > 0 and < NertzLook.BackColors } ? BackColorHex[look.BackColor] : Hex(deckColor);
+
     public static readonly string[] FaceNames = ["Classic", "Four-color"];
 
     /// <summary>CSS classes that carry a look onto a screen.</summary>
