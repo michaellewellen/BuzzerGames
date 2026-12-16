@@ -2261,7 +2261,7 @@ body:has(.yz-phone), body:has(.yz-tv) { background: radial-gradient(ellipse at c
 
 /* the cup */
 .yz-cuebox { text-align: center; }
-.yz-cup { width: 15rem; max-width: 92%; will-change: transform; margin: .4rem auto .1rem; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; transform-origin: 50% 90%; }
+.yz-cup { width: 17rem; max-width: 92%; will-change: transform; margin: .4rem auto .1rem; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; transform-origin: 50% 90%; }
 .yz-cupsvg { width: 100%; display: block; filter: drop-shadow(0 .4rem .5rem rgba(0, 0, 0, .55)); pointer-events: none; }
 /* touch fallback: a wide, slower swing around the cup's base, like an arm shaking it, not a buzz */
 .yz-cup.shaking { animation: yz-shake .42s ease-in-out infinite; }
@@ -2384,7 +2384,7 @@ body:has(.yz-phone), body:has(.yz-tv) { background: radial-gradient(ellipse at c
 
 /* the cup */
 .yz-cuebox { text-align: center; }
-.yz-cup { width: 15rem; max-width: 92%; will-change: transform; margin: .4rem auto .1rem; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; transform-origin: 50% 90%; }
+.yz-cup { width: 17rem; max-width: 92%; will-change: transform; margin: .4rem auto .1rem; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; transform-origin: 50% 90%; }
 .yz-cupsvg { width: 100%; display: block; filter: drop-shadow(0 .4rem .5rem rgba(0, 0, 0, .55)); pointer-events: none; }
 /* touch fallback: a wide, slower swing around the cup's base, like an arm shaking it, not a buzz */
 .yz-cup.shaking { animation: yz-shake .42s ease-in-out infinite; }
@@ -2442,4 +2442,4 @@ body:has(.yz-phone), body:has(.yz-tv) { background: radial-gradient(ellipse at c
 .yz-logo { color: #c4221a; text-shadow: .05em .05em 0 #ffd34d; font-size: 4rem; margin: .2rem 0; }
 .yz-cup.primed .yz-cupsvg { filter: drop-shadow(0 0 .9rem #ffd34d) drop-shadow(0 .4rem .5rem rgba(0, 0, 0, .55)); }
 .yz-cup.primed::after { content: "Now flick it forward!"; display: block; text-align: center; font-weight: 800; color: #ffd34d; margin-top: .3rem; }
-.yz-cuetext { font-family: "Baloo 2", "Poppins", sans-serif; font-weight: 800; font-style: italic; font-size: 29px; fill: #c4221a; stroke: #7d130c; stroke-width: .5px; }
+.yz-cuetext { font-family: "Baloo 2", "Poppins", sans-serif; font-weight: 800; font-style: italic; font-size: 35px; fill: #c4221a; stroke: #7d130c; stroke-width: .5px; }

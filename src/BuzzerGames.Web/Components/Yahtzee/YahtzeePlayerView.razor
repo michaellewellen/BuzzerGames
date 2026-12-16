@@ -65,12 +65,14 @@
         {
             <div class="yz-cuebox">
                 <div class="yz-cup" @key="@("cup")" aria-label="Dice cup: hold and swipe up to throw">
-                    <svg viewBox="0 0 160 150" class="yz-cupsvg" aria-hidden="true">
-                        <defs><linearGradient id="yzcup" x1="0" x2="1"><stop offset="0" stop-color="#8f1c14" /><stop offset=".45" stop-color="#e0392b" /><stop offset="1" stop-color="#8f1c14" /></linearGradient></defs>
-                        <path d="M14 22 L146 22 L128 136 Q80 148 32 136 Z" fill="url(#yzcup)" stroke="#4a0d08" stroke-width="3" />
-                        <ellipse cx="80" cy="22" rx="66" ry="12" fill="#2a0805" stroke="#4a0d08" stroke-width="3" />
-                        <rect x="22" y="58" width="116" height="46" rx="6" fill="#fff6dc" stroke="#4a0d08" stroke-width="2.5" />
-                        <text x="80" y="93" text-anchor="middle" class="yz-cuetext">Yahtzee</text>
+                    <svg viewBox="0 0 200 235" class="yz-cupsvg" aria-hidden="true">
+                        <defs><linearGradient id="yzcup" x1="0" x2="1"><stop offset="0" stop-color="#7d130c" /><stop offset=".3" stop-color="#e0392b" /><stop offset=".6" stop-color="#c4221a" /><stop offset="1" stop-color="#6e100a" /></linearGradient></defs>
+                        <path d="M15 30 L15 200 A85 18 0 0 0 185 200 L185 30 Z" fill="url(#yzcup)" stroke="#4a0d08" stroke-width="3" stroke-linejoin="round" />
+                        <rect x="38" y="42" width="9" height="160" rx="4.5" fill="#fff" opacity=".18" />
+                        <ellipse cx="100" cy="30" rx="85" ry="18" fill="#2a0805" stroke="#4a0d08" stroke-width="3" />
+                        <ellipse cx="100" cy="30" rx="85" ry="18" fill="none" stroke="#f2766a" stroke-width="2" opacity=".55" transform="translate(0 -1.5)" />
+                        <rect x="24" y="98" width="152" height="64" rx="8" fill="#fff6dc" stroke="#4a0d08" stroke-width="3" />
+                        <text x="100" y="146" text-anchor="middle" class="yz-cuetext">Yahtzee</text>
                     </svg>
                 </div>
                 <p class="muted yz-cuehelp">
