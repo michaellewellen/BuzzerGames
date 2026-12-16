@@ -559,11 +559,11 @@ public sealed class FeudGame
         Remember();
         if (_s.FastPlayer == 0)
         {
-            // Player two comes in facing away from the screen, and the first player's answers go up again for the studio audience.
-            _s.Phase = FeudPhase.FastAudience;
+            _s.FastPlayer = 1;
             _s.FastQ = 0;
             _s.FastStep = 0;
-            _s.Message = $"{_s.FastNames[1]}, keep your back to the screen. Let's reveal {_s.FastNames[0]}'s answers for the studio audience!";
+            _s.Phase = FeudPhase.FastReady;
+            _s.Message = $"Bring in {_s.FastNames[1]}, and no repeating {_s.FastNames[0]}'s answers.";
         }
         else
         {
@@ -573,20 +573,6 @@ public sealed class FeudGame
                 ? $"{total} points! {Name(_s.FastTeam)} wins the big prize!"
                 : $"{total} points. So close, but {Name(_s.FastTeam)} fell short of {FeudRules.FastGoal}.";
         }
-        return Result.Success;
-    });
-
-    /// <summary>The studio audience has seen the first player's answers: cover them up, and the second player turns around.</summary>
-    public Result FastAudienceDone(Guid token) => Run(() =>
-    {
-        if (!IsEmcee(token)) return Result.Fail(NotEmcee);
-        if (_s.Phase != FeudPhase.FastAudience) return Result.Fail("There's no audience reveal going on.");
-        Remember();
-        _s.FastPlayer = 1;
-        _s.FastQ = 0;
-        _s.FastStep = 0;
-        _s.Phase = FeudPhase.FastReady;
-        _s.Message = $"{_s.FastNames[1]}, turn around and see {_s.FastNames[0]}'s score. No repeating {_s.FastNames[0]}'s answers.";
         return Result.Success;
     });
 
@@ -611,7 +597,6 @@ public sealed class FeudGame
         var player = i / FeudRules.FastQuestions;
         var q = i % FeudRules.FastQuestions;
         if (_s.Phase == FeudPhase.FastOver) return true;
-        if (_s.Phase == FeudPhase.FastAudience) return player == 0;   // the first player's whole row, with the second player's back turned
         return _s.Phase == FeudPhase.FastReveal && player == _s.FastPlayer && _s.FastStep >= q * 2 + stage;
     }
 
@@ -660,7 +645,7 @@ public sealed class FeudGame
     private FeudFastInfo? FastInfo()
     {
         var s = _s;
-        if (s.Phase is not (FeudPhase.FastIntro or FeudPhase.FastReady or FeudPhase.FastPlay or FeudPhase.FastReveal or FeudPhase.FastAudience or FeudPhase.FastOver)) return null;
+        if (s.Phase is not (FeudPhase.FastIntro or FeudPhase.FastReady or FeudPhase.FastPlay or FeudPhase.FastReveal or FeudPhase.FastOver)) return null;
 
         var playing = s.Phase == FeudPhase.FastPlay && s.FastQ < FeudRules.FastQuestions;
         var ready = s.Phase == FeudPhase.FastReady && s.FastQ < FeudRules.FastQuestions;   // the emcee reads question one before taking answers

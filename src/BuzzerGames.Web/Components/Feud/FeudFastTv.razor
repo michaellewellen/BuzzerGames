@@ -13,7 +13,7 @@
         @for (var p = 0; p < 2; p++)
         {
             var mine = p;
-            var active = Snapshot.Phase is FeudPhase.FastReady or FeudPhase.FastPlay or FeudPhase.FastReveal or FeudPhase.FastAudience && Fast.Player == mine;
+            var active = Snapshot.Phase is FeudPhase.FastReady or FeudPhase.FastPlay or FeudPhase.FastReveal && Fast.Player == mine;
             <section class="fd-fast-panel @(active ? "active" : "")">
                 <h2>@Fast.Players[mine]</h2>
                 @for (var q = 0; q < FeudRules.FastQuestions; q++)
@@ -52,7 +52,7 @@
                 break;
         }
 
-        @if (Snapshot.Phase is FeudPhase.FastReveal or FeudPhase.FastAudience or FeudPhase.FastOver || Fast.TotalShown > 0)
+        @if (Snapshot.Phase is FeudPhase.FastReveal or FeudPhase.FastOver || Fast.TotalShown > 0)
         {
             <div class="fd-fast-total @(Snapshot.Phase == FeudPhase.FastOver ? (Fast.Won ? "win celebrate" : "lose") : "")">
                 <small>TOTAL</small>
