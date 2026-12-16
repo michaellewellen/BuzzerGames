@@ -2597,3 +2597,11 @@ body:has(.gt-phone.gt-green) { background-color: var(--gt-green); background-ima
 .gt-legend i { display: inline-block; width: 1.1rem; height: 1.1rem; border-radius: .3rem; border: 2px solid #fff; vertical-align: -.15rem; margin: 0 .3rem 0 .9rem; }
 .gt-legend i.gt-green { background: var(--gt-green); }
 .gt-legend i.gt-orange { background: #f08a1c; }
+
+/* Green Team Wins: the question-cards page */
+.gt-adm-chip { display: inline-block; padding: .1rem .7rem; border-radius: 1rem; color: #fff; font-size: .9rem; background: var(--q, #c4665c); }
+.gt-adm-counts { list-style: none; padding: 0; display: grid; gap: .4rem; }
+.gt-adm-list { list-style: none; padding: 0; max-height: 28rem; overflow: auto; }
+.gt-adm-list li { display: flex; justify-content: space-between; gap: .6rem; align-items: center; padding: .25rem 0; border-bottom: 1px solid rgba(0, 0, 0, .08); }
+.gt-adm-list li.used { opacity: .5; }
+.gt-adm-chip.gt-q-mc { background: #c4665c; } .gt-adm-chip.gt-q-tt { background: #5f8cc2; } .gt-adm-chip.gt-q-fi { background: #8d76b8; }

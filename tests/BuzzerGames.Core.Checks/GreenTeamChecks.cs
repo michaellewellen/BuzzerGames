@@ -258,5 +258,96 @@ static class GreenTeamChecks
             Check.True(GtBank.All.Where(q => q.Kind == GtKind.MultipleChoice).All(q => q.Options.Count == 3), "multiple choice has exactly three");
             Check.True(GtBank.All.Where(q => q.Kind == GtKind.FillIn).All(q => q.Prompt.Contains("____")), "fill-ins have a blank");
         });
+
+        run("Green Team: no card repeats across games and rooms until the reset, and the reset brings them all back", () =>
+        {
+            var content = new GtContent();
+            var rooms = new GreenTeamRoomManager(content);
+            var seen = new List<string>();
+            for (var g = 0; g < 5; g++)
+            {
+                var deal = content.Deal(new Random(g), GreenTeamGame.PerKind);
+                Check.Equal(15, deal.Count, "fifteen cards");
+                seen.AddRange(deal.Select(q => q.Id));
+            }
+            Check.Equal(seen.Count, seen.Distinct().Count(), "five games in a row share no card, whichever room dealt them");
+            Check.True(rooms.Create() != rooms.Create(), "rooms share the one memory");
+            var before = content.FreshCount(GtKind.ThisOrThat);
+            content.ResetUsed();
+            Check.Equal(content.Total(GtKind.ThisOrThat), content.FreshCount(GtKind.ThisOrThat), "after the reset every card is fresh");
+            Check.True(before < content.Total(GtKind.ThisOrThat), "and they weren't before");
+        });
+
+        run("Green Team: when a kind has run out of fresh cards the used ones fill the gap, only as needed", () =>
+        {
+            var content = new GtContent();
+            for (var i = 0; i < 20; i++) content.Add(GtKind.FillIn, $"Test blank number {i} ____", []);
+            // use up everything but three fill-ins
+            var fi = content.Cards(GtKind.FillIn);
+            var rng = new Random(3);
+            while (content.FreshCount(GtKind.FillIn) > 3) content.Deal(rng, GreenTeamGame.PerKind);
+            var deal = content.Deal(rng, GreenTeamGame.PerKind);
+            Check.Equal(15, deal.Count, "still a full game");
+            Check.Equal(5, deal.Count(q => q.Kind == GtKind.FillIn), "five fill-ins");
+            Check.Equal(5, deal.Where(q => q.Kind == GtKind.FillIn).Select(q => q.Id).Distinct().Count(), "no duplicates inside a game");
+        });
+
+        run("Green Team: adding cards checks the shape of each kind", () =>
+        {
+            var c = new GtContent();
+            Check.True(c.Add(GtKind.ThisOrThat, null, ["Toast", "Jam"]) is null, "this or that");
+            Check.Equal("Toast or Jam?", c.Cards(GtKind.ThisOrThat).Last().Prompt, "reads as A or B");
+            Check.True(c.Add(GtKind.ThisOrThat, null, ["Toast", "toast"]) is not null, "two different things");
+            Check.True(c.Add(GtKind.ThisOrThat, null, ["Toast", "Jam"]) is not null, "no duplicates");
+            Check.True(c.Add(GtKind.MultipleChoice, "Best jam?", ["Grape", "Strawberry"]) is not null, "multiple choice needs three");
+            Check.True(c.Add(GtKind.MultipleChoice, "Best jam?", ["Grape", "Strawberry", "Fig", "Plum"]) is not null, "and not four");
+            Check.True(c.Add(GtKind.MultipleChoice, "Best jam?", ["Grape", "Strawberry", "Fig"]) is null, "three is right");
+            Check.True(c.Add(GtKind.FillIn, "Name a jam flavor", []) is null, "a fill-in");
+            Check.True(c.Cards(GtKind.FillIn).Last().Prompt.EndsWith("____"), "the blank is added when it is missing");
+            Check.True(c.Add(GtKind.FillIn, "", []) is not null, "an empty sentence is refused");
+        });
+
+        run("Green Team: a pasted list adds the good lines and explains the bad ones", () =>
+        {
+            var c = new GtContent();
+            var (added, problems) = c.Import("mc | Best toast topping? | Butter | Jam | Avocado\ntt | Socks | Gloves\nfi | A frog says ____\nxx | nonsense\nmc | Only two | A | B");
+            Check.Equal(3, added, "three lines worked");
+            Check.Equal(2, problems.Count, "two did not");
+        });
+
+        run("Green Team: cards can be removed (down to five of a kind), and built-in ones can come back", () =>
+        {
+            var c = new GtContent();
+            var id = c.Cards(GtKind.ThisOrThat).First().Id;
+            var total = c.Total(GtKind.ThisOrThat);
+            Check.True(c.Remove(id) is null && c.Total(GtKind.ThisOrThat) == total - 1, "removed");
+            Check.Equal(1, c.RemovedBuiltInCount, "remembered as a removed built-in");
+            c.RestoreBuiltIns();
+            Check.Equal(total, c.Total(GtKind.ThisOrThat), "back again");
+            var small = new GtContent();
+            foreach (var q in small.Cards(GtKind.FillIn).Skip(5).ToList()) small.Remove(q.Id);
+            Check.Equal(5, small.Total(GtKind.FillIn), "five left");
+            Check.True(small.Remove(small.Cards(GtKind.FillIn)[0].Id) is not null, "the last five can't go");
+        });
+
+        run("Green Team: added cards, removals and the used list survive a restart", () =>
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "gt-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var a = new GtContent(folder);
+                Check.True(a.Add(GtKind.ThisOrThat, null, ["Left shoe", "Right shoe"]) is null, "added");
+                a.Remove(a.Cards(GtKind.FillIn).First().Id);
+                var dealt = a.Deal(new Random(1), GreenTeamGame.PerKind);
+                var b = new GtContent(folder);
+                Check.True(b.Cards(GtKind.ThisOrThat).Any(q => q.Prompt == "Left shoe or Right shoe?"), "the added card is still there");
+                Check.Equal(a.Total(GtKind.FillIn), b.Total(GtKind.FillIn), "the removal stuck");
+                Check.True(dealt.All(q => b.IsUsed(q.Id)), "the used list stuck");
+                b.ResetUsed();
+                var c = new GtContent(folder);
+                Check.True(dealt.All(q => !c.IsUsed(q.Id)), "and so did the reset");
+            }
+            finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+        });
     }
 }

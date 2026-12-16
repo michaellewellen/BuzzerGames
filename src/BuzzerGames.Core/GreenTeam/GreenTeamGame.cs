@@ -38,8 +38,7 @@ public sealed class GreenTeamGame
     private readonly object _gate = new();
     private readonly string _code;
     private readonly Random _rng;
-    private readonly IReadOnlyList<GtQuestion> _bank;
-    private readonly HashSet<string> _used = [];
+    private readonly GtContent _content;
     private readonly List<Seat_> _players = [];
     private List<GtQuestion> _deck = [];
     private GtPhase _phase = GtPhase.Lobby;
@@ -49,11 +48,11 @@ public sealed class GreenTeamGame
     private int _version;
     private bool _dirty;
 
-    public GreenTeamGame(string code, Random? rng = null, IReadOnlyList<GtQuestion>? bank = null)
+    public GreenTeamGame(string code, Random? rng = null, GtContent? content = null)
     {
         _code = code;
         _rng = rng ?? new Random();
-        _bank = bank ?? GtBank.All;
+        _content = content ?? new GtContent();
     }
 
     public string Code => _code;
@@ -307,26 +306,8 @@ public sealed class GreenTeamGame
         foreach (var p in _players) { p.Team = GtTeam.Orange; p.Score = 0; p.ClearAnswer(); }
     }
 
-    /// <summary>Five cards of each kind, preferring ones this room hasn't played yet, shuffled together.</summary>
-    private List<GtQuestion> Deal()
-    {
-        var deal = new List<GtQuestion>();
-        foreach (var kind in Enum.GetValues<GtKind>())
-        {
-            var ofKind = _bank.Where(q => q.Kind == kind).ToList();
-            var fresh = ofKind.Where(q => !_used.Contains(q.Id)).OrderBy(_ => _rng.Next()).ToList();
-            if (fresh.Count < PerKind)
-            {
-                // the room has played most of the cards: start the kind over, keeping the unseen ones first
-                foreach (var q in ofKind) _used.Remove(q.Id);
-                var rest = ofKind.Where(q => !fresh.Contains(q)).OrderBy(_ => _rng.Next());
-                fresh.AddRange(rest);
-            }
-            deal.AddRange(fresh.Take(PerKind));
-        }
-        foreach (var q in deal) _used.Add(q.Id);
-        return deal.OrderBy(_ => _rng.Next()).ToList();
-    }
+    /// <summary>Five cards of each kind that haven't been dealt before (see <see cref="GtContent.Deal"/>), shuffled together.</summary>
+    private List<GtQuestion> Deal() => _content.Deal(_rng, PerKind).OrderBy(_ => _rng.Next()).ToList();
 
     private bool IsMember(Guid token) => _players.Any(p => p.Token == token);
 
@@ -365,6 +346,10 @@ public sealed class GreenTeamRoomManager
     private const string CodeAlphabet = "BCDFGHJKLMNPQRSTVWXZ";
     private readonly ConcurrentDictionary<string, GreenTeamGame> _games = new(StringComparer.OrdinalIgnoreCase);
 
+    private readonly GtContent _content;
+
+    public GreenTeamRoomManager(GtContent? content = null) => _content = content ?? new GtContent();
+
     public GreenTeamGame Create()
     {
         foreach (var (old, game) in _games)
@@ -373,7 +358,7 @@ public sealed class GreenTeamRoomManager
         while (true)
         {
             var code = new string(Enumerable.Range(0, 4).Select(_ => CodeAlphabet[Random.Shared.Next(CodeAlphabet.Length)]).ToArray());
-            var game = new GreenTeamGame(code);
+            var game = new GreenTeamGame(code, null, _content);
             if (_games.TryAdd(code, game)) return game;
         }
     }

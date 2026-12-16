@@ -1,0 +1,188 @@
+@page "/greenteam/questions"
+@inject GtContent Content
+@inject FloorAdminAccess Access
+@inject IJSRuntime JS
+
+<PageTitle>Green Team Wins · Question cards</PageTitle>
+
+<main class="fl-admin">
+    <header class="fl-admin-head">
+        <h1>Green Team Wins · Question cards</h1>
+        <a href="/greenteam">Back to the game</a>
+    </header>
+
+    @if (Access.Problem is not null)
+    {
+        <section class="card"><p class="error">@Access.Problem</p></section>
+    }
+    else if (!_unlocked)
+    {
+        <section class="card">
+            <h2>Passcode</h2>
+            <input class="text-input" type="password" placeholder="Passcode" @bind="_pass" @bind:event="oninput" @onkeydown="OnPassKey" />
+            <button class="btn" @onclick="Unlock">Unlock</button>
+            @if (_passError is not null) { <p class="error">@_passError</p> }
+        </section>
+    }
+    else
+    {
+        <section class="card">
+            <h2>Cards that haven't been dealt</h2>
+            <p class="muted">
+                Every card that has been dealt is remembered, in every game and room and across restarts, and stays out until you press the reset button below.
+                A kind that runs out of fresh cards borrows used ones, only as many as it needs.
+            </p>
+            <ul class="gt-adm-counts">
+                @foreach (var kind in Kinds)
+                {
+                    <li><span class="gt-adm-chip @KindClass(kind)">@KindName(kind)</span> <b>@Content.FreshCount(kind)</b> fresh of @Content.Total(kind)</li>
+                }
+            </ul>
+            <div class="button-row">
+                <button class="btn btn-quiet" @onclick="ResetUsed">Reset: let every card be dealt again</button>
+                @if (Content.RemovedBuiltInCount > 0)
+                {
+                    <button class="btn btn-quiet" @onclick="RestoreBuiltIns">Bring back the @Content.RemovedBuiltInCount built-in cards I removed</button>
+                }
+            </div>
+            @if (_message is not null) { <p class="@(_messageIsError ? "error" : "muted")">@_message</p> }
+        </section>
+
+        <section class="card">
+            <h2>Add a card</h2>
+            <div class="button-row">
+                @foreach (var kind in Kinds)
+                {
+                    var k = kind;
+                    <button class="btn @(_kind == k ? "" : "btn-quiet")" @onclick="() => _kind = k">@KindName(k)</button>
+                }
+            </div>
+            @if (_kind == GtKind.ThisOrThat)
+            {
+                <p class="muted">Two things that may or may not belong together. The card reads “This or That?”.</p>
+                <input class="text-input" placeholder="This" maxlength="@GtContent.OptionMaxLength" @bind="_a" @bind:event="oninput" />
+                <input class="text-input" placeholder="That" maxlength="@GtContent.OptionMaxLength" @bind="_b" @bind:event="oninput" />
+            }
+            else if (_kind == GtKind.MultipleChoice)
+            {
+                <p class="muted">A question and exactly three answers.</p>
+                <input class="text-input" placeholder="The question" maxlength="@GtContent.PromptMaxLength" @bind="_prompt" @bind:event="oninput" />
+                <input class="text-input" placeholder="Answer 1" maxlength="@GtContent.OptionMaxLength" @bind="_a" @bind:event="oninput" />
+                <input class="text-input" placeholder="Answer 2" maxlength="@GtContent.OptionMaxLength" @bind="_b" @bind:event="oninput" />
+                <input class="text-input" placeholder="Answer 3" maxlength="@GtContent.OptionMaxLength" @bind="_c" @bind:event="oninput" />
+            }
+            else
+            {
+                <p class="muted">A sentence with a blank, written as four underscores: “Name something sticky: ____”. If you leave the blank out, one is added at the end.</p>
+                <input class="text-input" placeholder="Name something sticky: ____" maxlength="@GtContent.PromptMaxLength" @bind="_prompt" @bind:event="oninput" />
+            }
+            <button class="btn" @onclick="AddOne">Add the card</button>
+        </section>
+
+        <section class="card">
+            <h2>Paste a list</h2>
+            <p class="muted">One card per line. <code>mc | question | answer | answer | answer</code>, <code>tt | this | that</code>, <code>fi | sentence with a blank ____</code></p>
+            <textarea class="text-input" rows="6" @bind="_import" @bind:event="oninput"></textarea>
+            <button class="btn" @onclick="ImportMany">Add them</button>
+            @foreach (var problem in _problems) { <p class="error">@problem</p> }
+        </section>
+
+        @foreach (var kind in Kinds)
+        {
+            var k = kind;
+            var cards = Content.Cards(k);
+            <section class="card">
+                <h2><span class="gt-adm-chip @KindClass(k)">@KindName(k)</span> <small class="muted">@cards.Count cards</small></h2>
+                <details>
+                    <summary>Show them</summary>
+                    <ul class="gt-adm-list">
+                        @foreach (var card in cards)
+                        {
+                            var q = card;
+                            <li @key="q.Id" class="@(Content.IsUsed(q.Id) ? "used" : "")">
+                                <span>@q.Prompt@(q.Options.Count > 0 && k == GtKind.MultipleChoice ? " (" + string.Join(" / ", q.Options) + ")" : "")@(Content.IsCustom(q.Id) ? " ★" : "")</span>
+                                <button class="btn btn-quiet btn-small" aria-label="Remove this card" @onclick="() => Remove(q.Id)">✕</button>
+                            </li>
+                        }
+                    </ul>
+                    <p class="muted">★ is one you added. Greyed cards have been dealt already.</p>
+                </details>
+            </section>
+        }
+    }
+</main>
+
+@code {
+    private static readonly GtKind[] Kinds = [GtKind.MultipleChoice, GtKind.ThisOrThat, GtKind.FillIn];
+
+    private GtKind _kind = GtKind.ThisOrThat;
+    private string _prompt = "", _a = "", _b = "", _c = "", _import = "";
+    private List<string> _problems = [];
+    private bool _unlocked;
+    private string _pass = "";
+    private string? _passError;
+    private string? _message;
+    private bool _messageIsError;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || Access.Problem is not null) return;
+        var saved = await JS.InvokeAsync<string?>("bg.getItem", "bg.floor.pass");
+        if (!Access.IsAllowed(saved)) return;
+        _unlocked = true;
+        StateHasChanged();
+    }
+
+    private async Task Unlock()
+    {
+        if (!Access.IsAllowed(_pass)) { _passError = "That isn't the passcode."; return; }
+        _passError = null;
+        _unlocked = true;
+        await JS.InvokeVoidAsync("bg.setItem", "bg.floor.pass", _pass);
+    }
+
+    private async Task OnPassKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Unlock();
+    }
+
+    private void AddOne()
+    {
+        var error = Content.Add(_kind, _prompt, [_a, _b, _c]);
+        if (error is not null) { Say(error, true); return; }
+        Say("Added.");
+        _prompt = _a = _b = _c = "";
+    }
+
+    private void ImportMany()
+    {
+        var (added, problems) = Content.Import(_import);
+        _problems = problems;
+        Say(added == 1 ? "Added 1 card." : $"Added {added} cards.", added == 0 && problems.Count > 0);
+        if (problems.Count == 0) _import = "";
+    }
+
+    private void Remove(string id)
+    {
+        var error = Content.Remove(id);
+        if (error is not null) Say(error, true); else Say("Removed.");
+    }
+
+    private void ResetUsed()
+    {
+        Content.ResetUsed();
+        Say("Every card can be dealt again.");
+    }
+
+    private void RestoreBuiltIns()
+    {
+        Content.RestoreBuiltIns();
+        Say("The built-in cards are back.");
+    }
+
+    private void Say(string text, bool error = false) => (_message, _messageIsError) = (text, error);
+
+    private static string KindClass(GtKind k) => k switch { GtKind.MultipleChoice => "gt-q-mc", GtKind.ThisOrThat => "gt-q-tt", _ => "gt-q-fi" };
+
+    private static string KindName(GtKind k) => k switch { GtKind.MultipleChoice => "Multiple choice", GtKind.ThisOrThat => "This or that", _ => "Fill in the blank" };
+}

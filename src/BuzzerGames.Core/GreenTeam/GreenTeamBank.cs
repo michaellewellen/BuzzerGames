@@ -2,7 +2,7 @@ namespace BuzzerGames.Core.GreenTeam;
 
 /// <summary>
 /// The question cards (all original). Every card asks what most of the table will say, not what you would say yourself.
-/// A game deals five of each kind. To add cards, add a line to the right list: the id is made from its position.
+/// A game deals five of each kind. To add cards, add a line to the right list: the id is made from its words.
 /// </summary>
 public static class GtBank
 {
@@ -168,15 +168,19 @@ public static class GtBank
 
     public static IReadOnlyList<GtQuestion> All { get; } = Build();
 
+    /// <summary>A card's id comes from its words, not its place in the list, so the list can be edited without scrambling the memory of which cards were dealt.</summary>
+    private static string Id(string prefix, string text) =>
+        prefix + Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..8].ToLowerInvariant();
+
     private static List<GtQuestion> Build()
     {
         var all = new List<GtQuestion>();
         for (var i = 0; i < MultipleChoice.Length; i++)
-            all.Add(new($"mc{i}", GtKind.MultipleChoice, MultipleChoice[i].Prompt, MultipleChoice[i].Options));
+            all.Add(new(Id("mc", MultipleChoice[i].Prompt), GtKind.MultipleChoice, MultipleChoice[i].Prompt, MultipleChoice[i].Options));
         for (var i = 0; i < ThisOrThat.Length; i++)
-            all.Add(new($"tt{i}", GtKind.ThisOrThat, $"{ThisOrThat[i].A} or {ThisOrThat[i].B}?", [ThisOrThat[i].A, ThisOrThat[i].B]));
+            all.Add(new(Id("tt", ThisOrThat[i].A + "|" + ThisOrThat[i].B), GtKind.ThisOrThat, $"{ThisOrThat[i].A} or {ThisOrThat[i].B}?", [ThisOrThat[i].A, ThisOrThat[i].B]));
         for (var i = 0; i < FillIn.Length; i++)
-            all.Add(new($"fi{i}", GtKind.FillIn, FillIn[i], []));
+            all.Add(new(Id("fi", FillIn[i]), GtKind.FillIn, FillIn[i], []));
         return all;
     }
 }
