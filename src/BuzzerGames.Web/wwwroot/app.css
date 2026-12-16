@@ -2575,3 +2575,14 @@ body:has(.gt-phone.gt-green) { background-color: var(--gt-green); background-ima
 .tv.gt-tv { background-color: var(--gt-orange); background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22160%22%20height%3D%22160%22%3E%3Crect%20width%3D%22160%22%20height%3D%22160%22%20fill%3D%22%23f6a02d%22/%3E%0A%3Cg%20fill%3D%22%23c8680a%22%20opacity%3D%22.35%22%3E%3Cpath%20d%3D%22M20%2044%20L36%2016%20L52%2044%20Z%22/%3E%3Cpath%20d%3D%22M104%20120%20L120%2092%20L136%20120%20Z%22/%3E%3Ccircle%20cx%3D%22118%22%20cy%3D%2238%22%20r%3D%227%22/%3E%3Ccircle%20cx%3D%2236%22%20cy%3D%22124%22%20r%3D%226%22/%3E%3C/g%3E%0A%3Cg%20fill%3D%22none%22%20stroke%3D%22%23ffc46a%22%20stroke-width%3D%223%22%20opacity%3D%22.7%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M70%2070%20q8%20-10%2016%200%20t16%200%22/%3E%3Cpath%20d%3D%22M8%2088%20q6%20-8%2012%200%20t12%200%22/%3E%3Cpath%20d%3D%22M128%2066%20l10%2010%20m0%20-10%20l-10%2010%22/%3E%3C/g%3E%0A%3Cg%20fill%3D%22%23ffc46a%22%20opacity%3D%22.35%22%3E%3Crect%20x%3D%2276%22%20y%3D%2214%22%20width%3D%2214%22%20height%3D%2214%22%20rx%3D%222%22%20transform%3D%22rotate%2820%2083%2021%29%22/%3E%3Cpath%20d%3D%22M56%20140%20L66%20122%20L76%20140%20Z%22/%3E%3C/g%3E%3C/svg%3E"); }
 .gt-bar-row { grid-template-columns: 22rem 1fr 3.5rem; }
 .gt-bar-label { white-space: normal; line-height: 1.1; }
+
+/* question cards: one muted colour per kind */
+.gt-qcard { --q: #c4665c; --q-dk: #5e211b; --q-lt: #e08f84; border-radius: .9rem; padding: .7rem .9rem .8rem; margin: 0 0 .6rem; border: 3px solid rgba(255, 255, 255, .85); box-shadow: 0 .2rem .6rem rgba(0, 0, 0, .2); background-color: var(--q); background-image: radial-gradient(circle at 12% 18%, var(--q-lt) 0 .35rem, transparent .4rem), radial-gradient(circle at 78% 70%, var(--q-lt) 0 .5rem, transparent .55rem), radial-gradient(circle at 92% 14%, rgba(255,255,255,.18) 0 .3rem, transparent .35rem); }
+.gt-q-tt { --q: #5f8cc2; --q-dk: #1c3558; --q-lt: #86aedc; }
+.gt-q-fi { --q: #8d76b8; --q-dk: #2f2150; --q-lt: #ad98d4; }
+.gt-qcard .gt-kind, .gt-phone.gt-green .gt-qcard .gt-kind { background: var(--q-dk); color: #fff; }
+.gt-qcard .gt-prompt, .gt-qcard .gt-tv-prompt { color: #fff; -webkit-text-stroke: 1.5px var(--q-dk); paint-order: stroke fill; text-shadow: 0 .06em 0 rgba(0, 0, 0, .3); margin: .2rem 0 0; }
+.gt-tv-qcard { text-align: center; border-radius: 1.6rem; border-width: 5px; padding: 1rem 2rem 1.4rem; margin: .6rem 0 1.2rem; }
+.gt-tv-qcard .gt-tv-prompt { -webkit-text-stroke: 2.5px var(--q-dk); margin: .5rem 0 0; }
+.gt-tv-qcard .gt-kind { font-size: 1.3rem; padding: .3rem 1rem; }
+.gt-tv-top { justify-content: flex-end; }

@@ -43,7 +43,7 @@ static class GreenTeamWebChecks
             var html = Render.Html<GreenTeamPlayerView>(PhoneArgs(g, t[0]));
             Check.True(Render.Shows(html, card.Prompt.Replace("“", "").Replace("”", "").Split('?')[0].Split('_')[0].Trim()) || Render.Has(html, "gt-prompt"), "the question");
             if (card.Kind == GtKind.FillIn) Check.True(Render.Has(html, "gt-word") && Render.Shows(html, "No spaces"), "a word box with the one-word rule");
-            else Check.Equal(card.Options.Count, Render.Count(html, "class=\"gt-opt"), "a button for each option");
+            else Check.Equal(card.Options.Count, Render.Count(html, "class=\"gt-opt "), "a button for each option");
             Answer(g, t[0], 0);
             html = Render.Html<GreenTeamPlayerView>(PhoneArgs(g, t[0]));
             Check.True(Render.Shows(html, "Locked in") && Render.Shows(html, "1 of 3 have answered"), "locked in, and the count");

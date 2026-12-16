@@ -37,8 +37,11 @@
             @if (card is not null)
             {
                 <div class="gt-tv-play">
-                    <div class="gt-tv-top"><span class="gt-kind">@KindName(card.Kind)</span><span>Card @s.CardNumber of @s.CardCount</span></div>
-                    <h1 class="gt-tv-prompt">@card.Prompt</h1>
+                    <div class="gt-tv-top"><span>Card @s.CardNumber of @s.CardCount</span></div>
+                    <div class="gt-qcard gt-tv-qcard @KindClass(card.Kind)">
+                        <span class="gt-kind">@KindName(card.Kind)</span>
+                        <h1 class="gt-tv-prompt">@card.Prompt</h1>
+                    </div>
 
                     @if (s.Phase == GtPhase.Answering)
                     {
@@ -88,6 +91,8 @@
 
     private string _joinUrl = "";
     private bool _qrDrawn;
+
+    private static string KindClass(GtKind k) => k switch { GtKind.MultipleChoice => "gt-q-mc", GtKind.ThisOrThat => "gt-q-tt", _ => "gt-q-fi" };
 
     private static string KindName(GtKind k) => k switch
     {

@@ -41,8 +41,10 @@
     else if (card is not null)
     {
         <section class="gt-panel">
-            <p class="gt-kind">@KindName(card.Kind)</p>
-            <h2 class="gt-prompt">@card.Prompt</h2>
+            <div class="gt-qcard @KindClass(card.Kind)">
+                <p class="gt-kind">@KindName(card.Kind)</p>
+                <h2 class="gt-prompt">@card.Prompt</h2>
+            </div>
 
             @if (s.Phase == GtPhase.Answering)
             {
@@ -118,6 +120,8 @@
             _message = null;
         }
     }
+
+    private static string KindClass(GtKind k) => k switch { GtKind.MultipleChoice => "gt-q-mc", GtKind.ThisOrThat => "gt-q-tt", _ => "gt-q-fi" };
 
     private static string KindName(GtKind k) => k switch
     {
