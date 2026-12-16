@@ -2218,3 +2218,4 @@ body:has(.wz-phone), body:has(.wz-tv) { background: radial-gradient(ellipse at c
 .wz-seat.took { animation: wz-took .5s ease-out 2.1s; }
 @keyframes wz-took { 40% { transform: translate(-50%, -50%) scale(1.25); box-shadow: 0 0 1.2rem #ffd34d; border-color: #ffd34d; } }
 .wz-n5 .wz-trump, .wz-n6 .wz-trump { width: 12%; }
+.fd-e-top h2 em { font-style: normal; margin-left: .5rem; color: var(--gold, #f5c542); }

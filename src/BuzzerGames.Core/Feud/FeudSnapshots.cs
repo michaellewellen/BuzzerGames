@@ -42,7 +42,9 @@ public sealed record FeudFastInfo(
     int Goal,
     bool Won,
     int Buzzes,
-    bool AudienceShown = false);                                 // how many times the emcee has hit the buzzer in Fast Money, so a screen can tell a new one happened
+    bool AudienceShown = false,
+    string TopAnswer = "",                       // the number one survey answer of the question whose answer was just matched, for the emcee to read out
+    int TopPoints = 0);                                 // how many times the emcee has hit the buzzer in Fast Money, so a screen can tell a new one happened
 
 public sealed record FeudSnapshot(
     string Code,

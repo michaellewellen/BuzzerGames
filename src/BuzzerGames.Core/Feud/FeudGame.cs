@@ -682,11 +682,16 @@ public sealed class FeudGame
                 s.FastPlayer == 1 && s.FastEntries[matchRow] is { Resolved: true, Index: var used } && used == i, a.Text, a.Points)).ToList()
             : [];
         var total = FastTotal();
-        var question = playing || ready ? _fast[s.FastQ].Question : matching ? _fast[matchRow].Question : "";
+        // Waiting to reveal the next answer, the emcee still needs the question to repeat to the player ("I asked you...").
+        var revealRow = s.Phase == FeudPhase.FastReveal && s.FastStep < RevealSteps && s.FastStep % 2 == 0 ? s.FastStep / 2 : -1;
+        var question = playing || ready ? _fast[s.FastQ].Question : matching ? _fast[matchRow].Question : revealRow >= 0 ? _fast[revealRow].Question : "";
+        // And once an answer has been matched, the top survey answer of that question, so he can tell the audience what it was.
+        var justDone = s.Phase == FeudPhase.FastReveal && s.FastStep > 0 && s.FastStep % 2 == 0 && s.FastStep <= RevealSteps ? s.FastStep / 2 - 1 : -1;
+        var top = justDone >= 0 && _fast[justDone].Answers.Count > 0 ? _fast[justDone].Answers[0] : null;
         return new FeudFastInfo(
             s.FastTeam, s.FastNames, s.FastPlayer, matching ? matchRow : s.FastQ, question, boardInfo, entries,
             s.FastStep, FastTotalShown(), total, FeudRules.FastGoal,
-            s.Phase == FeudPhase.FastOver && total >= FeudRules.FastGoal, s.FastBuzzes, s.FastAudience);
+            s.Phase == FeudPhase.FastOver && total >= FeudRules.FastGoal, s.FastBuzzes, s.FastAudience, top?.Text ?? "", top?.Points ?? 0);
     }
 
     // ---- Plumbing ------------------------------------------------------------------------

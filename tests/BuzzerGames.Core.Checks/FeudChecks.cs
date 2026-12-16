@@ -534,7 +534,10 @@ static class FeudChecks
             Check.Ok(t.Game.RevealNext(t.Emcee));
             Check.Ok(t.Game.FastMatch(t.Emcee, -1));                         // "Banana": no match
             Check.Equal(0, t.S.Fast!.Entries[0][2].Points, "the zero");
+            Check.True(t.S.Fast!.QuestionText.Length > 0, "the question is up before the answer is shown, so he can repeat it");
+            Check.True(t.S.Fast!.TopAnswer.Length > 0 && t.S.Fast!.TopPoints > 0, "and the number one answer of the one just matched");
             Check.Ok(t.Game.RevealNext(t.Emcee));
+            Check.Equal(0, t.S.Fast!.TopAnswer.Length, "the top answer waits while the next one is being matched");
             Check.Ok(t.Game.FastMatch(t.Emcee, 0));
             Check.Equal(30, t.S.Fast!.Entries[0][3].Points, "his call, not an automatic match");
             Check.Ok(t.Game.RevealNext(t.Emcee));

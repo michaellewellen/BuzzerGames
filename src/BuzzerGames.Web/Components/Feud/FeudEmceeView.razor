@@ -171,8 +171,20 @@
                     <p class="fd-e-hint">They said: <b>@fast.Entries[fast.Player][row].Text</b>. Tap the survey answer that matches, or the zero.</p>
                 }
                 else if (finished) { <p class="muted">All five are up.</p> }
-                else { <p class="muted">Question @(row + 1) of @FeudRules.FastQuestions. Show what they said first.</p> }
+                else
+                {
+                    <p class="fd-e-qno">Question @(row + 1) of @FeudRules.FastQuestions</p>
+                    <p>@fast.QuestionText</p>
+                    <p class="muted">Say "I asked you…" and read it, then tap to show what they said.</p>
+                }
             </section>
+            @if (!matching && fast.TopAnswer.Length > 0)
+            {
+                <section class="card fd-e-card fd-e-top">
+                    <p class="fd-e-qno">The number one answer was</p>
+                    <h2>@fast.TopAnswer <em>@fast.TopPoints</em></h2>
+                </section>
+            }
             @if (matching)
             {
                 var said = FeudContentRules.Normalize(fast.Entries[fast.Player][row].Text);
