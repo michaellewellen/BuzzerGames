@@ -48,7 +48,7 @@ static class WizardWebChecks
             var a = Render.Html<WizardTableView>(new() { ["Snapshot"] = Snap(4), ["MeId"] = G(1) });
             var b = Render.Html<WizardTableView>(new() { ["Snapshot"] = Snap(4), ["MeId"] = G(3) });
             Check.True(a != b, "a different seat sees a different arrangement");
-            Check.True(Render.Has(a, "wz-seat  me"), "the viewer's own seat is marked");
+            Check.True(Render.Has(a, " me "), "the viewer's own seat is marked");
         });
 
         run("Wizard: the score sheet stars the best score of each round and crowns the leader", () =>

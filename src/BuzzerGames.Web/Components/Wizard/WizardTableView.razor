@@ -8,6 +8,8 @@
     var n = s.Seats.Count;
     var me = MeId == Guid.Empty ? 0 : Math.Max(0, s.Seats.ToList().FindIndex(x => x.Id == MeId));
     var poly = WizardUi.Polygon(n);
+    var wpos = s.TrickWinner is { } wid ? (s.Seats.ToList().FindIndex(x => x.Id == wid) - me + n) % n : -1;
+    var (wx, wy) = wpos >= 0 ? WizardUi.Place(wpos, n, n >= 5 ? 42 : 40) : (50.0, 50.0);
 }
 
 <div class="wz-table wz-n@(n) @(Big ? "big" : "")">
@@ -17,7 +19,7 @@
         else { <ellipse cx="50" cy="50" rx="47" ry="47" /> }
     </svg>
 
-    <div class="wz-center">
+    <div class="wz-trump">
         @if (s.TrumpCard is { } tc)
         {
             <img class="wz-trumpcard" src="@WizardUi.Image(tc)" alt="Trump card" />
@@ -34,10 +36,10 @@
         var seat = s.Seats[i];
         var pos = (i - me + n) % n;
         var (bx, by) = WizardUi.Place(pos, n, n >= 5 ? 42 : 40);
-        var (cx, cy) = WizardUi.Place(pos, n, n >= 5 ? 19 : 21);
+        var (cx, cy) = WizardUi.Place(pos, n, 22);
         var play = s.Trick.FirstOrDefault(p => p.SeatId == seat.Id);
         var won = s.TrickWinner == seat.Id;
-        <div @key="seat.Id" class="wz-seat @(seat.IsActor ? "acting" : "") @(seat.Id == MeId ? "me" : "") @(seat.IsBot ? "bot" : "")" style="left:@(WizardUi.F(bx))%;top:@(WizardUi.F(by))%">
+        <div @key="seat.Id" class="wz-seat @(seat.IsActor ? "acting" : "") @(won ? "took" : "") @(seat.Id == MeId ? "me" : "") @(seat.IsBot ? "bot" : "")" style="left:@(WizardUi.F(bx))%;top:@(WizardUi.F(by))%">
             <div class="wz-name">@if (seat.IsBot) { <span class="wz-botmark" title="@seat.Level bot">🤖</span> }@seat.Name@if (seat.IsDealer) { <span class="wz-dealer" title="Dealer">D</span> }</div>
             <div class="wz-tally">
                 @if (seat.Bid is { } bid) { <span class="wz-bid @(seat.Won == bid ? "exact" : seat.Won > bid ? "over" : "")" title="Bid @bid, won @seat.Won">@seat.Won/@bid</span> }
@@ -47,7 +49,7 @@
         </div>
         @if (play is not null)
         {
-            <img @key="@($"p{seat.Id}")" class="wz-play @(won ? "winner" : "")" style="left:@(WizardUi.F(cx))%;top:@(WizardUi.F(cy))%" src="@WizardUi.Image(play.Card)" alt="@WizCard.Name(play.Card) played by @seat.Name" />
+            <img @key="@($"p{seat.Id}")" class="wz-play @(won ? "winner" : "") @(s.TrickWinner is not null ? "sweep" : "")" style="left:@(WizardUi.F(cx))%;top:@(WizardUi.F(cy))%;--tx:@(WizardUi.F(wx))%;--ty:@(WizardUi.F(wy))%" src="@WizardUi.Image(play.Card)" alt="@WizCard.Name(play.Card) played by @seat.Name" />
         }
     }
 </div>

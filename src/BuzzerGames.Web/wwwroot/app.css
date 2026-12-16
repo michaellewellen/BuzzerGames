@@ -2203,3 +2203,18 @@ body:has(.wz-phone), body:has(.wz-tv) { background: radial-gradient(ellipse at c
 .wz-tv-results .wz-sheet { font-size: 1.3rem; }
 .tv.wz-tv { background: radial-gradient(ellipse at center, #2b1d63 0%, #120a31 90%); }
 .wz-n5 .wz-play, .wz-n6 .wz-play { width: 12%; }
+
+/* the trump card sits in a corner of the table; the middle is for the cards being played */
+.wz-trump { position: absolute; left: 0; top: 0; width: 15%; z-index: 3; text-align: center; display: flex; flex-direction: column; align-items: center; gap: .1rem; transform: none; }
+.wz-trump .wz-trumpcard { width: 100%; max-width: none; }
+.wz-table.big .wz-trump .wz-trumpcard { width: 100%; }
+.wz-trump .wz-trumpname { font-size: .72rem; }
+.wz-table.big .wz-trumpname { font-size: clamp(.9rem, 1.8vmin, 1.5rem); }
+.wz-play { width: 18%; }
+.wz-n5 .wz-play, .wz-n6 .wz-play { width: 16%; }
+/* when a trick is won, the winner is outlined, and then the cards sweep to them */
+.wz-play.sweep { animation: wz-drop .25s ease-out, wz-sweep .8s ease-in 1.5s forwards; }
+@keyframes wz-sweep { to { left: var(--tx); top: var(--ty); opacity: 0; transform: translate(-50%, -50%) scale(.35); } }
+.wz-seat.took { animation: wz-took .5s ease-out 2.1s; }
+@keyframes wz-took { 40% { transform: translate(-50%, -50%) scale(1.25); box-shadow: 0 0 1.2rem #ffd34d; border-color: #ffd34d; } }
+.wz-n5 .wz-trump, .wz-n6 .wz-trump { width: 12%; }
