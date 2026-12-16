@@ -73,15 +73,15 @@
             }
             else
             {
-                <p class="muted">A sentence with a blank, written as four underscores: “Name something sticky: ____”. If you leave the blank out, one is added at the end.</p>
-                <input class="text-input" placeholder="Name something sticky: ____" maxlength="@GtContent.PromptMaxLength" @bind="_prompt" @bind:event="oninput" />
+                <p class="muted">A word or two with a blank, written as four underscores, like Match Game’s Super Match: “Super ____” (man, mario, bowl…) or “Ice cream ____” (cone, sundae…). The blank can come first (“____ ball”). Players type one word. If you leave the blank out, one is added at the end.</p>
+                <input class="text-input" placeholder="Super ____" maxlength="@GtContent.PromptMaxLength" @bind="_prompt" @bind:event="oninput" />
             }
             <button class="btn" @onclick="AddOne">Add the card</button>
         </section>
 
         <section class="card">
             <h2>Paste a list</h2>
-            <p class="muted">One card per line. <code>mc | question | answer | answer | answer</code>, <code>tt | this | that</code>, <code>fi | sentence with a blank ____</code></p>
+            <p class="muted">One card per line. <code>mc | question | answer | answer | answer</code>, <code>tt | this | that</code>, <code>fi | Super ____</code></p>
             <textarea class="text-input" rows="6" @bind="_import" @bind:event="oninput"></textarea>
             <button class="btn" @onclick="ImportMany">Add them</button>
             @foreach (var problem in _problems) { <p class="error">@problem</p> }

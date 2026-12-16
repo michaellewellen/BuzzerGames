@@ -155,7 +155,7 @@ public sealed class GtContent
                 break;
             default:
                 text = Collapse(prompt);
-                if (text.Length == 0) return "Write the sentence with a blank.";
+                if (text.Length == 0) return "Write the phrase with a blank, like Super ____.";
                 if (!text.Contains(Blank)) text += " " + Blank;
                 opts = [];
                 break;

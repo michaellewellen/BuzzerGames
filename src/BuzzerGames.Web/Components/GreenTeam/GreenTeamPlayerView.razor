@@ -48,7 +48,7 @@
 
             @if (s.Phase == GtPhase.Answering)
             {
-                <p class="gt-small">@(card.Kind == GtKind.FillIn ? "Type the ONE word most players will type. No spaces." : "Pick what you think MOST players will pick.")</p>
+                <p class="gt-small">@(card.Kind == GtKind.FillIn ? "Finish it with ONE word, the one most players will type. No spaces." : "Pick what you think MOST players will pick.")</p>
                 @if (card.Kind == GtKind.FillIn)
                 {
                     <div class="gt-wordrow">

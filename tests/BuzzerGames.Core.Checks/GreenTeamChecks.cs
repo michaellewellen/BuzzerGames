@@ -281,7 +281,7 @@ static class GreenTeamChecks
         run("Green Team: when a kind has run out of fresh cards the used ones fill the gap, only as needed", () =>
         {
             var content = new GtContent();
-            for (var i = 0; i < 20; i++) content.Add(GtKind.FillIn, $"Test blank number {i} ____", []);
+            for (var i = 0; i < 20; i++) content.Add(GtKind.FillIn, $"Test phrase {i} ____", []);
             // use up everything but three fill-ins
             var fi = content.Cards(GtKind.FillIn);
             var rng = new Random(3);
@@ -302,7 +302,7 @@ static class GreenTeamChecks
             Check.True(c.Add(GtKind.MultipleChoice, "Best jam?", ["Grape", "Strawberry"]) is not null, "multiple choice needs three");
             Check.True(c.Add(GtKind.MultipleChoice, "Best jam?", ["Grape", "Strawberry", "Fig", "Plum"]) is not null, "and not four");
             Check.True(c.Add(GtKind.MultipleChoice, "Best jam?", ["Grape", "Strawberry", "Fig"]) is null, "three is right");
-            Check.True(c.Add(GtKind.FillIn, "Name a jam flavor", []) is null, "a fill-in");
+            Check.True(c.Add(GtKind.FillIn, "Strawberry", []) is null, "a fill-in");
             Check.True(c.Cards(GtKind.FillIn).Last().Prompt.EndsWith("____"), "the blank is added when it is missing");
             Check.True(c.Add(GtKind.FillIn, "", []) is not null, "an empty sentence is refused");
         });
@@ -310,7 +310,7 @@ static class GreenTeamChecks
         run("Green Team: a pasted list adds the good lines and explains the bad ones", () =>
         {
             var c = new GtContent();
-            var (added, problems) = c.Import("mc | Best toast topping? | Butter | Jam | Avocado\ntt | Socks | Gloves\nfi | A frog says ____\nxx | nonsense\nmc | Only two | A | B");
+            var (added, problems) = c.Import("mc | Best toast topping? | Butter | Jam | Avocado\ntt | Socks | Gloves\nfi | Sleepy ____\nxx | nonsense\nmc | Only two | A | B");
             Check.Equal(3, added, "three lines worked");
             Check.Equal(2, problems.Count, "two did not");
         });
