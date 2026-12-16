@@ -1,0 +1,9 @@
+@* The team card: "ORANGE TEAM" or "GREEN TEAM" on a patterned square, in the style of the real game's cards. *@
+<div class="gt-teamcard gt-@(Team == GtTeam.Green ? "green" : "orange") @(Small ? "small" : "")" role="img" aria-label="@(Team == GtTeam.Green ? "Green" : "Orange") team">
+    <span>@(Team == GtTeam.Green ? "GREEN" : "ORANGE")</span><span>TEAM</span>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public GtTeam Team { get; set; }
+    [Parameter] public bool Small { get; set; }
+}

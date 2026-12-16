@@ -396,3 +396,11 @@ Yahtzee is in **Board Games**. One to six players, each on their own phone; the 
 - **Code.** `Core/Yahtzee/` (scoring, game), `Components/Yahtzee/` and `wwwroot/js/yahtzee.js` (dice, sounds, shake).
 
 **Triple Yahtzee.** Chosen on the Yahtzee home page (or in the lobby): each player has three columns, white (×1), blue (×2) and red (×3), and each roll goes in any open box of any column. Every column is its own game for the 35 upper bonus, the Yahtzee box, Jokers and 100-point extra Yahtzees; the column total is then multiplied. 39 rounds.
+
+## How a Green Team game works
+
+Green Team is in **Board Games** (`/greenteam`). Three or more players (no upper limit that matters), each on their own phone; the TV (`/greenteam/{code}/board`) shows the question, who has answered, and then every answer at once.
+
+- **Cards.** Fifteen per game: five multiple choice, five this-or-that, five fill-in-the-blank, shuffled. Everybody answers with what they think MOST players will answer. A fill-in must be one word (no spaces); capitals and punctuation are ignored when matching. The cards are in `Core/GreenTeam/GreenTeamBank.cs`: add a line to a list to add a card. A room doesn't see a card twice until it has run through the kind.
+- **Teams.** Everyone starts Orange. In the majority and Orange: join Green, +1. In the majority and Green: stay Green, +2. Not in the majority: Orange, no points. A tie for most common is a Green Team win: Green players stay Green and score 2, Orange players stay Orange with nothing. A perfect game is 1 + 14 x 2 = 29.
+- **Flow.** Each phone turns the colour of its team. When everyone has answered, every phone shows "Show answers" (if a phone has died, an answered player can show them without waiting); then "Next question".

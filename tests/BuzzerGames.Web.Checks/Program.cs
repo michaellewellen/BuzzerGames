@@ -1109,6 +1109,7 @@ PictionaryWebChecks.Run(Run);
 NertzWebChecks.Run(Run);
 WizardWebChecks.Run(Run);
 YahtzeeWebChecks.Run(Run);
+GreenTeamWebChecks.Run(Run);
 
 Console.WriteLine();
 Console.WriteLine($"{passed} passed, {failed} failed");

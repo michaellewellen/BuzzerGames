@@ -1,0 +1,107 @@
+@inject IJSRuntime JS
+
+@* The big screen: the question for everyone, who has answered, and then every answer at once with the winning one lit up. *@
+@{
+    var s = Snapshot;
+    var card = s.Card;
+}
+
+<main class="tv gt-tv">
+    @switch (s.Phase)
+    {
+        case GtPhase.Lobby:
+            <div class="gt-tv-lobby">
+                <div class="gt-tv-teams"><GreenTeamTeamCard Team="GtTeam.Orange" /><GreenTeamTeamCard Team="GtTeam.Green" /></div>
+                <h1 class="gt-title">Green Team</h1>
+                <p class="gt-tagline">Think like everybody else.</p>
+                <div id="qr-@s.Code" class="qr gt-qr"></div>
+                <p class="gt-join">Scan to join · room <b>@s.Code</b></p>
+                <p class="muted">@_joinUrl</p>
+                <ul class="gt-tv-roster">@foreach (var p in s.Players) { <li @key="p.Id">@p.Name</li> }</ul>
+                <p class="gt-small">@(s.Players.Count < GreenTeamGame.MinPlayers ? $"Waiting for at least {GreenTeamGame.MinPlayers} players…" : "Anyone can press Start on their phone.")</p>
+            </div>
+            break;
+        case GtPhase.GameOver:
+            <div class="gt-tv-over">
+                <h1 class="gt-title">🏆 @string.Join(" & ", s.Winners.Select(w => s.Player(w)?.Name ?? "?")) @(s.Winners.Count == 1 ? "wins" : "win")!</h1>
+                <ol class="gt-tv-board">
+                    @foreach (var p in s.Players.OrderByDescending(x => x.Score).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
+                    {
+                        <li @key="p.Id" class="gt-chip gt-@(p.Team == GtTeam.Green ? "green" : "orange") @(s.Winners.Contains(p.Id) ? "win" : "")"><span>@p.Name</span><b>@p.Score</b></li>
+                    }
+                </ol>
+                <p class="gt-small">A perfect game is 29.</p>
+            </div>
+            break;
+        default:
+            @if (card is not null)
+            {
+                <div class="gt-tv-play">
+                    <div class="gt-tv-top"><span class="gt-kind">@KindName(card.Kind)</span><span>Card @s.CardNumber of @s.CardCount</span></div>
+                    <h1 class="gt-tv-prompt">@card.Prompt</h1>
+
+                    @if (s.Phase == GtPhase.Answering)
+                    {
+                        @if (card.Kind != GtKind.FillIn)
+                        {
+                            <div class="gt-tv-options @(card.Kind == GtKind.ThisOrThat ? "two" : "")">@foreach (var o in card.Options) { <div class="gt-tv-opt">@o</div> }</div>
+                        }
+                        else { <p class="gt-small big">One word. No spaces.</p> }
+                        <p class="gt-tv-wait">@s.AnsweredCount of @s.Players.Count answered@(s.EveryoneAnswered ? ". Press Show answers on any phone!" : "…")</p>
+                    }
+                    else if (s.Reveal is { } rv)
+                    {
+                        <p class="gt-tv-banner @(rv.Tie ? "tie" : "")">@(rv.Tie ? "IT'S A TIE! THE GREEN TEAM WINS" : $"THE MAJORITY SAID: {rv.Tally.First(t => t.Winning).Answer.ToUpperInvariant()}")</p>
+                        var max = Math.Max(1, rv.Tally.Max(t => t.Count));
+                        <div class="gt-tv-tally">
+                            @foreach (var t in rv.Tally)
+                            {
+                                <div class="gt-bar-row @(t.Winning ? "win" : "") @(t.Count == 0 ? "none" : "")">
+                                    <span class="gt-bar-label">@t.Answer</span>
+                                    <span class="gt-bar-track"><i style="width:@((t.Count * 100 / max).ToString())%"></i></span>
+                                    <b class="gt-bar-count">@t.Count</b>
+                                    <span class="gt-bar-names">@string.Join(", ", t.Names)</span>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <ol class="gt-tv-board">
+                        @foreach (var p in s.Players)
+                        {
+                            var o = s.Reveal?.Outcomes.FirstOrDefault(x => x.Id == p.Id);
+                            <li @key="p.Id" class="gt-chip gt-@(p.Team == GtTeam.Green ? "green" : "orange") @(s.Phase == GtPhase.Answering && p.Answered ? "done" : "")">
+                                <span>@p.Name@(s.Phase == GtPhase.Answering && p.Answered ? " ✓" : "")</span>
+                                @if (o is { Points: > 0 }) { <em>+@o.Points</em> }
+                                <b>@p.Score</b>
+                            </li>
+                        }
+                    </ol>
+                </div>
+            }
+            break;
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public GtSnapshot Snapshot { get; set; } = default!;
+
+    private string _joinUrl = "";
+    private bool _qrDrawn;
+
+    private static string KindName(GtKind k) => k switch
+    {
+        GtKind.MultipleChoice => "Multiple choice",
+        GtKind.ThisOrThat => "This or that",
+        _ => "Fill in the blank"
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Snapshot.Phase != GtPhase.Lobby) { _qrDrawn = false; return; }
+        if (_qrDrawn) return;
+        _qrDrawn = true;
+        _joinUrl = await JS.InvokeAsync<string>("bg.renderQr", $"qr-{Snapshot.Code}", $"/greenteam/{Snapshot.Code}");
+        StateHasChanged();
+    }
+}

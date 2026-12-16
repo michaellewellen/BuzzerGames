@@ -78,6 +78,8 @@ builder.Services.AddWizard();
 
 builder.Services.AddYahtzee();
 
+builder.Services.AddGreenTeam();
+
 var app = builder.Build();
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);

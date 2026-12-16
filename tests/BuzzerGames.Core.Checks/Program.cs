@@ -603,6 +603,7 @@ PictionaryChecks.Run(Run);
 NertzChecks.Run(Run);
 WizardChecks.Run(Run);
 YahtzeeChecks.Run(Run);
+GreenTeamChecks.Run(Run);
 
 Console.WriteLine();
 Console.WriteLine($"{passed} passed, {failed} failed");

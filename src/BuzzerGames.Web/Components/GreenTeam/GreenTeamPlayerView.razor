@@ -1,0 +1,171 @@
+@*
+    A player's phone. The whole screen is the colour of the team you are on. Answer each card with what you think MOST players will answer; when
+    everyone has, anyone can show the answers, and the phone turns Green (or back to Orange) according to what the majority said.
+*@
+@{
+    var s = Snapshot;
+    var h = Hand;
+    var card = s.Card;
+    var teamClass = h.Team == GtTeam.Green ? "green" : "orange";
+    var mine = h.Outcome;
+}
+
+<main class="gt-phone gt-@teamClass">
+    <header class="gt-bar">
+        <GreenTeamTeamCard Team="h.Team" Small="true" />
+        <div class="gt-bar-who"><b>@h.Name</b><span>@h.Score @(h.Score == 1 ? "point" : "points")</span></div>
+        @if (s.Phase is GtPhase.Answering or GtPhase.Revealed) { <span class="gt-bar-card">Card <b>@s.CardNumber</b>/@s.CardCount</span> }
+    </header>
+
+    @if (s.Phase == GtPhase.Lobby)
+    {
+        <section class="gt-panel center">
+            <h2>You're on the Orange Team</h2>
+            <p>Room <b>@s.Code</b>. Everyone starts Orange. Win the majority to join the Green Team, and then the Green Team always wins.</p>
+            <ul class="gt-roster">@foreach (var p in s.Players) { <li @key="p.Id">@p.Name@if (p.Id == PlayerId) { <span> (you)</span> }</li> }</ul>
+            <button class="btn btn-start btn-wide" disabled="@(s.Players.Count < GreenTeamGame.MinPlayers)" @onclick="StartGame">Start the game</button>
+            <p class="gt-small">@(s.Players.Count < GreenTeamGame.MinPlayers ? $"You need at least {GreenTeamGame.MinPlayers} players. Share the QR code on the TV." : "Fifteen cards. The more players, the better.")</p>
+            @if (_message is not null) { <p class="gt-error">@_message</p> }
+        </section>
+    }
+    else if (s.Phase == GtPhase.GameOver)
+    {
+        <section class="gt-panel center">
+            <h2>🏆 @string.Join(" & ", s.Winners.Select(w => s.Player(w)?.Name ?? "?")) @(s.Winners.Count == 1 ? "wins" : "win")!</h2>
+            <p class="gt-small">A perfect game is 29 points.</p>
+            @Standings()
+            <button class="btn btn-start btn-wide" @onclick="PlayAgain">Play again</button>
+            <button class="btn btn-quiet btn-wide" @onclick="BackToLobby">Back to the lobby</button>
+        </section>
+    }
+    else if (card is not null)
+    {
+        <section class="gt-panel">
+            <p class="gt-kind">@KindName(card.Kind)</p>
+            <h2 class="gt-prompt">@card.Prompt</h2>
+
+            @if (s.Phase == GtPhase.Answering)
+            {
+                <p class="gt-small">@(card.Kind == GtKind.FillIn ? "Type the ONE word most players will type. No spaces." : "Pick what you think MOST players will pick.")</p>
+                @if (card.Kind == GtKind.FillIn)
+                {
+                    <div class="gt-wordrow">
+                        <input class="text-input gt-word" placeholder="one word" maxlength="@GreenTeamGame.WordMaxLength" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"
+                               @bind="_word" @bind:event="oninput" @onkeydown="OnWordKey" />
+                        <button class="btn btn-start" @onclick="LockWord">@(h.Answered ? "Change" : "Lock in")</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="gt-options @(card.Kind == GtKind.ThisOrThat ? "two" : "")">
+                        @for (var i = 0; i < card.Options.Count; i++)
+                        {
+                            var n = i;
+                            <button @key="n" class="gt-opt @(h.MyChoice == n ? "on" : "")" @onclick="() => Choose(n)">@card.Options[n]</button>
+                        }
+                    </div>
+                }
+                @if (_message is not null) { <p class="gt-error">@_message</p> }
+
+                @if (h.Answered)
+                {
+                    <p class="gt-locked">Locked in: <b>@(card.Kind == GtKind.FillIn ? h.MyWord : card.Options[h.MyChoice ?? 0])</b></p>
+                    <p class="gt-small">@s.AnsweredCount of @s.Players.Count have answered@(h.CanReveal ? "" : "…")</p>
+                    @if (h.CanReveal) { <button class="btn btn-start btn-wide gt-show" @onclick="Reveal">Show answers</button> }
+                    else if (h.CanRevealEarly) { <button class="btn btn-quiet btn-wide" @onclick="RevealEarly">Show answers without waiting</button> }
+                }
+            }
+            else
+            {
+                @if (s.Reveal is { } rv)
+                {
+                    <div class="gt-result gt-@teamClass">
+                        <p class="gt-result-head">@Headline(rv, mine)</p>
+                        @if (mine is not null) { <p>@Detail(rv, mine)</p> }
+                    </div>
+                    <ul class="gt-tally">
+                        @foreach (var t in rv.Tally)
+                        {
+                            <li class="@(t.Winning ? "win" : "")"><span>@t.Answer</span><b>@t.Count</b></li>
+                        }
+                    </ul>
+                }
+                <button class="btn btn-start btn-wide" @onclick="NextCard">@(s.CardNumber >= s.CardCount ? "Final scores" : "Next question")</button>
+                @if (_message is not null) { <p class="gt-error">@_message</p> }
+            }
+        </section>
+        @if (s.Phase == GtPhase.Revealed) { <section class="gt-panel">@Standings()</section> }
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public GreenTeamGame Game { get; set; } = default!;
+    [Parameter, EditorRequired] public GtSnapshot Snapshot { get; set; } = default!;
+    [Parameter, EditorRequired] public GtHand Hand { get; set; } = default!;
+    [Parameter, EditorRequired] public Guid Token { get; set; }
+    [Parameter, EditorRequired] public Guid PlayerId { get; set; }
+
+    private string _word = "";
+    private string? _message;
+    private int _lastCard = -1;
+
+    protected override void OnParametersSet()
+    {
+        if (Snapshot.CardNumber != _lastCard || Snapshot.Phase != GtPhase.Answering)
+        {
+            _lastCard = Snapshot.CardNumber;
+            _word = Hand.MyWord ?? "";
+            _message = null;
+        }
+    }
+
+    private static string KindName(GtKind k) => k switch
+    {
+        GtKind.MultipleChoice => "Multiple choice",
+        GtKind.ThisOrThat => "This or that",
+        _ => "Fill in the blank"
+    };
+
+    private static string Headline(GtReveal rv, GtOutcome? o)
+    {
+        if (rv.Tie) return "It's a tie! The Green Team wins.";
+        if (o is null || o.Answer is null) return "You didn't answer.";
+        return o.WithMajority ? "You're with the majority!" : "Not with the majority.";
+    }
+
+    private static string Detail(GtReveal rv, GtOutcome o)
+    {
+        if (rv.Tie)
+            return o.Before == GtTeam.Green ? "You stay on the Green Team: +2 points." : "You stay on the Orange Team: no points.";
+        if (o.WithMajority)
+            return o.Before == GtTeam.Green ? "The Green Team stays on top: +2 points." : "You join the Green Team: +1 point.";
+        return o.Before == GtTeam.Green ? "You're back on the Orange Team: no points." : "You stay on the Orange Team: no points.";
+    }
+
+    private RenderFragment Standings() => __builder =>
+    {
+        <ol class="gt-standings">
+            @foreach (var p in Snapshot.Players.OrderByDescending(x => x.Score).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                var delta = Snapshot.Reveal?.Outcomes.FirstOrDefault(o => o.Id == p.Id)?.Points ?? 0;
+                <li @key="p.Id" class="gt-stand gt-@(p.Team == GtTeam.Green ? "green" : "orange") @(p.Id == PlayerId ? "me" : "")">
+                    <span class="gt-dot"></span><span class="gt-stand-name">@p.Name</span>
+                    @if (delta > 0) { <em>+@delta</em> }
+                    <b>@p.Score</b>
+                </li>
+            }
+        </ol>
+    };
+
+    private void Choose(int option) => Report(Game.AnswerChoice(Token, option));
+    private void LockWord() => Report(Game.AnswerWord(Token, _word));
+    private void OnWordKey(KeyboardEventArgs e) { if (e.Key == "Enter") LockWord(); }
+    private void Reveal() => Report(Game.Reveal(Token, Snapshot.CardNumber));
+    private void RevealEarly() => Report(Game.Reveal(Token, Snapshot.CardNumber, early: true));
+    private void NextCard() => Report(Game.Next(Token, Snapshot.CardNumber));
+    private void StartGame() => Report(Game.Start(Token));
+    private void PlayAgain() => Report(Game.PlayAgain(Token));
+    private void BackToLobby() => Report(Game.BackToLobby(Token));
+
+    private void Report(BuzzerGames.Core.Jeopardy.Result result) => _message = result.Ok ? null : result.Error;
+}
