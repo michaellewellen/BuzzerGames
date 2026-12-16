@@ -51,6 +51,7 @@ public sealed class FeudGame
         public FastEntry?[] FastEntries = new FastEntry?[FeudRules.FastQuestions * 2];   // [player * 5 + question]
         public int FastBuzzes;
         public int FastStep;
+        public bool FastAudience;   // the emcee has put the first player's answers back up for the studio audience (and for comparing with the second player's)
 
         public string? Message;
 
@@ -390,6 +391,7 @@ public sealed class FeudGame
         _s.FastQ = 0;
         _s.FastEntries = new FastEntry?[FeudRules.FastQuestions * 2];
         _s.FastStep = 0;
+        _s.FastAudience = false;
         _s.Phase = FeudPhase.FastIntro;
         _s.Message = reached
             ? $"{Name(team)} wins the game with {_s.Scores[team]} points! Pick two players for Fast Money."
@@ -576,6 +578,21 @@ public sealed class FeudGame
         return Result.Success;
     });
 
+    /// <summary>
+    /// With the second player turned away from the screen, the emcee puts all of the first player's answers back up for the studio audience.
+    /// They stay up through the second player's turn and reveal, so the two can be compared as it happens.
+    /// </summary>
+    public Result FastShowAudience(Guid token) => Run(() =>
+    {
+        if (!IsEmcee(token)) return Result.Fail(NotEmcee);
+        if (_s.FastPlayer != 1 || _s.Phase is not (FeudPhase.FastReady or FeudPhase.FastPlay)) return Result.Fail("The first player's answers go up before the second player's reveal.");
+        if (_s.FastAudience) return Result.Fail("Those answers are already up.");
+        Remember();
+        _s.FastAudience = true;
+        _s.Message = $"Here's what {_s.FastNames[0]} said!";
+        return Result.Success;
+    });
+
     private int FastTotal() => _s.FastEntries.Sum(e => e is { Resolved: true } ? e.Points : 0);
 
     /// <summary>
@@ -597,6 +614,7 @@ public sealed class FeudGame
         var player = i / FeudRules.FastQuestions;
         var q = i % FeudRules.FastQuestions;
         if (_s.Phase == FeudPhase.FastOver) return true;
+        if (_s.FastAudience && player == 0 && _s.FastPlayer == 1) return true;   // the first player's row stays up once the audience has seen it
         return _s.Phase == FeudPhase.FastReveal && player == _s.FastPlayer && _s.FastStep >= q * 2 + stage;
     }
 
@@ -668,7 +686,7 @@ public sealed class FeudGame
         return new FeudFastInfo(
             s.FastTeam, s.FastNames, s.FastPlayer, matching ? matchRow : s.FastQ, question, boardInfo, entries,
             s.FastStep, FastTotalShown(), total, FeudRules.FastGoal,
-            s.Phase == FeudPhase.FastOver && total >= FeudRules.FastGoal, s.FastBuzzes);
+            s.Phase == FeudPhase.FastOver && total >= FeudRules.FastGoal, s.FastBuzzes, s.FastAudience);
     }
 
     // ---- Plumbing ------------------------------------------------------------------------

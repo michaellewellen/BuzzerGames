@@ -547,6 +547,16 @@ static class FeudChecks
             Check.Equal(50, t.S.Fast!.TotalShown, "player one's score stays on the board");
             Check.True(t.S.Fast!.Entries[0].All(e => !e.ShowText && !e.ShowPoints), "but their answers are covered up again so player two can't read them");
             Check.True(t.S.Fast!.Entries[1].All(e => !e.ShowText), "player two hasn't started");
+
+            // The emcee puts player one's answers back up for the audience; they stay up through player two's turn and reveal.
+            Check.Ok(t.Game.FastShowAudience(t.Emcee));
+            Check.True(t.S.Fast!.AudienceShown, "flagged");
+            Check.True(t.S.Fast!.Entries[0].All(e => e.ShowText && e.ShowPoints), "all of player one's answers and points are up");
+            Check.Equal(50, t.S.Fast!.TotalShown, "same score");
+            Check.Fails(t.Game.FastShowAudience(t.Emcee), "only once");
+            Check.Ok(t.Game.StartFastTurn(t.Emcee));
+            Check.True(t.S.Fast!.Entries[0].All(e => e.ShowText && e.ShowPoints), "still up while player two plays");
+            Check.True(t.S.Fast!.Entries[1].All(e => !e.ShowText && !e.ShowPoints), "player two's own answers stay hidden until revealed");
         });
 
         run("feud: the matcher is forgiving about plurals and a leading article", () =>

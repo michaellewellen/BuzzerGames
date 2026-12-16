@@ -41,7 +41,8 @@ public sealed record FeudFastInfo(
     int Total,
     int Goal,
     bool Won,
-    int Buzzes);                                 // how many times the emcee has hit the buzzer in Fast Money, so a screen can tell a new one happened
+    int Buzzes,
+    bool AudienceShown = false);                                 // how many times the emcee has hit the buzzer in Fast Money, so a screen can tell a new one happened
 
 public sealed record FeudSnapshot(
     string Code,

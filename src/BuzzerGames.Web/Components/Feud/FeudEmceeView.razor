@@ -123,6 +123,13 @@
                 <h2>@fast.QuestionText</h2>
                 <p class="muted">Read it out, then tap Go.</p>
             </section>
+            @if (fast.Player == 1)
+            {
+                <section class="card fd-e-card">
+                    <p class="muted">@fast.Players[1] has seen @fast.Players[0]'s score. Have them turn their back to the screen, then show the audience.</p>
+                    <button class="btn @(fast.AudienceShown ? "btn-quiet" : "btn-start") fd-e-big" disabled="@fast.AudienceShown" @onclick="() => Do(Game.FastShowAudience(Token))">@(fast.AudienceShown ? $"{fast.Players[0]}'s answers are up" : $"Reveal {fast.Players[0]}'s answers for the audience")</button>
+                </section>
+            }
             <button class="btn btn-start fd-e-big" @onclick="() => Do(Game.StartFastTurn(Token))">Go</button>
             break;
 
@@ -136,6 +143,10 @@
                 <input class="text-input" placeholder="What they said" maxlength="@FeudRules.AnswerMaxLength" @bind="_typed" @bind:event="oninput" @onkeydown="OnTypeKey" />
                 <button class="btn" @onclick="Type">Enter</button>
             </div>
+            @if (fast.Player == 1 && !fast.AudienceShown)
+            {
+                <button class="btn btn-quiet" @onclick="() => Do(Game.FastShowAudience(Token))">Reveal @fast.Players[0]'s answers for the audience</button>
+            }
             <button class="btn fd-e-strike" @onclick="() => Do(Game.FastBuzzer(Token))">BUZZER: try again</button>
             <div class="fd-e-pair">
                 <button class="btn" @onclick="() => Do(Game.FastPass(Token))">Pass</button>
