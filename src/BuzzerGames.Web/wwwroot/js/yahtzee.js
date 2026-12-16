@@ -16,6 +16,9 @@ window.yz = (function () {
     QUIET_BEFORE_THROW_MS: 200,
     ARMED_FOR_MS: 6000,        // how long a shaken phone stays ready to throw
     COOLDOWN_MS: 1500,
+    CUP_GAIN: 6,               // how far the cup swings on screen for each unit of phone acceleration
+    CUP_TRAVEL: 90,            // the most the cup moves sideways or up/down (px)
+    CUP_TILT: 40,              // the most it tilts (degrees)
     SWIPE_PX: 45               // touch fallback: how far up to swipe the cup to throw
   };
 
@@ -229,7 +232,8 @@ window.yz = (function () {
 
   // ------------------------------------------------------------------ shaking and throwing the phone
 
-  var M = { ref: null, on: false, armedTurn: false, lastMag: 0, hits: [], lastHit: 0, shaking: false, shakenAt: 0, cooldownUntil: 0, listening: false };
+  var M = { ref: null, on: false, armedTurn: false, lastMag: 0, hits: [], lastHit: 0, shaking: false, shakenAt: 0, cooldownUntil: 0, listening: false,
+    gx: 0, gy: 0, gz: 0, tx: 0, ty: 0, tr: 0, cx: 0, cy: 0, cr: 0, raf: 0 };
 
   function motionState() {
     if (typeof window.DeviceMotionEvent === 'undefined') return 'unsupported';
@@ -242,6 +246,13 @@ window.yz = (function () {
     var a = e.accelerationIncludingGravity;
     if (!a || a.x === null) return;
     var now = performance.now();
+    // the cup follows the phone: strip gravity with a slow filter, what is left is your hand moving
+    M.gx = M.gx * 0.85 + a.x * 0.15; M.gy = M.gy * 0.85 + a.y * 0.15; M.gz = M.gz * 0.85 + a.z * 0.15;
+    var lx = a.x - M.gx, ly = a.y - M.gy;
+    M.tx = Math.max(-CONFIG.CUP_TRAVEL, Math.min(CONFIG.CUP_TRAVEL, -lx * CONFIG.CUP_GAIN));
+    M.ty = Math.max(-CONFIG.CUP_TRAVEL, Math.min(CONFIG.CUP_TRAVEL, ly * CONFIG.CUP_GAIN * 0.8));
+    M.tr = Math.max(-CONFIG.CUP_TILT, Math.min(CONFIG.CUP_TILT, -lx * CONFIG.CUP_GAIN * 0.9 + (-M.gx * 2)));
+    startCupLoop();
     var mag = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
     var delta = Math.abs(mag - M.lastMag);
     M.lastMag = mag;
@@ -251,6 +262,7 @@ window.yz = (function () {
     if (M.shakenAt && now - M.shakenAt < CONFIG.ARMED_FOR_MS && delta >= CONFIG.THROW_DELTA && now - M.lastHit > CONFIG.QUIET_BEFORE_THROW_MS) {
       M.cooldownUntil = now + CONFIG.COOLDOWN_MS;
       M.shakenAt = 0; M.hits = []; setShaking(false);
+      flingCup();
       M.ref.invokeMethodAsync('Thrown');
       return;
     }
@@ -264,11 +276,32 @@ window.yz = (function () {
     if (M.shaking && now - M.lastHit > 450) setShaking(false);
   }
 
-  function setShaking(on) {
-    if (M.shaking === on) return;
-    M.shaking = on;
-    var cup = document.querySelector('.yz-cup');
-    if (cup) cup.classList.toggle('shaking', on);
+  function setShaking(on) { M.shaking = on; }
+
+  // a spring pulls the cup toward where the phone's motion says it should be, so it swings and lags like a real cup
+  function startCupLoop() {
+    if (M.raf) return;
+    var step = function () {
+      var el = document.querySelector('.yz-cup');
+      M.tx *= 0.9; M.ty *= 0.9; M.tr *= 0.92;          // motion dies away when you stop
+      M.cx += (M.tx - M.cx) * 0.35; M.cy += (M.ty - M.cy) * 0.35; M.cr += (M.tr - M.cr) * 0.3;
+      if (el && !el.classList.contains('thrown') && !el.classList.contains('shaking')) {
+        el.style.transform = 'translate(' + M.cx.toFixed(1) + 'px,' + M.cy.toFixed(1) + 'px) rotate(' + M.cr.toFixed(1) + 'deg)';
+      }
+      var still = Math.abs(M.cx) + Math.abs(M.cy) + Math.abs(M.cr) < 0.3 && Math.abs(M.tx) + Math.abs(M.ty) + Math.abs(M.tr) < 0.3;
+      if (still && !M.on) { M.raf = 0; if (el) el.style.transform = ''; return; }
+      M.raf = requestAnimationFrame(step);
+    };
+    M.raf = requestAnimationFrame(step);
+  }
+
+  // the cup flies up the screen as the dice leave it, then settles back
+  function flingCup() {
+    var el = document.querySelector('.yz-cup');
+    if (!el) return;
+    el.style.transform = '';
+    el.classList.remove('thrown'); void el.offsetWidth; el.classList.add('thrown');
+    setTimeout(function () { el.classList.remove('thrown'); }, 900);
   }
 
   function enableMotion() {
@@ -309,7 +342,7 @@ window.yz = (function () {
       var up = touch.down.y - e.clientY, held = performance.now() - touch.down.t;
       touch.down = null;
       el.classList.remove('shaking'); rattle(false);
-      if (!cancelled && up >= CONFIG.SWIPE_PX && held >= 150) ref.invokeMethodAsync('Thrown');
+      if (!cancelled && up >= CONFIG.SWIPE_PX && held >= 150) { flingCup(); ref.invokeMethodAsync('Thrown'); }
     }
     el.addEventListener('pointerup', function (e) { end(e, false); });
     el.addEventListener('pointercancel', function (e) { end(e, true); });

@@ -6,10 +6,11 @@
 
 <main class="card center jeopardy-home">
     <h1>Yahtzee</h1>
-    <p class="muted">Five dice, thirteen boxes, three throws a turn. Shake your phone to rattle the cup, flick it forward to throw, and the dice tumble onto the TV. One to six players, each on their own phone; the TV is optional.</p>
+    <p class="muted">Five dice, thirteen boxes, three throws a turn. Shake your phone to rattle the cup, flick it forward to throw, and the dice tumble onto the TV. One to six players, each on their own phone.</p>
 
-    <button class="btn btn-start" @onclick="CreateOnPhone">Create a game on this phone (I'll play)</button>
-    <button class="btn btn-quiet" @onclick="CreateForTv">Create a game for the TV</button>
+    <button class="btn btn-start" @onclick="CreateForTv">Start a game on this screen</button>
+    <p class="muted">Open this on the TV or a computer: everyone scans the QR code with their phone to join and play.</p>
+    <button class="btn btn-quiet" @onclick="CreateOnPhone">No TV? Create a game on this phone</button>
 
     <hr />
 

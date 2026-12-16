@@ -2260,10 +2260,13 @@ body:has(.yz-phone), body:has(.yz-tv) { background: radial-gradient(ellipse at c
 
 /* the cup */
 .yz-cuebox { text-align: center; }
-.yz-cup { width: 8.5rem; margin: .4rem auto .1rem; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; transform-origin: 50% 90%; }
+.yz-cup { width: 11rem; will-change: transform; margin: .4rem auto .1rem; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; transform-origin: 50% 90%; }
 .yz-cupsvg { width: 100%; display: block; filter: drop-shadow(0 .4rem .5rem rgba(0, 0, 0, .55)); pointer-events: none; }
-.yz-cup.shaking { animation: yz-shake .13s linear infinite; }
-@keyframes yz-shake { 0% { transform: translate(0, 0) rotate(-7deg); } 25% { transform: translate(7px, -5px) rotate(6deg); } 50% { transform: translate(-6px, 3px) rotate(-6deg); } 75% { transform: translate(6px, 2px) rotate(7deg); } 100% { transform: translate(0, 0) rotate(-7deg); } }
+/* touch fallback: a wide, slower swing around the cup's base, like an arm shaking it, not a buzz */
+.yz-cup.shaking { animation: yz-shake .42s ease-in-out infinite; }
+@keyframes yz-shake { 0% { transform: translate(-26px, 10px) rotate(-24deg); } 25% { transform: translate(0, -22px) rotate(0deg); } 50% { transform: translate(26px, 10px) rotate(24deg); } 75% { transform: translate(0, -22px) rotate(0deg); } 100% { transform: translate(-26px, 10px) rotate(-24deg); } }
+.yz-cup.thrown { animation: yz-throw .55s cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes yz-throw { 0% { transform: rotate(-10deg); opacity: 1; } 35% { transform: translateY(40px) rotate(-30deg) scale(1.08); opacity: 1; } 100% { transform: translateY(-260px) rotate(15deg) scale(.45); opacity: 0; } }
 .yz-cuehelp { margin: .2rem 0; font-size: .85rem; }
 .yz-rollbtn { margin-top: .2rem; }
 
