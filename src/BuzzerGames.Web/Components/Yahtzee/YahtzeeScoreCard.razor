@@ -7,6 +7,12 @@
     var n = s.Players.Count;
 }
 
+@if (s.Mode == YzMode.Triple)
+{
+    @Triple()
+}
+else
+{
 <div class="yz-sheet @(Compact ? "compact" : "")">
     <table class="yz-card">
         <thead>
@@ -43,11 +49,76 @@
         </tbody>
     </table>
 </div>
+}
 
 @code {
     [Parameter, EditorRequired] public YzSnapshot Snapshot { get; set; } = default!;
     [Parameter] public Guid MeId { get; set; }
     [Parameter] public bool Compact { get; set; }
+
+    /// <summary>Triple Yahtzee shows one player's three columns at a time. Whose? (Empty: the player whose turn it is, or the first.)</summary>
+    [Parameter] public Guid FocusId { get; set; }
+    [Parameter] public EventCallback<Guid> OnFocus { get; set; }
+
+    private RenderFragment Triple() => __builder =>
+    {
+        var s = Snapshot;
+        var who = s.Player(FocusId) ?? (s.Current is { } cur ? s.Player(cur) : null) ?? s.Players.FirstOrDefault();
+        if (who is null) return;
+        <div class="yz-sheet yz-triple @(Compact ? "compact" : "")">
+            <div class="yz-standings">
+                @foreach (var p in s.Players)
+                {
+                    var pid = p.Id;
+                    <button class="yz-stand @(p.Id == who.Id ? "on" : "") @(p.IsCurrent ? "now" : "") @(s.Winners.Contains(p.Id) ? "win" : "")" @onclick="() => OnFocus.InvokeAsync(pid)">
+                        <span>@p.Name@(p.Id == MeId ? " (you)" : "")</span><b>@p.Total@(s.Winners.Contains(p.Id) ? " 🏆" : "")</b>
+                    </button>
+                }
+            </div>
+            <table class="yz-card">
+                <thead>
+                    <tr class="yz-hd">
+                        <th class="yz-left">@who.Name</th><th class="yz-how">How to Score</th>
+                        @foreach (var col in who.Columns) { <th class="yz-c-@YzRules.ColumnNames[who.Columns.ToList().IndexOf(col)].ToLowerInvariant()">@YzRules.ColumnNames[who.Columns.ToList().IndexOf(col)]<small>×@col.Multiplier</small></th> }
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var c = 0; c < YzRules.UpperCount; c++) { @TripleRow(who, (YzCategory)c) }
+                    <tr class="yz-cy"><td colspan="2">TOTAL Score</td>@TripleCells(who, col => col.Upper.ToString())</tr>
+                    <tr class="yz-cy"><td>Bonus</td><td class="yz-how">Score 35</td>@TripleCells(who, col => col.Bonus > 0 ? "35" : (col.Upper >= YzRules.UpperBonusAt ? "35" : $"{YzRules.UpperBonusAt - col.Upper} to go"))</tr>
+                    <tr class="yz-cy"><td colspan="2">Upper Section Total</td>@TripleCells(who, col => (col.Upper + col.Bonus).ToString())</tr>
+                    <tr class="yz-section"><td colspan="@(who.Columns.Count + 2)">Lower Section</td></tr>
+                    @for (var c = YzRules.UpperCount; c < YzRules.Categories; c++) { @TripleRow(who, (YzCategory)c) }
+                    <tr class="yz-cy"><td colspan="2">Yahtzee Bonus <small>100 each</small></td>@TripleCells(who, col => col.YahtzeeBonuses > 0 ? (col.YahtzeeBonuses * YzRules.YahtzeeBonus).ToString() : "")</tr>
+                    <tr class="yz-cy"><td colspan="2">Lower Section Total</td>@TripleCells(who, col => col.Lower.ToString())</tr>
+                    <tr class="yz-cy"><td colspan="2">Column Total</td>@TripleCells(who, col => col.Raw.ToString())</tr>
+                    <tr class="yz-grand"><td class="yz-name" colspan="2">Column Total × Multiplier</td>@TripleCells(who, col => col.Scaled.ToString())</tr>
+                    <tr class="yz-grand yz-tgrand"><td class="yz-name" colspan="2">GRAND TOTAL</td><td colspan="@who.Columns.Count">@who.Total@(s.Winners.Contains(who.Id) ? " 🏆" : "")</td></tr>
+                </tbody>
+            </table>
+        </div>
+    };
+
+    private RenderFragment TripleCells(YzPlayerInfo who, Func<YzColumn, string> text) => __builder =>
+    {
+        @foreach (var col in who.Columns)
+        {
+            <td class="yz-c-@YzRules.ColumnNames[who.Columns.ToList().IndexOf(col)].ToLowerInvariant()">@text(col)</td>
+        }
+    };
+
+    private RenderFragment TripleRow(YzPlayerInfo who, YzCategory category) => __builder =>
+    {
+        <tr>
+            <td class="yz-name">@YzRules.Name(category)@(category == YzCategory.Aces ? " (Ones)" : "")</td>
+            <td class="yz-how">@YzRules.Hint(category)</td>
+            @for (var c = 0; c < who.Columns.Count; c++)
+            {
+                var value = who.Columns[c].Card[(int)category];
+                <td class="yz-c-@YzRules.ColumnNames[c].ToLowerInvariant() @(value == 0 ? "zero" : "")">@(value?.ToString() ?? "")</td>
+            }
+        </tr>
+    };
 
     private string Col(YzPlayerInfo p) => $"{(p.IsCurrent ? "now" : "")} {(p.Id == MeId ? "me" : "")}";
 

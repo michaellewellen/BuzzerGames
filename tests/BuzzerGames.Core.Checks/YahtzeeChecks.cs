@@ -9,9 +9,9 @@ static class YahtzeeChecks
         public readonly Queue<int> Next = new();
         public readonly YahtzeeGame Game;
         public readonly List<Guid> Tokens = [];
-        public Table(int players, int seed = 1)
+        public Table(int players, int seed = 1, YzMode mode = YzMode.Single)
         {
-            Game = new YahtzeeGame("TEST", new Random(seed), () => Next.Count > 0 ? Next.Dequeue() : 1);
+            Game = new YahtzeeGame("TEST", new Random(seed), () => Next.Count > 0 ? Next.Dequeue() : 1, mode);
             for (var i = 0; i < players; i++) Tokens.Add(Game.JoinPlayer($"P{i}").Token);
         }
         public void Throw(Guid token, params int[] dice) { foreach (var d in dice) Next.Enqueue(d); Check.Ok(Game.Roll(token)); }
@@ -217,6 +217,94 @@ static class YahtzeeChecks
             Check.Equal(2, h.RollsLeft, "two rolls left");
             Check.Equal(40, h.Potential[(int)YzCategory.LargeStraight], "a large straight shows 40");
             Check.Equal(20, h.Potential[(int)YzCategory.Chance], "chance shows 20");
+        });
+
+        Console.WriteLine("Triple Yahtzee");
+
+        run("Triple Yahtzee: the lobby can switch between single and triple, and the choice shows in the snapshot", () =>
+        {
+            var t = new Table(2);
+            Check.Equal(YzMode.Single, t.Game.Snapshot().Mode, "single by default");
+            Check.Ok(t.Game.SetMode(t.Tokens[0], YzMode.Triple));
+            Check.Equal(YzMode.Triple, t.Game.Snapshot().Mode, "now triple");
+            Check.Equal(39, t.Game.Snapshot().Rounds, "39 rounds");
+            Check.Fails(t.Game.SetMode(Guid.NewGuid(), YzMode.Single), "a stranger can't choose");
+            t.Game.Start(t.Tokens[0]);
+            Check.Fails(t.Game.SetMode(t.Tokens[0], YzMode.Single), "no changing once started");
+            Check.Equal(3, t.Game.Snapshot().Players[0].Columns.Count, "three columns on each card");
+            Check.Equal(3, t.Game.Hand(t.Tokens[0])!.LegalByColumn.Count, "and three sets of legal boxes");
+        });
+
+        run("Triple Yahtzee: white scores once, blue twice, red three times, and each column has its own boxes", () =>
+        {
+            var t = new Table(1, mode: YzMode.Triple);
+            t.Game.Start(t.Tokens[0]);
+            t.Throw(t.Tokens[0], 6, 6, 6, 2, 3);
+            Check.Ok(t.Game.ScoreIn(t.Tokens[0], YzCategory.Sixes, 0));
+            t.Throw(t.Tokens[0], 6, 6, 6, 2, 3);
+            Check.Ok(t.Game.ScoreIn(t.Tokens[0], YzCategory.Sixes, 1));
+            t.Throw(t.Tokens[0], 6, 6, 6, 2, 3);
+            Check.Fails(t.Game.ScoreIn(t.Tokens[0], YzCategory.Sixes, 1), "blue sixes is taken");
+            Check.Ok(t.Game.ScoreIn(t.Tokens[0], YzCategory.Sixes, 2));
+            var p = t.Game.Snapshot().Players[0];
+            Check.Equal(18, p.Columns[0].Card[5], "18 in the white column");
+            Check.Equal(18 * 1 + 18 * 2 + 18 * 3, p.Total, "total = 18 x 1 + 18 x 2 + 18 x 3");
+            Check.Equal(4, t.Game.Snapshot().Round, "three turns by the only player puts us on round 4");
+        });
+
+        run("Triple Yahtzee: the column must exist, and single Yahtzee only has column 0", () =>
+        {
+            var t = new Table(1, mode: YzMode.Triple);
+            t.Game.Start(t.Tokens[0]);
+            t.Throw(t.Tokens[0], 1, 2, 3, 4, 5);
+            Check.Fails(t.Game.ScoreIn(t.Tokens[0], YzCategory.Chance, 3), "no fourth column");
+            Check.Fails(t.Game.ScoreIn(t.Tokens[0], YzCategory.Chance, -1), "no negative column");
+            var s = new Table(1);
+            s.Game.Start(s.Tokens[0]);
+            s.Throw(s.Tokens[0], 1, 2, 3, 4, 5);
+            Check.Fails(s.Game.ScoreIn(s.Tokens[0], YzCategory.Chance, 1), "single has no blue column");
+            Check.Ok(s.Game.ScoreIn(s.Tokens[0], YzCategory.Chance));
+        });
+
+        run("Triple Yahtzee: the bonus and the Joker are worked out per column", () =>
+        {
+            var t = new Table(1, mode: YzMode.Triple);
+            t.Game.Start(t.Tokens[0]);
+            t.Throw(t.Tokens[0], 4, 4, 4, 4, 4);
+            Check.Ok(t.Game.ScoreIn(t.Tokens[0], YzCategory.Yahtzee, 0));
+            t.Throw(t.Tokens[0], 4, 4, 4, 4, 4);
+            var hand = t.Game.Hand(t.Tokens[0])!;
+            Check.True(hand.IsJoker, "a second Yahtzee is a Joker for the white column");
+            Check.Equal(1, hand.LegalByColumn[0].Count, "white: only Fours is allowed");
+            Check.True(hand.LegalByColumn[1].Contains(YzCategory.Yahtzee), "blue: the Yahtzee box is still open, so it can go there");
+            Check.Ok(t.Game.ScoreIn(t.Tokens[0], YzCategory.Yahtzee, 1));
+            var p = t.Game.Snapshot().Players[0];
+            Check.Equal(0, p.Columns[1].YahtzeeBonuses, "no bonus in blue: its Yahtzee box was empty");
+            Check.Equal(50 + 50 * 2, p.Total, "50 white + 50 blue x 2");
+            t.Throw(t.Tokens[0], 4, 4, 4, 4, 4);
+            Check.Ok(t.Game.ScoreIn(t.Tokens[0], YzCategory.Fours, 0));
+            p = t.Game.Snapshot().Players[0];
+            Check.Equal(1, p.Columns[0].YahtzeeBonuses, "the extra Yahtzee earns its 100 in white");
+        });
+
+        run("Triple Yahtzee: a whole 39-turn game ends and the biggest total wins", () =>
+        {
+            var t = new Table(2, mode: YzMode.Triple);
+            t.Game.Start(t.Tokens[0]);
+            for (var turn = 0; turn < 78; turn++)
+            {
+                var snap = t.Game.Snapshot();
+                var token = t.Tokens[snap.Players.ToList().FindIndex(x => x.Id == snap.Current)];
+                t.Throw(token, 3, 3, 4, 5, 6);
+                var hand = t.Game.Hand(token)!;
+                var done = false;
+                for (var col = 0; col < 3 && !done; col++)
+                    foreach (var cat in hand.LegalByColumn[col])
+                        if (t.Game.ScoreIn(token, cat, col).Ok) { done = true; break; }
+                Check.True(done, "a legal box always exists");
+            }
+            Check.Equal(YzPhase.GameOver, t.Game.Snapshot().Phase, "game over after 78 turns");
+            Check.True(t.Game.Snapshot().Winners.Count >= 1, "there are winners");
         });
     }
 }

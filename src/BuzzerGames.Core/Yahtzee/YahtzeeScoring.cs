@@ -11,6 +11,11 @@ public enum YzCategory
 public static class YzRules
 {
     public const int Categories = 13;
+
+    /// <summary>How many columns a card has: one for Single Yahtzee, three (white, blue, red) for Triple.</summary>
+    public static int Columns(YzMode mode) => mode == YzMode.Triple ? 3 : 1;
+    public static readonly int[] Multipliers = [1, 2, 3];
+    public static readonly string[] ColumnNames = ["White", "Blue", "Red"];
     public const int UpperCount = 6;
     public const int UpperBonusAt = 63;
     public const int UpperBonus = 35;

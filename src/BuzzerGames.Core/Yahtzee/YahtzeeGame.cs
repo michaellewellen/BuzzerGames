@@ -18,8 +18,9 @@ public sealed class YahtzeeGame
         public Guid Id { get; } = Guid.NewGuid();
         public Guid Token { get; } = Guid.NewGuid();
         public required string Name { get; init; }
-        public int?[] Card { get; } = new int?[YzRules.Categories];
-        public int YahtzeeBonuses { get; set; }
+        public int?[][] Cards { get; } = [new int?[YzRules.Categories], new int?[YzRules.Categories], new int?[YzRules.Categories]];
+        public int[] YahtzeeBonuses { get; } = new int[3];
+        public void Clear() { foreach (var c in Cards) Array.Clear(c); Array.Clear(YahtzeeBonuses); }
     }
 
     private readonly object _gate = new();
@@ -27,6 +28,7 @@ public sealed class YahtzeeGame
     private readonly Random _rng;
     private readonly List<Seat_> _players = [];
     private YzPhase _phase = YzPhase.Lobby;
+    private YzMode _mode;
     private int _turn;
     private int _round;
     private int _rollsUsed;
@@ -42,8 +44,9 @@ public sealed class YahtzeeGame
     private readonly Func<int> _die;
 
     /// <param name="die">For tests: the next die roll (1 to 6) instead of a random one.</param>
-    public YahtzeeGame(string code, Random? rng = null, Func<int>? die = null)
+    public YahtzeeGame(string code, Random? rng = null, Func<int>? die = null, YzMode mode = YzMode.Single)
     {
+        _mode = mode;
         _code = code;
         _rng = rng ?? new Random();
         _die = die ?? (() => _rng.Next(1, 7));
@@ -80,6 +83,18 @@ public sealed class YahtzeeGame
         return Result.Success;
     });
 
+    /// <summary>Choose Single or Triple Yahtzee while still in the lobby.</summary>
+    public Result SetMode(Guid token, YzMode mode) => Run(() =>
+    {
+        if (!IsMember(token)) return Result.Fail("Only players can do that.");
+        if (_phase != YzPhase.Lobby) return Result.Fail("The game has already started.");
+        if (!Enum.IsDefined(mode)) return Result.Fail("That isn't a kind of Yahtzee.");
+        if (_mode != mode) { _mode = mode; _dirty = true; }
+        return Result.Success;
+    });
+
+    public YzMode Mode { get { lock (_gate) return _mode; } }
+
     public Result Start(Guid token) => Run(() =>
     {
         if (!IsMember(token)) return Result.Fail("Only players can start the game.");
@@ -101,7 +116,7 @@ public sealed class YahtzeeGame
     {
         if (!IsMember(token)) return Result.Fail("Only players can do that.");
         if (_phase != YzPhase.GameOver) return Result.Fail("Finish the game first.");
-        foreach (var p in _players) { Array.Clear(p.Card); p.YahtzeeBonuses = 0; }
+        foreach (var p in _players) p.Clear();
         _phase = YzPhase.Lobby;
         _winners = [];
         _dirty = true;
@@ -141,21 +156,22 @@ public sealed class YahtzeeGame
         return Result.Success;
     });
 
-    /// <summary>Write the dice in a box and end the turn.</summary>
-    public Result ScoreIn(Guid token, YzCategory category) => Run(() =>
+    /// <summary>Write the dice in a box and end the turn. In Triple Yahtzee <paramref name="column"/> picks white (0), blue (1) or red (2).</summary>
+    public Result ScoreIn(Guid token, YzCategory category, int column = 0) => Run(() =>
     {
         if (_phase != YzPhase.Playing) return Result.Fail("The game isn't being played.");
         if (!IsCurrent(token)) return Result.Fail("It isn't your turn.");
         if (_rollsUsed == 0) return Result.Fail("Roll the dice first.");
         if (!Enum.IsDefined(category)) return Result.Fail("That isn't a box.");
+        if (column < 0 || column >= YzRules.Columns(_mode)) return Result.Fail("There is no such column.");
         var me = _players[_turn];
-        if (me.Card[(int)category] is not null) return Result.Fail("That box is already filled.");
-        var card = me.Card.Select(x => x).ToArray();
-        if (!YzRules.Legal(card, _dice).Contains(category)) return Result.Fail("The Joker rule says that box has to be filled first.");
+        var card = me.Cards[column];
+        if (card[(int)category] is not null) return Result.Fail("That box is already filled.");
+        if (!YzRules.Legal(card.ToArray(), _dice).Contains(category)) return Result.Fail("The Joker rule says that box has to be filled first.");
 
-        var joker = YzRules.IsJoker(card, _dice);
-        if (YzRules.IsYahtzee(_dice) && me.Card[(int)YzCategory.Yahtzee] == YzRules.YahtzeeScore) me.YahtzeeBonuses++;
-        me.Card[(int)category] = YzRules.Score(category, _dice, joker);
+        var joker = YzRules.IsJoker(card.ToArray(), _dice);
+        if (YzRules.IsYahtzee(_dice) && card[(int)YzCategory.Yahtzee] == YzRules.YahtzeeScore) me.YahtzeeBonuses[column]++;
+        card[(int)category] = YzRules.Score(category, _dice, joker);
         AdvanceTurn();
         return Result.Success;
     });
@@ -177,7 +193,7 @@ public sealed class YahtzeeGame
         {
             var playing = _phase != YzPhase.Lobby;
             var players = _players.Select((p, i) => Info(p, playing && _phase == YzPhase.Playing && i == _turn)).ToList();
-            return new YzSnapshot(_code, _phase, _version, _round, players,
+            return new YzSnapshot(_code, _phase, _version, _mode, _round, players,
                 _phase == YzPhase.Playing ? _players[_turn].Id : null,
                 _rollsUsed, _dice.ToArray(), _held.ToArray(), _rolled.ToArray(), _rollSeq, _turnSeq, _winners.ToList());
         }
@@ -192,11 +208,13 @@ public sealed class YahtzeeGame
             var me = _players[idx];
             var myTurn = _phase == YzPhase.Playing && idx == _turn;
             var rolled = myTurn && _rollsUsed > 0;
-            var card = me.Card.Select(x => x).ToArray();
-            var legal = rolled ? YzRules.Legal(card, _dice) : [];
-            var potential = Enumerable.Range(0, YzRules.Categories)
-                .Select(i => rolled && card[i] is null ? YzRules.Potential(card, _dice, (YzCategory)i) : 0).ToList();
-            return new YzHand(_phase, me.Id, me.Name, myTurn, myTurn && _rollsUsed < 3, rolled && _rollsUsed < 3, rolled, rolled && YzRules.IsJoker(card, _dice),
+            var cols = YzRules.Columns(_mode);
+            var cards = me.Cards.Take(cols).Select(c => c.ToArray()).ToList();
+            var legal = cards.Select(c => rolled ? YzRules.Legal(c, _dice) : (IReadOnlyList<YzCategory>)[]).ToList();
+            var potential = cards.Select(c => (IReadOnlyList<int>)Enumerable.Range(0, YzRules.Categories)
+                .Select(i => rolled && c[i] is null ? YzRules.Potential(c, _dice, (YzCategory)i) : 0).ToList()).ToList();
+            var joker = rolled && cards.Any(c => YzRules.IsJoker(c, _dice));
+            return new YzHand(_phase, me.Id, me.Name, myTurn, myTurn && _rollsUsed < 3, rolled && _rollsUsed < 3, rolled, joker,
                 myTurn ? 3 - _rollsUsed : 0, legal, potential);
         }
     }
@@ -205,16 +223,20 @@ public sealed class YahtzeeGame
 
     private YzPlayerInfo Info(Seat_ p, bool current)
     {
-        var card = p.Card.Select(x => x).ToArray();
-        var upper = YzRules.UpperSubtotal(card);
-        var bonus = YzRules.BonusFor(card);
-        var lower = YzRules.LowerSubtotal(card) + p.YahtzeeBonuses * YzRules.YahtzeeBonus;
-        return new YzPlayerInfo(p.Id, p.Name, card, p.YahtzeeBonuses, upper, bonus, lower, upper + bonus + lower, current);
+        var columns = Enumerable.Range(0, YzRules.Columns(_mode)).Select(c =>
+        {
+            var card = p.Cards[c].Select(x => x).ToArray();
+            var upper = YzRules.UpperSubtotal(card);
+            var bonus = YzRules.BonusFor(card);
+            var lower = YzRules.LowerSubtotal(card) + p.YahtzeeBonuses[c] * YzRules.YahtzeeBonus;
+            return new YzColumn(YzRules.Multipliers[c], card, p.YahtzeeBonuses[c], upper, bonus, lower);
+        }).ToList();
+        return new YzPlayerInfo(p.Id, p.Name, columns, columns.Sum(c => c.Scaled), current);
     }
 
     private void NewGame()
     {
-        foreach (var p in _players) { Array.Clear(p.Card); p.YahtzeeBonuses = 0; }
+        foreach (var p in _players) p.Clear();
         _phase = YzPhase.Playing;
         _round = 1;
         _turn = 0;
@@ -238,7 +260,7 @@ public sealed class YahtzeeGame
             _turn = 0;
             _round++;
         }
-        if (_round > YzSnapshot.Rounds)
+        if (_round > YzRules.Columns(_mode) * YzRules.Categories)
         {
             _phase = YzPhase.GameOver;
             var top = _players.Max(p => Info(p, false).Total);
@@ -281,7 +303,7 @@ public sealed class YahtzeeRoomManager
     private const string CodeAlphabet = "BCDFGHJKLMNPQRSTVWXZ";
     private readonly ConcurrentDictionary<string, YahtzeeGame> _games = new(StringComparer.OrdinalIgnoreCase);
 
-    public YahtzeeGame Create()
+    public YahtzeeGame Create(YzMode mode = YzMode.Single)
     {
         foreach (var (old, game) in _games)
             if (game.CreatedAtUtc < DateTime.UtcNow.AddHours(-12)) _games.TryRemove(old, out _);
@@ -289,7 +311,7 @@ public sealed class YahtzeeRoomManager
         while (true)
         {
             var code = new string(Enumerable.Range(0, 4).Select(_ => CodeAlphabet[Random.Shared.Next(CodeAlphabet.Length)]).ToArray());
-            var game = new YahtzeeGame(code);
+            var game = new YahtzeeGame(code, mode: mode);
             if (_games.TryAdd(code, game)) return game;
         }
     }

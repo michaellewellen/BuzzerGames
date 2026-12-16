@@ -2443,3 +2443,33 @@ body:has(.yz-phone), body:has(.yz-tv) { background: radial-gradient(ellipse at c
 .yz-cup.primed .yz-cupsvg { filter: drop-shadow(0 0 .9rem #ffd34d) drop-shadow(0 .4rem .5rem rgba(0, 0, 0, .55)); }
 .yz-cup.primed::after { content: "Now flick it forward!"; display: block; text-align: center; font-weight: 800; color: #ffd34d; margin-top: .3rem; }
 .yz-cuetext { font-family: "Baloo 2", "Poppins", sans-serif; font-weight: 800; font-style: italic; font-size: 35px; fill: #c4221a; stroke: #7d130c; stroke-width: .5px; }
+
+/* Triple Yahtzee and the single/triple choice */
+.yz-modes { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .8rem 0; }
+.yz-mode { all: unset; box-sizing: border-box; cursor: pointer; text-align: center; padding: .7rem .6rem; border-radius: .8rem; border: 3px solid rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .08); display: flex; flex-direction: column; gap: .2rem; }
+.yz-mode b { font-size: 1.15rem; }
+.yz-mode span { font-size: .78rem; opacity: .85; }
+.yz-mode.on { border-color: #ffd34d; background: rgba(255, 211, 77, .2); }
+.yz-mode-badge { font-size: 1.5rem; font-weight: 800; color: #ffd34d; margin: .2rem 0 .8rem; letter-spacing: .08em; }
+.yz-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin: .3rem 0 .6rem; }
+.yz-col { all: unset; box-sizing: border-box; cursor: pointer; text-align: center; padding: .5rem .3rem; border-radius: .6rem; border: 3px solid transparent; display: flex; flex-direction: column; color: #1c1c1c; }
+.yz-col span { font-size: .7rem; opacity: .8; }
+.yz-col-white { background: #fffdf8; }
+.yz-col-blue { background: #a9c1f2; }
+.yz-col-red { background: #f2a3a3; }
+.yz-col.on { border-color: #ffd34d; box-shadow: 0 0 0 2px #7d130c, 0 0 .7rem #ffd34d; }
+.yz-standings { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .5rem; }
+.yz-stand { all: unset; cursor: pointer; box-sizing: border-box; flex: 1 1 6rem; display: flex; justify-content: space-between; gap: .5rem; padding: .3rem .5rem; border-radius: .4rem; background: #f3e9dc; color: #2a1d14; font-size: .85rem; border: 2px solid transparent; }
+.yz-stand.on { border-color: #ff7a4d; background: #ffe6da; }
+.yz-stand.now span::before { content: "🎲 "; }
+.yz-stand.win b { color: #b8860b; }
+.yz-card th.yz-c-white, .yz-card td.yz-c-white { background-color: #fffdf8; }
+.yz-card th.yz-c-blue, .yz-card td.yz-c-blue { background-color: #dbe6fb; }
+.yz-card th.yz-c-red, .yz-card td.yz-c-red { background-color: #fadcdc; }
+.yz-card tr.yz-hd th.yz-c-white { background: #fffdf8; color: #2a1d14; }
+.yz-card tr.yz-hd th.yz-c-blue { background: #6f93e0; color: #fff; }
+.yz-card tr.yz-hd th.yz-c-red { background: #e25b5b; color: #fff; }
+.yz-card tr.yz-hd th small { display: block; font-size: .7em; font-weight: 600; opacity: .85; }
+.yz-card tr.yz-cy td.yz-c-white, .yz-card tr.yz-cy td.yz-c-blue, .yz-card tr.yz-cy td.yz-c-red { background: #19e3e3; }
+.yz-card tr.yz-tgrand td:last-child { font-size: 1.15em; text-align: center; }
+.yz-card tr.yz-section td { background: #fff; font-weight: 700; text-align: left; font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; }

@@ -25,7 +25,7 @@ static class YahtzeeWebChecks
         {
             var g = Game(out var t);
             var html = Render.Html<YahtzeePlayerView>(PhoneArgs(g, t[0]));
-            Check.True(Render.Has(html, "Pal1") && Render.Has(html, "Start the game"), "roster and Start button");
+            Check.True(Render.Has(html, "Pal1") && Render.Has(html, "Start Yahtzee"), "roster and Start button");
         });
 
         run("Yahtzee phone: on your turn the cup says YAHTZEE and you may roll; the other player just waits", () =>
@@ -64,6 +64,34 @@ static class YahtzeeWebChecks
             g.Start(t[0]);
             var html = Render.Html<YahtzeeScoreCard>(new() { ["Snapshot"] = g.Snapshot() });
             foreach (var word in new[] { "Aces", "Sixes", "Full House", "Chance", "Bonus Yahtzee(s)", "Grand Total", "Pal2" }) Check.True(Render.Has(html, word), word);
+        });
+
+        run("Triple Yahtzee: the lobby offers single or triple and both screens show the choice on both screens", () =>
+        {
+            var g = Game(out var t);
+            var phone = Render.Html<YahtzeePlayerView>(PhoneArgs(g, t[0]));
+            Check.True(Render.Has(phone, "Triple") && Render.Has(phone, "Start Yahtzee"), "the phone lobby offers a choice");
+            g.SetMode(t[0], YzMode.Triple);
+            phone = Render.Html<YahtzeePlayerView>(PhoneArgs(g, t[0]));
+            Check.True(Render.Has(phone, "Start Triple Yahtzee"), "and the Start button says Triple");
+            var tv = Render.Html<YahtzeeTvView>(new() { ["Snapshot"] = g.Snapshot() });
+            Check.True(Render.Has(tv, "white") && Render.Has(tv, "blue ×2") , "the TV announces Triple");
+        });
+
+        run("Triple Yahtzee: the phone chooses a column, and the card shows white, blue and red", () =>
+        {
+            var g = Game(out var t);
+            g.SetMode(t[0], YzMode.Triple);
+            g.Start(t[0]);
+            g.Roll(t[0]);
+            var html = Render.Html<YahtzeePlayerView>(PhoneArgs(g, t[0]));
+            Check.True(Render.Has(html, "yz-col-white") && Render.Has(html, "yz-col-blue") && Render.Has(html, "yz-col-red"), "three column buttons");
+            Check.Equal(13, Render.Count(html, "class=\"yz-box "), "thirteen boxes for the chosen column");
+            var tv = Render.Html<YahtzeeTvView>(new() { ["Snapshot"] = g.Snapshot() });
+            Check.True(Render.Has(tv, "GRAND TOTAL") && Render.Has(tv, "Blue") && Render.Has(tv, "Red") && Render.Has(tv, "Round 1 of 39"), "the TV card");
+            var single = Game(out var ts);
+            single.Start(ts[0]);
+            Check.True(!Render.Has(Render.Html<YahtzeeTvView>(new() { ["Snapshot"] = single.Snapshot() }), "GRAND TOTAL"), "single keeps the single card");
         });
     }
 }

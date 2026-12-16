@@ -394,3 +394,5 @@ Yahtzee is in **Board Games**. One to six players, each on their own phone; the 
 - **Turn.** Up to three rolls: tap dice to hold them, roll the rest, then tap a box and confirm.
 - **Rules.** Standard: 35 bonus for 63+ in the upper section, 50 for a Yahtzee, 100 for each extra Yahtzee, and the Joker rules.
 - **Code.** `Core/Yahtzee/` (scoring, game), `Components/Yahtzee/` and `wwwroot/js/yahtzee.js` (dice, sounds, shake).
+
+**Triple Yahtzee.** Chosen on the Yahtzee home page (or in the lobby): each player has three columns, white (×1), blue (×2) and red (×3), and each roll goes in any open box of any column. Every column is its own game for the 35 upper bonus, the Yahtzee box, Jokers and 100-point extra Yahtzees; the column total is then multiplied. 39 rounds.

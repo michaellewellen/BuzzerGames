@@ -10,7 +10,7 @@
     var s = Snapshot;
     var h = Hand;
     var mine = s.Player(PlayerId);
-    var current = s.Current is { } c ? s.Player(c) : null;
+    var current = s.Current is { } curId ? s.Player(curId) : null;
 }
 
 <main class="yz-phone">
@@ -18,7 +18,7 @@
         <b class="yz-bar-name">@h.Name</b>
         @if (s.Phase != YzPhase.Lobby)
         {
-            <span class="yz-bar-stat">Round <b>@Math.Min(s.Round, YzSnapshot.Rounds)</b>/@YzSnapshot.Rounds</span>
+            <span class="yz-bar-stat">Round <b>@Math.Min(s.Round, s.Rounds)</b>/@s.Rounds</span>
             <span class="yz-bar-stat">Total <b>@(mine?.Total ?? 0)</b></span>
         }
         else { <span class="yz-bar-stat">Room <b>@s.Code</b></span> }
@@ -32,8 +32,12 @@
             <ul class="yz-roster">
                 @foreach (var p in s.Players) { <li @key="p.Id">@p.Name@if (p.Id == PlayerId) { <span class="muted"> (you)</span> }</li> }
             </ul>
-            <button class="btn btn-start btn-wide" @onclick="StartGame">Start the game</button>
-            <p class="muted">Thirteen rounds. The player who joined first goes first.</p>
+            <div class="yz-modes" role="group" aria-label="Kind of game">
+                <button class="yz-mode @(s.Mode == YzMode.Single ? "on" : "")" @onclick="() => SetMode(YzMode.Single)"><b>Single</b><span>One card, 13 rounds</span></button>
+                <button class="yz-mode @(s.Mode == YzMode.Triple ? "on" : "")" @onclick="() => SetMode(YzMode.Triple)"><b>Triple</b><span>White ×1, blue ×2, red ×3. 39 rounds</span></button>
+            </div>
+            <button class="btn btn-start btn-wide" @onclick="StartGame">Start @(s.Mode == YzMode.Triple ? "Triple " : "")Yahtzee</button>
+            <p class="muted">The player who joined first goes first.</p>
             @if (_message is not null) { <p class="error">@_message</p> }
         </section>
     }
@@ -41,7 +45,7 @@
     {
         <section class="card center">
             <h2>🏆 @string.Join(" & ", s.Winners.Select(w => s.Player(w)?.Name ?? "?")) @(s.Winners.Count == 1 ? "wins" : "win")!</h2>
-            <YahtzeeScoreCard Snapshot="s" MeId="PlayerId" Compact="true" />
+            <YahtzeeScoreCard Snapshot="s" MeId="PlayerId" FocusId="_focus" OnFocus="Focus" Compact="true" />
             <button class="btn btn-start btn-wide" @onclick="PlayAgain">Play again</button>
             <button class="btn btn-quiet btn-wide" @onclick="BackToLobby">Back to the lobby</button>
         </section>
@@ -87,25 +91,41 @@
 
         @if (h.CanScore && !_settling)
         {
+            var cols = s.ColumnCount;
+            var col = Math.Min(_col, cols - 1);
+            var card = mine?.Columns[col].Card;
+            var mult = YzRules.Multipliers[col];
             <section class="yz-pick">
                 <h3>@(h.IsJoker ? "Joker! A second Yahtzee: " : "")Choose a box</h3>
-                @if (h.IsJoker) { <p class="muted">The Joker rule: the highlighted boxes are the ones you may use. Extra Yahtzees pay 100 bonus if your Yahtzee box has 50.</p> }
+                @if (h.IsJoker) { <p class="muted">The Joker rule: only the lit boxes are allowed. Extra Yahtzees pay 100 bonus if that column's Yahtzee box has 50.</p> }
+                @if (cols > 1)
+                {
+                    <div class="yz-cols" role="group" aria-label="Column">
+                        @for (var c = 0; c < cols; c++)
+                        {
+                            var cc = c;
+                            <button class="yz-col yz-col-@YzRules.ColumnNames[c].ToLowerInvariant() @(col == c ? "on" : "")" @onclick="() => PickColumn(cc)">
+                                <b>@YzRules.ColumnNames[c]</b><span>×@YzRules.Multipliers[c] · @h.LegalByColumn[c].Count open</span>
+                            </button>
+                        }
+                    </div>
+                }
                 <div class="yz-boxes">
                     @for (var i = 0; i < YzRules.Categories; i++)
                     {
                         var cat = (YzCategory)i;
-                        var filled = mine?.Card[i] is not null;
-                        var legal = h.Legal.Contains(cat);
-                        var pts = h.Potential[i];
+                        var filled = card?[i] is not null;
+                        var legal = h.LegalByColumn[col].Contains(cat);
+                        var pts = h.PotentialByColumn[col][i] * mult;
                         <button @key="i" class="yz-box @(filled ? "filled" : "") @(legal ? "" : "locked") @(_chosen == cat ? "chosen" : "") @(!filled && legal && pts == 0 ? "zero" : "")" disabled="@(filled || !legal)" @onclick="() => Choose(cat)">
                             <span class="yz-box-name">@YzRules.Name(cat)</span>
-                            <span class="yz-box-pts">@(filled ? mine!.Card[i]!.Value.ToString() : (legal ? pts.ToString() : "–"))</span>
+                            <span class="yz-box-pts">@(filled ? (card![i]! * mult).ToString() : (legal ? pts.ToString() : "–"))</span>
                         </button>
                     }
                 </div>
                 @if (_chosen is { } ch)
                 {
-                    <button class="btn btn-start btn-wide" @onclick="Confirm">Score @h.Potential[(int)ch] in @YzRules.Name(ch)</button>
+                    <button class="btn btn-start btn-wide" @onclick="Confirm">Score @(h.PotentialByColumn[col][(int)ch] * mult) in @(cols > 1 ? YzRules.ColumnNames[col] + " " : "")@YzRules.Name(ch)</button>
                 }
             </section>
         }
@@ -113,7 +133,7 @@
         <button class="btn btn-quiet yz-scorebtn" @onclick="() => _showCards = !_showCards">@(_showCards ? "Hide the score cards" : "Show the score cards")</button>
         @if (_showCards)
         {
-            <section class="card center"><YahtzeeScoreCard Snapshot="s" MeId="PlayerId" Compact="true" /></section>
+            <section class="card center"><YahtzeeScoreCard Snapshot="s" MeId="PlayerId" FocusId="_focus" OnFocus="Focus" Compact="true" /></section>
         }
     }
 </main>
@@ -129,6 +149,8 @@
     private string _motion = "ready";
     private string? _message;
     private YzCategory? _chosen;
+    private int _col;
+    private Guid _focus;
     private bool _showCards;
     private bool _settling;
     private int _lastSeq = -1;
@@ -136,7 +158,8 @@
 
     protected override void OnParametersSet()
     {
-        if (Snapshot.TurnSeq != _lastTurn) { _lastTurn = Snapshot.TurnSeq; _chosen = null; _settling = false; }
+        if (_focus == Guid.Empty) _focus = PlayerId;
+        if (Snapshot.TurnSeq != _lastTurn) { _lastTurn = Snapshot.TurnSeq; _chosen = null; _settling = false; _col = 0; }
         if (_lastSeq >= 0 && Snapshot.RollSeq != _lastSeq && Snapshot.RollsUsed > 0)
         {
             // keep the numbers off the score list until the dice have stopped bouncing
@@ -182,9 +205,12 @@
     private void Throw() => Report(Game.Roll(Token));
     private void Toggle(int die) => Report(Game.SetHold(Token, die, !Snapshot.Held[die]));
     private void Choose(YzCategory c) => _chosen = _chosen == c ? null : c;
+    private void PickColumn(int c) { _col = c; _chosen = null; }
+    private void Focus(Guid id) => _focus = id;
+    private void SetMode(YzMode mode) => Report(Game.SetMode(Token, mode));
     private void Confirm()
     {
-        if (_chosen is { } c) { _chosen = null; Report(Game.ScoreIn(Token, c)); }
+        if (_chosen is { } c) { _chosen = null; Report(Game.ScoreIn(Token, c, Math.Min(_col, Snapshot.ColumnCount - 1))); }
     }
     private void StartGame() => Report(Game.Start(Token));
     private void PlayAgain() => Report(Game.PlayAgain(Token));

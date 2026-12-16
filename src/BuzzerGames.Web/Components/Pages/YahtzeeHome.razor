@@ -8,7 +8,12 @@
     <h1 class="yz-logo">Yahtzee</h1>
     <p class="muted">Five dice, thirteen boxes, three throws a turn. Shake your phone to rattle the cup, flick it forward to throw, and the dice tumble onto the TV. One to six players, each on their own phone.</p>
 
-    <button class="btn btn-start" @onclick="CreateForTv">Start a game on this screen</button>
+    <div class="yz-modes" role="group" aria-label="Kind of game">
+        <button class="yz-mode @(!_triple ? "on" : "")" @onclick="() => _triple = false"><b>Single Yahtzee</b><span>One score card, 13 rounds</span></button>
+        <button class="yz-mode @(_triple ? "on" : "")" @onclick="() => _triple = true"><b>Triple Yahtzee</b><span>Three columns: white ×1, blue ×2, red ×3. You choose where each roll goes. 39 rounds</span></button>
+    </div>
+
+    <button class="btn btn-start" @onclick="CreateForTv">Start @(_triple ? "Triple " : "")Yahtzee on this screen</button>
     <p class="muted">Open this on the TV or a computer: everyone scans the QR code with their phone to join and play.</p>
     <button class="btn btn-quiet" @onclick="CreateOnPhone">No TV? Create a game on this phone</button>
 
@@ -26,10 +31,11 @@
 
 @code {
     private string _code = "";
+    private bool _triple;
     private string? _error;
 
-    private void CreateOnPhone() => Navigation.NavigateTo($"/yahtzee/{Rooms.Create().Code}");
-    private void CreateForTv() => Navigation.NavigateTo($"/yahtzee/{Rooms.Create().Code}/board");
+    private void CreateOnPhone() => Navigation.NavigateTo($"/yahtzee/{Rooms.Create(_triple ? YzMode.Triple : YzMode.Single).Code}");
+    private void CreateForTv() => Navigation.NavigateTo($"/yahtzee/{Rooms.Create(_triple ? YzMode.Triple : YzMode.Single).Code}/board");
 
     private void JoinGame()
     {
