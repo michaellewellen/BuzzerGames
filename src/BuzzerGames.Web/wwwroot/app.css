@@ -2586,3 +2586,14 @@ body:has(.gt-phone.gt-green) { background-color: var(--gt-green); background-ima
 .gt-tv-qcard .gt-tv-prompt { -webkit-text-stroke: 2.5px var(--q-dk); margin: .5rem 0 0; }
 .gt-tv-qcard .gt-kind { font-size: 1.3rem; padding: .3rem 1rem; }
 .gt-tv-top { justify-content: flex-end; }
+
+.gt-ans-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: .8rem; max-width: 90rem; margin: 0 auto 1rem; }
+.gt-ans { min-width: 13rem; max-width: 22rem; padding: .6rem 1.1rem .8rem; border-radius: 1.1rem; border: 5px solid #fff; text-align: center; box-shadow: 0 .3rem .8rem rgba(0, 0, 0, .25); }
+.gt-ans.gt-green { background: var(--gt-green); color: #1d3304; }
+.gt-ans.gt-orange { background: #f08a1c; color: #3a2204; }
+.gt-ans-name { display: block; font-size: 1.25rem; font-weight: 800; opacity: .85; }
+.gt-ans-word { display: block; font-family: "Titan One", "Poppins", sans-serif; font-weight: 400; font-size: 2.4rem; line-height: 1.1; overflow-wrap: anywhere; }
+.gt-legend { text-align: center; font-size: 1.2rem; font-weight: 700; margin: 0 0 .6rem; }
+.gt-legend i { display: inline-block; width: 1.1rem; height: 1.1rem; border-radius: .3rem; border: 2px solid #fff; vertical-align: -.15rem; margin: 0 .3rem 0 .9rem; }
+.gt-legend i.gt-green { background: var(--gt-green); }
+.gt-legend i.gt-orange { background: #f08a1c; }

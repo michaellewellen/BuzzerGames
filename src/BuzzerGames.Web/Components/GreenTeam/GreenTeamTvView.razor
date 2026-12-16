@@ -12,7 +12,7 @@
         case GtPhase.Lobby:
             <div class="gt-tv-lobby">
                 <div class="gt-tv-teams"><GreenTeamTeamCard Team="GtTeam.Orange" /><GreenTeamTeamCard Team="GtTeam.Green" /></div>
-                <h1 class="gt-title">Green Team</h1>
+                <h1 class="gt-title">Green Team Wins</h1>
                 <p class="gt-tagline">Think like everybody else.</p>
                 <div id="qr-@s.Code" class="qr gt-qr"></div>
                 <p class="gt-join">Scan to join · room <b>@s.Code</b></p>
@@ -55,18 +55,17 @@
                     else if (s.Reveal is { } rv)
                     {
                         <p class="gt-tv-banner @(rv.Tie ? "tie" : "")">@(rv.Tie ? "IT'S A TIE! THE GREEN TEAM WINS" : $"THE MAJORITY SAID: {rv.Tally.First(t => t.Winning).Answer.ToUpperInvariant()}")</p>
-                        var max = Math.Max(1, rv.Tally.Max(t => t.Count));
-                        <div class="gt-tv-tally">
-                            @foreach (var t in rv.Tally)
+                        var order = rv.Tally.SelectMany((t, i) => t.Names.Select(n => (n, i))).GroupBy(x => x.n).ToDictionary(g => g.Key, g => g.First().i);
+                        <div class="gt-ans-grid">
+                            @foreach (var o in rv.Outcomes.OrderBy(o => order.GetValueOrDefault(o.Name, 99)).ThenBy(o => o.Name))
                             {
-                                <div class="gt-bar-row @(t.Winning ? "win" : "") @(t.Count == 0 ? "none" : "")">
-                                    <span class="gt-bar-label">@t.Answer</span>
-                                    <span class="gt-bar-track"><i style="width:@((t.Count * 100 / max).ToString())%"></i></span>
-                                    <b class="gt-bar-count">@t.Count</b>
-                                    <span class="gt-bar-names">@string.Join(", ", t.Names)</span>
+                                <div @key="o.Id" class="gt-ans gt-@(o.After == GtTeam.Green ? "green" : "orange")">
+                                    <span class="gt-ans-name">@o.Name@(o.Points > 0 ? $"  +{o.Points}" : "")</span>
+                                    <b class="gt-ans-word">@(o.Answer ?? "no answer")</b>
                                 </div>
                             }
                         </div>
+                        <p class="gt-legend"><i class="gt-green"></i> on the Green Team next card <i class="gt-orange"></i> on the Orange Team next card</p>
                     }
 
                     <ol class="gt-tv-board">

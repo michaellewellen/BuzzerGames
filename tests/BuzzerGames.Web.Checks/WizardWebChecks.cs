@@ -24,7 +24,7 @@ static class WizardWebChecks
         run("Home: games are sorted into Game Shows and Board Games, each on its own page", () =>
         {
             var board = BuzzerGames.Web.Games.GameCatalog.In(BuzzerGames.Web.Games.GameCategory.BoardGames).Select(g => g.Name).OrderBy(x => x).ToList();
-            Check.Equal("Green Team,Nertz,Pictionary,Wizard,Yahtzee", string.Join(",", board), "the board games");
+            Check.Equal("Green Team Wins,Nertz,Pictionary,Wizard,Yahtzee", string.Join(",", board), "the board games");
             var shows = BuzzerGames.Web.Games.GameCatalog.In(BuzzerGames.Web.Games.GameCategory.GameShows).Select(g => g.Name).ToList();
             Check.Equal(11, shows.Count, "eleven game shows");
             Check.True(shows.All(n => !board.Contains(n)), "no game is on both pages");

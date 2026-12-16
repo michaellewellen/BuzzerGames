@@ -255,7 +255,7 @@ static class GreenTeamChecks
             Check.Equal(GtBank.All.Count, GtBank.All.Select(q => q.Id).Distinct().Count(), "unique ids");
             Check.Equal(GtBank.All.Count, GtBank.All.Select(q => q.Prompt).Distinct().Count(), "unique prompts");
             Check.True(GtBank.All.Where(q => q.Kind == GtKind.ThisOrThat).All(q => q.Options.Count == 2), "this-or-that has two options");
-            Check.True(GtBank.All.Where(q => q.Kind == GtKind.MultipleChoice).All(q => q.Options.Count is >= 3 and <= 4), "multiple choice has three or four");
+            Check.True(GtBank.All.Where(q => q.Kind == GtKind.MultipleChoice).All(q => q.Options.Count == 3), "multiple choice has exactly three");
             Check.True(GtBank.All.Where(q => q.Kind == GtKind.FillIn).All(q => q.Prompt.Contains("____")), "fill-ins have a blank");
         });
     }

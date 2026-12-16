@@ -85,8 +85,9 @@ static class GreenTeamWebChecks
             foreach (var i in new[] { 0, 1, 2 }) Answer(g, t[i], i);
             g.Reveal(t[0], 1);
             var tv = Render.Html<GreenTeamTvView>(new() { ["Snapshot"] = g.Snapshot() });
-            Check.True(Render.Has(tv, "gt-bar-row win") && Render.Shows(tv, "THE MAJORITY SAID"), "the winner is lit");
-            Check.True(Render.Shows(tv, "Pal0, Pal1"), "who gave it");
+            Check.True(Render.Shows(tv, "THE MAJORITY SAID"), "the majority is announced");
+            Check.Equal(2, Render.Count(tv, "class=\"gt-ans gt-green"), "the two majority players are green");
+            Check.Equal(1, Render.Count(tv, "class=\"gt-ans gt-orange"), "the odd one out is orange");
             Check.True(Render.Has(tv, "gt-green") && Render.Shows(tv, "+1"), "the Green Team gets its first points");
         });
 
@@ -99,7 +100,7 @@ static class GreenTeamWebChecks
             g.Reveal(t[0], 1);
             var tv = Render.Html<GreenTeamTvView>(new() { ["Snapshot"] = g.Snapshot() });
             Check.True(Render.Shows(tv, "IT'S A TIE") && Render.Has(tv, "tie"), "the tie banner");
-            Check.Equal(2, Render.Count(tv, "gt-bar-row win"), "both tied answers are lit");
+            Check.Equal(4, Render.Count(tv, "class=\"gt-ans gt-orange"), "in a tie everyone stays Orange on the first card, each answer shown");
         });
     }
 }
