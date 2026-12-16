@@ -4,36 +4,18 @@
 
 <main class="picker">
     <h1 class="site-title"><img src="images/games/buzzr.png" alt="BUZZR" /></h1>
-    <p class="tagline">Pick a game</p>
+    <p class="tagline">What are we playing?</p>
 
-    <div class="game-grid">
-        @foreach (var game in GameCatalog.All)
-        {
-            var face = game.Logo is null
-                ? null
-                : $"background: {game.Backdrop}";
-            @if (game.IsPlayable)
-            {
-                <a class="game-tile" href="@game.Url" title="@game.Blurb">
-                    @if (game.Logo is not null)
-                    {
-                        <span class="game-art @game.Fit" style="@face"><img src="images/games/@game.Logo" alt="@game.Name" loading="lazy" /></span>
-                    }
-                    else
-                    {
-                        <h2>@game.Name</h2>
-                    }
-                    <p>@game.Blurb</p>
-                </a>
-            }
-            else
-            {
-                <div class="game-tile soon">
-                    <h2>@game.Name</h2>
-                    <p>@game.Blurb</p>
-                    <span class="soon-badge">Coming soon</span>
-                </div>
-            }
-        }
+    <div class="game-grid category-grid">
+        <a class="game-tile category-tile" href="/game-shows">
+            <span class="category-icon" aria-hidden="true">📺</span>
+            <h2>Game Shows</h2>
+            <p>@GameCatalog.In(GameCategory.GameShows).Count() games: an emcee, a big screen and a crowd. Jeopardy, Family Feud, Wheel of Fortune and more.</p>
+        </a>
+        <a class="game-tile category-tile" href="/board-games">
+            <span class="category-icon" aria-hidden="true">🃏</span>
+            <h2>Board Games</h2>
+            <p>@GameCatalog.In(GameCategory.BoardGames).Count() games for the table or the couch: Wizard, Nertz and Pictionary. No emcee needed.</p>
+        </a>
     </div>
 </main>

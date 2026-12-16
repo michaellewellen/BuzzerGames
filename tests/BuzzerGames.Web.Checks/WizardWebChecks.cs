@@ -21,6 +21,21 @@ static class WizardWebChecks
     {
         Console.WriteLine("Wizard screens");
 
+        run("Home: games are sorted into Game Shows and Board Games, each on its own page", () =>
+        {
+            var board = BuzzerGames.Web.Games.GameCatalog.In(BuzzerGames.Web.Games.GameCategory.BoardGames).Select(g => g.Name).OrderBy(x => x).ToList();
+            Check.Equal("Nertz,Pictionary,Wizard", string.Join(",", board), "the board games");
+            var shows = BuzzerGames.Web.Games.GameCatalog.In(BuzzerGames.Web.Games.GameCategory.GameShows).Select(g => g.Name).ToList();
+            Check.Equal(11, shows.Count, "eleven game shows");
+            Check.True(shows.All(n => !board.Contains(n)), "no game is on both pages");
+            var boardPage = Render.Html<BuzzerGames.Web.Components.GameGrid>(new() { ["Category"] = BuzzerGames.Web.Games.GameCategory.BoardGames });
+            Check.Equal(3, Render.Count(boardPage, "class=\"game-tile\""), "three tiles on the board games page");
+            Check.True(Render.Has(boardPage, "/wizard") && !Render.Has(boardPage, "/jeopardy"), "Wizard is there and Jeopardy is not");
+            var home = Render.Html<BuzzerGames.Web.Components.Pages.Home>(new());
+            Check.True(Render.Has(home, "href=\"/game-shows\"") && Render.Has(home, "href=\"/board-games\""), "the home page offers both");
+            Check.True(!Render.Has(home, "/wizard"), "and lists no games itself");
+        });
+
         run("Wizard: the table seats everyone round the edge, with a trump card in the middle and no void marks", () =>
         {
             foreach (var n in new[] { 3, 4, 5, 6 })

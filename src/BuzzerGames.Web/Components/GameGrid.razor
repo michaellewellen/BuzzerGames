@@ -1,0 +1,35 @@
+@* The grid of game tiles for one category. *@
+<div class="game-grid">
+    @foreach (var game in GameCatalog.In(Category))
+    {
+        var face = game.Logo is null
+            ? null
+            : $"background: {game.Backdrop}";
+        @if (game.IsPlayable)
+        {
+            <a class="game-tile" href="@game.Url" title="@game.Blurb">
+                @if (game.Logo is not null)
+                {
+                    <span class="game-art @game.Fit" style="@face"><img src="/images/games/@game.Logo" alt="@game.Name" loading="lazy" /></span>
+                }
+                else
+                {
+                    <h2>@game.Name</h2>
+                }
+                <p>@game.Blurb</p>
+            </a>
+        }
+        else
+        {
+            <div class="game-tile soon">
+                <h2>@game.Name</h2>
+                <p>@game.Blurb</p>
+                <span class="soon-badge">Coming soon</span>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Category { get; set; } = "";
+}

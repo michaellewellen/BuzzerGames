@@ -2219,3 +2219,11 @@ body:has(.wz-phone), body:has(.wz-tv) { background: radial-gradient(ellipse at c
 @keyframes wz-took { 40% { transform: translate(-50%, -50%) scale(1.25); box-shadow: 0 0 1.2rem #ffd34d; border-color: #ffd34d; } }
 .wz-n5 .wz-trump, .wz-n6 .wz-trump { width: 12%; }
 .fd-e-top h2 em { font-style: normal; margin-left: .5rem; color: var(--gold, #f5c542); }
+
+
+/* the two-way choice on the home page */
+.category-grid { grid-template-columns: repeat(2, 1fr); max-width: 52rem; margin: 0 auto; }
+@media (max-width: 40rem) { .category-grid { grid-template-columns: 1fr; } }
+.category-tile { padding: 2rem 1rem 1.6rem !important; }
+.category-icon { display: block; font-size: 4.5rem; line-height: 1.1; }
+.category-tile h2 { font-size: 2rem; margin: .4rem 0 0; }

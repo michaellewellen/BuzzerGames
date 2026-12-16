@@ -1,9 +1,16 @@
 namespace BuzzerGames.Web.Games;
 
-/// <summary>One tile on the "pick a game" page.</summary>
+/// <summary>The two pages games are sorted onto.</summary>
+public static class GameCategory
+{
+    public const string GameShows = "Game Shows";
+    public const string BoardGames = "Board Games";
+}
+
+/// <summary>One tile on a "pick a game" page.</summary>
 /// <param name="Logo">File under wwwroot/images/games shown on the tile.</param>
 /// <param name="Fit">"cover" fills the tile (full-frame pictures); "contain" floats a logo on <paramref name="Backdrop"/>.</param>
-public sealed record GameInfo(string Name, string Url, string Blurb, bool IsPlayable, string? Logo = null, string Fit = "cover", string Backdrop = "#000");
+public sealed record GameInfo(string Name, string Url, string Blurb, bool IsPlayable, string? Logo = null, string Fit = "cover", string Backdrop = "#000", string Category = GameCategory.GameShows);
 
 /// <summary>
 /// Every game the site knows about. Adding the next game show is two steps:
@@ -24,8 +31,10 @@ public static class GameCatalog
         new("$100,000 Pyramid", "/pyramid", "Two teams, six topics, seven words in thirty seconds. Win the game and take the bonus pyramid.", IsPlayable: true, Logo: "pyramid.jpg"),
         new("America Says", "/america-says", "Seven answers, first letters only. Beat the clock, steal what they miss, then play for $15,000.", IsPlayable: true, Logo: "america-says.png", Fit: "contain", Backdrop: "radial-gradient(circle at 50% 55%, #b455f5, #2b1a8c 75%)"),
         new("The 1% Club", "/one-percent", "Everyone plays. Fifteen brain teasers, from ones 90% get to one that only 1% do.", IsPlayable: true, Logo: "one-percent.jpg"),
-        new("Pictionary", "/pictionary", "Two teams race round the board. Draw on your phone, your team guesses, and the other team judges. Roll to move.", IsPlayable: true, Logo: "pictionary.jpg", Fit: "contain", Backdrop: "#f2c418"),
-        new("Nertz", "/nertz", "Everybody plays solitaire at once onto shared piles in the middle. Race to empty your Nertz pile. No emcee.", IsPlayable: true, Logo: "nertz.png"),
-        new("Wizard", "/wizard", "Bid how many tricks you will take, then take exactly that many. Three to six seats; computer players fill the empty ones. Play it on your phones.", IsPlayable: true, Logo: "wizard.png"),
+        new("Pictionary", "/pictionary", "Two teams race round the board. Draw on your phone, your team guesses, and the other team judges. Roll to move.", IsPlayable: true, Logo: "pictionary.jpg", Fit: "contain", Backdrop: "#f2c418", Category: GameCategory.BoardGames),
+        new("Nertz", "/nertz", "Everybody plays solitaire at once onto shared piles in the middle. Race to empty your Nertz pile. No emcee.", IsPlayable: true, Logo: "nertz.png", Category: GameCategory.BoardGames),
+        new("Wizard", "/wizard", "Bid how many tricks you will take, then take exactly that many. Three to six seats; computer players fill the empty ones. Play it on your phones.", IsPlayable: true, Logo: "wizard.png", Category: GameCategory.BoardGames),
     ];
+
+    public static IEnumerable<GameInfo> In(string category) => All.Where(g => g.Category == category);
 }
