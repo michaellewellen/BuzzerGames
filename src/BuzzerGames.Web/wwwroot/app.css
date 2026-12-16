@@ -1001,7 +1001,7 @@ html:not([data-fl-sound="1"]) .fl-sound { animation: fl-nudge 1.6s ease-in-out i
 /* ===== Wheel of Fortune: lobby seats, phones, the TV, the board and the wheel ===== */
 @font-face { font-family: "Oswald"; font-weight: 600; font-style: normal; font-display: swap; src: url("/fonts/oswald-latin-600-normal.woff2") format("woff2"); }
 @font-face { font-family: "Oldgate Lane Outline"; font-weight: 400 700; font-style: normal; font-display: swap; src: url("/fonts/OldgateLaneOutline.ttf") format("truetype"); }
-@font-face { font-family: "Chango"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/chango-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Baloo 2"; font-weight: 800; font-style: normal; font-display: swap; src: url("/fonts/baloo-2-latin-800-normal.woff2") format("woff2"); }
 @font-face { font-family: "Oswald"; font-weight: 700; font-style: normal; font-display: swap; src: url("/fonts/oswald-latin-700-normal.woff2") format("woff2"); }
 :root {
     --wf-wheel-font: "Oldgate Lane Outline", var(--wf-font);   /* the wheel's own lettering; falls back to the board font until the font file is added */
@@ -2425,7 +2425,7 @@ body:has(.yz-phone), body:has(.yz-tv) { background: radial-gradient(ellipse at c
 /* the big screen */
 .tv.yz-tv { color: #fff4ea; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; box-sizing: border-box; background: radial-gradient(ellipse at center, #6b1510 0%, #240705 95%); }
 .yz-tv-lobby, .yz-tv-over { text-align: center; max-width: 60rem; width: 100%; }
-.yz-title { font-size: 5.5rem; letter-spacing: 0; color: #fff4d6; margin: .2rem 0; }
+.yz-title { font-size: 7rem; letter-spacing: 0; color: #fff4d6; margin: .2rem 0; }
 .yz-join { font-size: 1.6rem; }
 .yz-tv-roster { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem 1.6rem; padding: 0; font-size: 1.6rem; }
 .yz-tv-play { display: flex; gap: 1.5rem; align-items: center; width: 100%; max-width: 110rem; }
@@ -2438,8 +2438,8 @@ body:has(.yz-phone), body:has(.yz-tv) { background: radial-gradient(ellipse at c
 .yz-tv-over h1 { font-size: 3rem; color: #ffe08a; }
 .yz-tv-over .yz-card { font-size: 1.2rem; }
 
-.yz-title, .yz-logo { font-family: "Chango", "Poppins", sans-serif; font-weight: 400; font-style: normal; transform: skewX(-6deg); text-shadow: .06em .06em 0 #7d130c; }
-.yz-logo { color: #c4221a; text-shadow: .05em .05em 0 #ffd34d; font-size: 3rem; margin: .2rem 0; }
+.yz-title, .yz-logo { font-family: "Baloo 2", "Poppins", sans-serif; font-weight: 800; font-style: italic; text-shadow: .06em .06em 0 #7d130c; }
+.yz-logo { color: #c4221a; text-shadow: .05em .05em 0 #ffd34d; font-size: 4rem; margin: .2rem 0; }
 .yz-cup.primed .yz-cupsvg { filter: drop-shadow(0 0 .9rem #ffd34d) drop-shadow(0 .4rem .5rem rgba(0, 0, 0, .55)); }
 .yz-cup.primed::after { content: "Now flick it forward!"; display: block; text-align: center; font-weight: 800; color: #ffd34d; margin-top: .3rem; }
-.yz-cuetext { font-family: "Chango", "Poppins", sans-serif; font-size: 19px; fill: #c4221a; stroke: #7d130c; stroke-width: .6px; font-style: normal; }
+.yz-cuetext { font-family: "Baloo 2", "Poppins", sans-serif; font-weight: 800; font-style: italic; font-size: 29px; fill: #c4221a; stroke: #7d130c; stroke-width: .5px; }
