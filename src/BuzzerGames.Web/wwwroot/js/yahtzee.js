@@ -12,9 +12,11 @@ window.yz = (function () {
     SHAKE_HITS: 4,             // jolts needed within the window to call it shaking
     SHAKE_WINDOW_MS: 900,
     MIN_HIT_GAP_MS: 70,
-    THROW_DELTA: 15,           // a flick at least this hard, after shaking, is the throw
-    QUIET_BEFORE_THROW_MS: 200,
-    ARMED_FOR_MS: 6000,        // how long a shaken phone stays ready to throw
+    THROW_DELTA: 9,            // after a pause in the shaking, a flick at least this hard is the throw
+    THROW_VS_SHAKE: 1.5,       // while still shaking, the flick must be this many times harder than the shaking was
+    THROW_SPIN: 220,           // ...or the phone tipping forward faster than this (degrees per second)
+    QUIET_BEFORE_THROW_MS: 120,
+    ARMED_FOR_MS: 8000,        // how long a shaken phone stays ready to throw
     COOLDOWN_MS: 1500,
     CUP_GAIN: 6,               // how far the cup swings on screen for each unit of phone acceleration
     CUP_TRAVEL: 90,            // the most the cup moves sideways or up/down (px)
@@ -233,7 +235,7 @@ window.yz = (function () {
   // ------------------------------------------------------------------ shaking and throwing the phone
 
   var M = { ref: null, on: false, armedTurn: false, lastMag: 0, hits: [], lastHit: 0, shaking: false, shakenAt: 0, cooldownUntil: 0, listening: false,
-    gx: 0, gy: 0, gz: 0, tx: 0, ty: 0, tr: 0, cx: 0, cy: 0, cr: 0, raf: 0 };
+    avgHit: 0, gx: 0, gy: 0, gz: 0, tx: 0, ty: 0, tr: 0, cx: 0, cy: 0, cr: 0, raf: 0 };
 
   function motionState() {
     if (typeof window.DeviceMotionEvent === 'undefined') return 'unsupported';
@@ -258,25 +260,36 @@ window.yz = (function () {
     M.lastMag = mag;
     if (now < M.cooldownUntil) return;
 
-    // a flick after a pause that follows shaking is the throw
-    if (M.shakenAt && now - M.shakenAt < CONFIG.ARMED_FOR_MS && delta >= CONFIG.THROW_DELTA && now - M.lastHit > CONFIG.QUIET_BEFORE_THROW_MS) {
-      M.cooldownUntil = now + CONFIG.COOLDOWN_MS;
-      M.shakenAt = 0; M.hits = []; setShaking(false);
-      flingCup();
-      M.ref.invokeMethodAsync('Thrown');
-      return;
+    // the throw: after shaking, a flick that is clearly harder than the shaking, or a quick tip of the phone, or any firm flick once you pause
+    var r = e.rotationRate, spin = r ? Math.max(Math.abs(r.alpha || 0), Math.abs(r.beta || 0), Math.abs(r.gamma || 0)) : 0;
+    if (M.shakenAt && now - M.shakenAt < CONFIG.ARMED_FOR_MS && now - M.shakenAt > 120) {
+      var paused = now - M.lastHit > CONFIG.QUIET_BEFORE_THROW_MS;
+      var harder = delta >= Math.max(CONFIG.SHAKE_DELTA * 1.4, M.avgHit * CONFIG.THROW_VS_SHAKE);
+      if ((paused && delta >= CONFIG.THROW_DELTA) || harder || spin >= CONFIG.THROW_SPIN) {
+        M.cooldownUntil = now + CONFIG.COOLDOWN_MS;
+        M.shakenAt = 0; M.hits = []; setShaking(false);
+        flingCup();
+        M.ref.invokeMethodAsync('Thrown');
+        return;
+      }
     }
     if (delta >= CONFIG.SHAKE_DELTA && now - M.lastHit >= CONFIG.MIN_HIT_GAP_MS) {
       M.lastHit = now;
+      M.avgHit = M.avgHit ? M.avgHit * 0.7 + delta * 0.3 : delta;
       M.hits.push(now);
       click(0.3 + Math.random() * 0.3, 1800 + Math.random() * 2600);
       M.hits = M.hits.filter(function (t) { return now - t <= CONFIG.SHAKE_WINDOW_MS; });
       if (M.hits.length >= CONFIG.SHAKE_HITS) { M.shakenAt = now; setShaking(true); }
     }
-    if (M.shaking && now - M.lastHit > 450) setShaking(false);
+    if (M.shaking && M.shakenAt && now - M.shakenAt > CONFIG.ARMED_FOR_MS) { M.shakenAt = 0; setShaking(false); }
   }
 
-  function setShaking(on) { M.shaking = on; }
+  function setShaking(on) {
+    M.shaking = on;
+    var el = document.querySelector('.yz-cup');
+    if (el) el.classList.toggle('primed', on);   // the cup glows and says "Now flick!" once it has been shaken enough
+    if (!on) M.avgHit = 0;
+  }
 
   // a spring pulls the cup toward where the phone's motion says it should be, so it swings and lags like a real cup
   function startCupLoop() {

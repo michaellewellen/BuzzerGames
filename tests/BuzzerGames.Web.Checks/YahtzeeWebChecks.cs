@@ -33,7 +33,7 @@ static class YahtzeeWebChecks
             var g = Game(out var t);
             g.Start(t[0]);
             var mine = Render.Html<YahtzeePlayerView>(PhoneArgs(g, t[0]));
-            Check.True(Render.Has(mine, "YAHTZEE") && Render.Has(mine, "yz-cup") && Render.Has(mine, "Just roll"), "the cup and fallback roll");
+            Check.True(Render.Has(mine, "Yahtzee") && Render.Has(mine, "yz-cup") && Render.Has(mine, "Just roll"), "the cup and fallback roll");
             var other = Render.Html<YahtzeePlayerView>(PhoneArgs(g, t[1]));
             Check.True(!Render.Has(other, "yz-cup") && Render.Has(other, "Mike"), "no cup for someone waiting, and it names who is throwing");
         });
@@ -52,7 +52,7 @@ static class YahtzeeWebChecks
         {
             var g = Game(out var t);
             var lobby = Render.Html<YahtzeeTvView>(new() { ["Snapshot"] = g.Snapshot() });
-            Check.True(Render.Has(lobby, "qr-TEST") && Render.Has(lobby, "YAHTZEE"), "the join code");
+            Check.True(Render.Has(lobby, "qr-TEST") && Render.Has(lobby, "Yahtzee"), "the join code");
             g.Start(t[0]);
             var play = Render.Html<YahtzeeTvView>(new() { ["Snapshot"] = g.Snapshot() });
             Check.True(Render.Has(play, "yz-stage") && Render.Has(play, "yz-card") && Render.Has(play, "shake your phone"), "dice tray, score card, and the prompt");
