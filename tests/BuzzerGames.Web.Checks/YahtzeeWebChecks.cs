@@ -63,7 +63,7 @@ static class YahtzeeWebChecks
             var g = Game(out var t, 3);
             g.Start(t[0]);
             var html = Render.Html<YahtzeeScoreCard>(new() { ["Snapshot"] = g.Snapshot() });
-            foreach (var word in new[] { "Aces", "Sixes", "Full House", "Chance", "Yahtzee bonus", "Total", "Pal2" }) Check.True(Render.Has(html, word), word);
+            foreach (var word in new[] { "Aces", "Sixes", "Full House", "Chance", "Bonus Yahtzee(s)", "Grand Total", "Pal2" }) Check.True(Render.Has(html, word), word);
         });
     }
 }

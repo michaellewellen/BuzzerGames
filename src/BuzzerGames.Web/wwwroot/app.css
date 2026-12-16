@@ -2282,6 +2282,129 @@ body:has(.yz-phone), body:has(.yz-tv) { background: radial-gradient(ellipse at c
 .yz-box.chosen { border-color: #ffd34d; background: rgba(255, 211, 77, .22); }
 .yz-scorebtn { display: block; margin: .8rem auto 0; }
 
+/* score cards: a paper sheet like the printed one */
+.yz-sheet { background: #fffdf8; color: #2a1d14; border-radius: .6rem; padding: .5rem; box-shadow: 0 .3rem 1rem rgba(0, 0, 0, .45); }
+.yz-card { width: 100%; border-collapse: collapse; font-size: .9rem; margin-bottom: .6rem; table-layout: auto; }
+.yz-card th, .yz-card td { padding: .28rem .35rem; text-align: center; border: 1px solid #e8b9a4; }
+.yz-card tr.yz-hd th { background: #ff7a4d; font-weight: 700; }
+.yz-card th.yz-left, .yz-card td.yz-name { text-align: left; font-weight: 700; white-space: nowrap; }
+.yz-card td { color: #2a1d14; }
+.yz-card td.yz-name { background: #fff; color: #2a1d14; }
+.yz-card tr.yz-hd th { color: #fff; }
+.yz-card td.yz-how, .yz-card .yz-how { font-size: .68em; line-height: 1.15; color: #5a4636; font-weight: 500; }
+.yz-card tr.yz-hd th.yz-how { color: #fff; font-size: .8em; }
+.yz-card tr.yz-cy td { background: #19e3e3; color: #06292b !important; font-weight: 700; text-align: left; border-color: #fff; }
+.yz-card tr.yz-cy td:not(:first-child):not([colspan]):not(.yz-how) { text-align: center; }
+.yz-card tr.yz-cy td[colspan] ~ td { text-align: center; }
+.yz-card td.got { color: #006d2c; }
+.yz-card td.zero { color: #a8978c; }
+.yz-card .now { box-shadow: inset 3px 0 0 #f2b400, inset -3px 0 0 #f2b400; }
+.yz-card tr.yz-hd th.now { background: #f2b400; color: #2a1d14; }
+.yz-card th.me { text-decoration: underline; }
+.yz-card tr.yz-grand td { font-weight: 800; font-size: 1.1em; }
+.yz-card td.win { color: #b8860b; }
+.yz-card small { opacity: .7; font-size: .7em; font-weight: 500; }
+.yz-sheet.compact .yz-card { font-size: .74rem; }
+.yz-sheet.compact .yz-card td, .yz-sheet.compact .yz-card th { padding: .18rem .22rem; }
+
+/* the big screen */
+.tv.wz-tv { color: #f3efff; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; box-sizing: border-box; }
+.wz-tv-lobby, .wz-tv-results { text-align: center; max-width: 60rem; width: 100%; }
+.wz-title { font-size: 4.5rem; letter-spacing: .3rem; color: #ffd34d; margin: .2rem 0; }
+.wz-join { font-size: 1.6rem; }
+.wz-tv-roster { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem 1.6rem; padding: 0; font-size: 1.6rem; }
+.wz-wait { font-size: 1.2rem; opacity: .85; }
+.wz-tv-play { display: flex; gap: 1.5rem; align-items: center; width: 100%; max-width: 110rem; }
+.wz-tv-board { flex: 1 1 auto; text-align: center; }
+.wz-tv-head { font-size: 1.5rem; margin-bottom: .4rem; }
+.wz-tv-board .wz-table { width: min(100%, 86vh); }
+.wz-tv-side { flex: 0 0 30%; font-size: 1.25rem; }
+.wz-tv-side .wz-sheet { font-size: 1.1rem; }
+.wz-table.big .wz-seat { font-size: clamp(.9rem, 1.9vmin, 1.7rem); border-radius: .9rem; padding: .25rem .6rem; }
+.wz-table.big .wz-void { font-size: clamp(.75rem, 1.5vmin, 1.4rem); }
+.wz-tv-results h1 { font-size: 3rem; color: #ffd34d; }
+.wz-tv-results .wz-sheet { font-size: 1.3rem; }
+.tv.wz-tv { background: radial-gradient(ellipse at center, #2b1d63 0%, #120a31 90%); }
+.wz-n5 .wz-play, .wz-n6 .wz-play { width: 12%; }
+
+/* the trump card sits in a corner of the table; the middle is for the cards being played */
+.wz-trump { position: absolute; left: 0; top: 0; width: 15%; z-index: 3; text-align: center; display: flex; flex-direction: column; align-items: center; gap: .1rem; transform: none; }
+.wz-trump .wz-trumpcard { width: 100%; max-width: none; }
+.wz-table.big .wz-trump .wz-trumpcard { width: 100%; }
+.wz-trump .wz-trumpname { font-size: .72rem; }
+.wz-table.big .wz-trumpname { font-size: clamp(.9rem, 1.8vmin, 1.5rem); }
+.wz-play { width: 18%; }
+.wz-n5 .wz-play, .wz-n6 .wz-play { width: 16%; }
+/* when a trick is won, the winner is outlined, and then the cards sweep to them */
+.wz-play.sweep { animation: wz-drop .25s ease-out, wz-sweep .8s ease-in 1.5s forwards; }
+@keyframes wz-sweep { to { left: var(--tx); top: var(--ty); opacity: 0; transform: translate(-50%, -50%) scale(.35); } }
+.wz-seat.took { animation: wz-took .5s ease-out 2.1s; }
+@keyframes wz-took { 40% { transform: translate(-50%, -50%) scale(1.25); box-shadow: 0 0 1.2rem #ffd34d; border-color: #ffd34d; } }
+.wz-n5 .wz-trump, .wz-n6 .wz-trump { width: 12%; }
+.fd-e-top h2 em { font-style: normal; margin-left: .5rem; color: var(--gold, #f5c542); }
+
+
+/* the two-way choice on the home page */
+.category-grid { grid-template-columns: repeat(2, 1fr); max-width: 52rem; margin: 0 auto; }
+@media (max-width: 40rem) { .category-grid { grid-template-columns: 1fr; } }
+.category-tile { padding: 2rem 1rem 1.6rem !important; }
+.category-icon { display: block; font-size: 4.5rem; line-height: 1.1; }
+.category-tile h2 { font-size: 2rem; margin: .4rem 0 0; }
+
+/* ---------------------------------------------------------------- Yahtzee */
+body:has(.yz-phone), body:has(.yz-tv) { background: radial-gradient(ellipse at center, #6b1510 0%, #240705 95%) fixed; }
+.yz-phone { max-width: 34rem; margin: 0 auto; padding: .4rem .5rem 2rem; color: #fff4ea; }
+.yz-bar { display: flex; gap: .8rem; align-items: baseline; justify-content: space-between; padding: .2rem .3rem .4rem; }
+.yz-bar-stat { font-size: .9rem; opacity: .92; }
+.yz-roster { list-style: none; padding: 0; margin: .4rem 0; display: flex; flex-wrap: wrap; gap: .3rem 1rem; justify-content: center; }
+.yz-prompt { text-align: center; min-height: 3rem; padding: .2rem .4rem; }
+.yz-prompt p { margin: .3rem 0; }
+
+/* the dice tray and the dice */
+.yz-stage { position: relative; width: 100%; aspect-ratio: 3 / 2; overflow: hidden; border-radius: 1rem; border: .5rem solid #4a2a14; box-sizing: border-box;
+    background: radial-gradient(ellipse at 50% 40%, #1c7a52 0%, #0d4a31 100%); box-shadow: inset 0 0 1.4rem rgba(0, 0, 0, .6), 0 .4rem 1rem rgba(0, 0, 0, .5); --d: 60px; }
+.yz-stage.big { border-width: .9rem; border-radius: 1.6rem; }
+.yz-die { position: absolute; left: 0; top: 0; width: var(--d); height: var(--d); transform: translate(-50%, -50%); perspective: 500px; }
+.yz-die.hidden { visibility: hidden; }
+.yz-cube { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.yz-face { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 13%; box-sizing: border-box; border-radius: 16%;
+    background: linear-gradient(145deg, #ffffff, #e6dfcf); border: 1px solid #cdc5b2; backface-visibility: hidden; box-shadow: inset 0 0 .35rem rgba(0, 0, 0, .18); }
+.yz-face .p { margin: 10%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #4a4a4a, #050505 70%); }
+.yz-face.f1 .p { background: radial-gradient(circle at 35% 30%, #e0483a, #8f1109 75%); margin: 4%; }
+.yz-face.f1 { transform: translateZ(calc(var(--d) / 2)); }
+.yz-face.f6 { transform: rotateY(180deg) translateZ(calc(var(--d) / 2)); }
+.yz-face.f3 { transform: rotateY(90deg) translateZ(calc(var(--d) / 2)); }
+.yz-face.f4 { transform: rotateY(-90deg) translateZ(calc(var(--d) / 2)); }
+.yz-face.f2 { transform: rotateX(90deg) translateZ(calc(var(--d) / 2)); }
+.yz-face.f5 { transform: rotateX(-90deg) translateZ(calc(var(--d) / 2)); }
+.yz-die.held { filter: drop-shadow(0 0 .45rem #ffd34d) drop-shadow(0 0 .2rem #ffd34d); }
+.yz-die.held::after { content: "HELD"; position: absolute; left: 50%; bottom: -1.15rem; transform: translateX(-50%); font-size: .62rem; font-weight: 800; letter-spacing: .08em; color: #ffd34d; }
+.yz-stage.can-hold .yz-die { cursor: pointer; }
+
+/* the cup */
+.yz-cuebox { text-align: center; }
+.yz-cup { width: 11rem; will-change: transform; margin: .4rem auto .1rem; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; transform-origin: 50% 90%; }
+.yz-cupsvg { width: 100%; display: block; filter: drop-shadow(0 .4rem .5rem rgba(0, 0, 0, .55)); pointer-events: none; }
+/* touch fallback: a wide, slower swing around the cup's base, like an arm shaking it, not a buzz */
+.yz-cup.shaking { animation: yz-shake .42s ease-in-out infinite; }
+@keyframes yz-shake { 0% { transform: translate(-26px, 10px) rotate(-24deg); } 25% { transform: translate(0, -22px) rotate(0deg); } 50% { transform: translate(26px, 10px) rotate(24deg); } 75% { transform: translate(0, -22px) rotate(0deg); } 100% { transform: translate(-26px, 10px) rotate(-24deg); } }
+.yz-cup.thrown { animation: yz-throw .55s cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes yz-throw { 0% { transform: rotate(-10deg); opacity: 1; } 35% { transform: translateY(40px) rotate(-30deg) scale(1.08); opacity: 1; } 100% { transform: translateY(-260px) rotate(15deg) scale(.45); opacity: 0; } }
+.yz-cuehelp { margin: .2rem 0; font-size: .85rem; }
+.yz-rollbtn { margin-top: .2rem; }
+
+/* choosing a box */
+.yz-pick h3 { text-align: center; margin: .8rem 0 .4rem; }
+.yz-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.yz-box { all: unset; box-sizing: border-box; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: .4rem; padding: .55rem .7rem; border-radius: .6rem;
+    background: rgba(255, 255, 255, .1); border: 2px solid rgba(255, 255, 255, .15); font-size: .92rem; }
+.yz-box-pts { font-weight: 800; font-size: 1.1rem; color: #ffe08a; }
+.yz-box.zero .yz-box-pts { color: #ff9a8f; }
+.yz-box.filled { opacity: .45; cursor: default; }
+.yz-box.locked:not(.filled) { opacity: .3; cursor: default; }
+.yz-box.chosen { border-color: #ffd34d; background: rgba(255, 211, 77, .22); }
+.yz-scorebtn { display: block; margin: .8rem auto 0; }
+
 /* score cards */
 .yz-card { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .yz-card th, .yz-card td { padding: .25rem .35rem; text-align: center; border-bottom: 1px solid rgba(255, 255, 255, .14); }
@@ -2310,5 +2433,6 @@ body:has(.yz-phone), body:has(.yz-tv) { background: radial-gradient(ellipse at c
 .yz-tv-wait { font-size: 1.4rem; margin: .8rem 0 0; opacity: .9; }
 .yz-tv-side { flex: 0 0 34%; font-size: 1.15rem; }
 .yz-tv-side .yz-card { font-size: 1.05rem; }
+.yz-tv-side .yz-sheet { max-height: 92vh; overflow: auto; }
 .yz-tv-over h1 { font-size: 3rem; color: #ffe08a; }
 .yz-tv-over .yz-card { font-size: 1.2rem; }
