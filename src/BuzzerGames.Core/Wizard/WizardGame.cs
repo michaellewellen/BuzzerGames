@@ -36,6 +36,8 @@ public sealed class WizardGame : IDisposable
         public bool IsBot { get; init; }
         public WizLevel Level { get; init; }
         public int Score { get; set; }
+        /// <summary>How readily this bot leads a Wizard early (a temperament, about 0.5 to 1.5).</summary>
+        public double Eager { get; init; } = 1.0;
     }
 
     private sealed record LastTrick(List<(int Seat, int Card)> Plays, int Winner);
@@ -142,7 +144,7 @@ public sealed class WizardGame : IDisposable
         for (var i = 0; i < bots; i++)
         {
             var level = _botSetting == WizBotSetting.Random ? (WizLevel)_rng.Next(3) : (WizLevel)(int)_botSetting;
-            _chairs.Add(new Chair { Name = names[i], IsBot = true, Level = level });
+            _chairs.Add(new Chair { Name = names[i], IsBot = true, Level = level, Eager = 0.5 + _rng.NextDouble() });
         }
         // Seat everybody around the table at random.
         for (var i = _chairs.Count - 1; i > 0; i--) { var j = _rng.Next(i + 1); (_chairs[i], _chairs[j]) = (_chairs[j], _chairs[i]); }
@@ -501,7 +503,7 @@ public sealed class WizardGame : IDisposable
                 DoBid(seat, WizBots.Bid(chair.Level, MaskedView(seat), seat, _seen, _rng));
                 break;
             case WizPhase.Playing:
-                DoPlay(seat, WizBots.Play(chair.Level, MaskedView(seat), seat, _seen, _rng));
+                DoPlay(seat, WizBots.Play(chair.Level, MaskedView(seat), seat, _seen, _rng, chair.Eager));
                 break;
             default:
                 return false;

@@ -105,7 +105,7 @@ public static class WizBots
             {
                 var play = sample.Clone();
                 play.Bids[seat] = b;
-                PlayOut(play, rng);
+                PlayOut(play, rng, seen);
                 totals[b - low] += WizRound.Score(b, play.Won[seat]);
             }
             done++;
@@ -130,15 +130,15 @@ public static class WizBots
 
     // ------------------------------------------------------------------ playing
 
-    public static int Play(WizLevel level, WizRound view, int seat, bool[] seen, Random rng)
+    public static int Play(WizLevel level, WizRound view, int seat, bool[] seen, Random rng, double eager = 1.0)
     {
         var legal = view.Legal(seat);
         if (legal.Count == 1) return legal[0];
         return level switch
         {
-            WizLevel.Easy => rng.NextDouble() < 0.3 ? legal[rng.Next(legal.Count)] : Policy(view, seat),
+            WizLevel.Easy => rng.NextDouble() < 0.3 ? legal[rng.Next(legal.Count)] : Policy(view, seat, seen, rng, eager),
             WizLevel.Hard => HardPlay(view, seat, legal, seen, rng),
-            _ => Policy(view, seat)
+            _ => Policy(view, seat, seen, rng, eager)
         };
     }
 
@@ -155,7 +155,7 @@ public static class WizBots
                 var play = sample.Clone();
                 play.Play(seat, legal[i]);
                 if (play.Trick.Count == play.N) play.FinishTrick();
-                PlayOut(play, rng);
+                PlayOut(play, rng, seen);
                 totals[i] += WizRound.Score(play.Bids[seat], play.Won[seat]);
             }
             done++;
@@ -166,13 +166,17 @@ public static class WizBots
     }
 
     /// <summary>The rest of a round played out with every seat using the Medium rules.</summary>
-    private static void PlayOut(WizRound r, Random rng)
+    private static void PlayOut(WizRound r, Random rng, bool[] seenNow)
     {
+        var seen = (bool[])seenNow.Clone();
+        foreach (var (_, card) in r.Trick) seen[card] = true;
         while (r.TricksLeft > 0)
         {
             var seat = r.ToPlay;
             if (r.Hands[seat].Count == 0) { r.TricksLeft = 0; break; }
-            r.Play(seat, Policy(r, seat));
+            var card = Policy(r, seat, seen, rng, 1.0);
+            seen[card] = true;
+            r.Play(seat, card);
             if (r.Trick.Count == r.N) r.FinishTrick();
         }
     }
@@ -218,7 +222,7 @@ public static class WizBots
     ///    only when every remaining trick must be won, or when the lead has nothing strong to try with.
     ///  - Not needing any more tricks: lose as expensively as possible (dump Jesters and the high cards that can't win) and lead low.
     /// </summary>
-    public static int Policy(WizRound r, int seat)
+    public static int Policy(WizRound r, int seat, bool[]? seen = null, Random? rng = null, double eager = 1.0)
     {
         var legal = r.Legal(seat);
         if (legal.Count == 1) return legal[0];
@@ -233,6 +237,8 @@ public static class WizBots
             // Wizards cover the bid (or there is no bid left to make): hold them, and play to lose with the rest.
             var pool = need > 0 ? legal.Where(c => !WizCard.IsWizard(c)).ToList() : legal;
             if (pool.Count == 0) pool = legal;
+            if (r.Trick.Count == 0 && need > 0 && seen is not null && rng is not null && rng.NextDouble() < LeadWizardChance(r, seat, seen, wizards, eager))
+                return legal.First(WizCard.IsWizard);
             return r.Trick.Count == 0 ? LeadWeak(r, pool) : AvoidTrick(r, seat, pool);
         }
 
@@ -250,6 +256,27 @@ public static class WizBots
         if (winning.Count > 0) return winning.OrderBy(c => Power(r, c)).First();
         if (mustWinAll && wizards > 0 && WinsNow(r, seat, legal.First(WizCard.IsWizard))) return legal.First(WizCard.IsWizard);
         return plain.OrderBy(c => Power(r, c)).First();                       // can't win it cheaply: give it up with the weakest card
+    }
+
+    /// <summary>
+    /// The chance that a bot whose Wizard covers its bid leads it now instead of holding it. Holding a Wizard has a risk (another Wizard played
+    /// before yours in the same trick beats it, and you miss the trick you banked) and so does leading it (you keep the lead and have to lose it
+    /// again later, and may win a trick you didn't want). The risk of holding grows with the Wizards still out and with the number of tricks
+    /// still to play, and is nothing once every other Wizard has been seen. <paramref name="eager"/> is the bot's own temperament (about 0.5 to
+    /// 1.5): some bots lead their Wizards early, some sit on them, and none of them does the same thing every time, so nobody can count on it.
+    /// </summary>
+    public static double LeadWizardChance(WizRound r, int seat, bool[] seen, int wizards, double eager)
+    {
+        var seenWizards = 0;
+        for (var c = WizCard.FirstWizard; c < WizCard.FirstJester; c++) if (seen[c]) seenWizards++;
+        var out_ = WizCard.FirstJester - WizCard.FirstWizard - seenWizards - wizards;    // Wizards somebody else might still hold
+        if (out_ <= 0 || r.TricksLeft <= 1) return 0;
+        var mine = r.Hands[seat].Count;
+        var unknown = WizCard.Count - seen.Count(x => x) - mine;
+        var others = (r.N - 1) * mine;
+        var chanceHeld = 1 - Math.Pow(1 - Math.Min(1.0, others / (double)Math.Max(1, unknown)), out_);
+        var exposure = Math.Min(1.0, (r.TricksLeft - 1) / 4.0);
+        return Math.Clamp(chanceHeld * exposure * 0.55 * eager, 0, 0.85);
     }
 
     /// <summary>Plays to lose the trick: a Jester if there is one, otherwise the highest card that still loses; if every card wins, the cheapest.</summary>

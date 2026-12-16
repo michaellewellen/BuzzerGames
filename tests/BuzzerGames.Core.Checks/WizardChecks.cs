@@ -467,6 +467,36 @@ static class WizardChecks
             Check.Equal("WZ2", WizCard.Code(WizBots.Policy(dump, 1)), "bid zero: bin the second Wizard on the first Wizard's trick");
         });
 
+        run("Wizard: leading a Wizard early is a matter of chance that depends on the Wizards still out, the tricks left and the bot's temperament", () =>
+        {
+            Func<int, bool[], WizRound> make = (tricks, seen) =>
+            {
+                var r = new WizRound(4) { Trump = 1, TricksLeft = tricks };
+                r.Hands[0].Add(Parse("WZ1"));
+                for (var k = 0; k < tricks - 1; k++) r.Hands[0].Add(Parse("2S") + k);
+                for (var i = 1; i < 4; i++) for (var k = 0; k < tricks; k++) r.Hands[i].Add(-1);
+                r.Bids[0] = 1; r.Won[0] = 0;
+                return r;
+            };
+            var none = new bool[WizCard.Count];
+            var allSeen = new bool[WizCard.Count];
+            for (var c = WizCard.FirstWizard + 1; c < WizCard.FirstJester; c++) allSeen[c] = true;
+            var rng = new Random(5);
+            int Led(bool[] seen, int tricks, double eager)
+            {
+                var n = 0;
+                for (var i = 0; i < 600; i++)
+                    if (WizCard.IsWizard(WizBots.Policy(make(tricks, seen), 0, seen, rng, eager))) n++;
+                return n;
+            }
+            var some = Led(none, 8, 1.0);
+            Check.True(some > 20 && some < 500, $"sometimes, not always (led {some} of 600)");
+            Check.Equal(0, Led(allSeen, 8, 1.0), "never when every other Wizard has been seen");
+            Check.Equal(0.0, WizBots.LeadWizardChance(make(1, none), 0, none, 1, 1.0), "no early lead with one trick left");
+            Check.True(Led(none, 8, 1.5) > Led(none, 8, 0.5), "an eager bot leads it more often than a patient one");
+            Check.True(Led(none, 8, 1.0) > Led(none, 2, 1.0), "and more often with a lot of tricks still to come");
+        });
+
         run("Wizard: Medium and Hard clearly out-score Easy over many games", () =>
         {
             // Four-handed, one seat per level, many full games at the engine level without the Game wrapper.
