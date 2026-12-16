@@ -429,6 +429,44 @@ static class WizardChecks
             Check.Equal("JT1", WizCard.Code(WizBots.Policy(jester, 1)), "not wanting it: a jester is the safe dump");
         });
 
+        run("Wizard: a Wizard is a banked trick: held while it covers the bid, spent only when it has to be", () =>
+        {
+            // Covered bid: bid one, holding a Wizard. Seat 1 must follow spades; the Wizard is NOT thrown on a trick that a low spade can lose.
+            var covered = Round(3, 1, ["5S"], ["WZ1", "2S"], ["3S"]);
+            covered.Bids[1] = 1; covered.Won[1] = 0; covered.TricksLeft = 2;
+            covered.Play(0, Parse("5S"));
+            Check.Equal("2S", WizCard.Code(WizBots.Policy(covered, 1)), "bid covered by the Wizard: lose this trick with the spade");
+
+            // Leading with a covered bid: lead the weak card, not the Wizard.
+            var lead = Round(3, 1, ["WZ1", "9S"], ["2S", "3S"], ["4S", "5S"]);
+            lead.Bids[0] = 1; lead.Won[0] = 0; lead.TricksLeft = 2;
+            Check.Equal("9S", WizCard.Code(WizBots.Policy(lead, 0)), "lead low, keep the Wizard");
+
+            // Needing more than the Wizard covers: win with the cheapest ordinary card that does it, and keep the Wizard.
+            var chase = Round(3, 1, ["5S"], ["WZ1", "KS", "2D"], ["3S"]);
+            chase.Bids[1] = 2; chase.Won[1] = 0; chase.TricksLeft = 3;
+            chase.Play(0, Parse("5S"));
+            Check.Equal("KS", WizCard.Code(WizBots.Policy(chase, 1)), "win with the king, not the Wizard");
+
+            // No cheap win and a trick to spare: give this one up and keep the Wizard.
+            var spare = Round(3, 1, ["AS"], ["WZ1", "2S", "3S"], ["4S"]);
+            spare.Bids[1] = 2; spare.Won[1] = 0; spare.TricksLeft = 3;
+            spare.Play(0, Parse("AS"));
+            Check.Equal("2S", WizCard.Code(WizBots.Policy(spare, 1)), "concede with the weakest, Wizard stays in hand");
+
+            // Every remaining trick must be won: now the Wizard goes.
+            var must = Round(3, 1, ["AS"], ["WZ1", "2S"], ["4S"]);
+            must.Bids[1] = 2; must.Won[1] = 0; must.TricksLeft = 2;
+            must.Play(0, Parse("AS"));
+            Check.Equal("WZ1", WizCard.Code(WizBots.Policy(must, 1)), "must win everything: spend the Wizard");
+
+            // A Wizard dumped on a trick another Wizard already won costs nothing once the bid has been made.
+            var dump = Round(3, 1, ["WZ1"], ["WZ2", "2S"], ["4S"]);
+            dump.Bids[1] = 0; dump.Won[1] = 0; dump.TricksLeft = 2;
+            dump.Play(0, Parse("WZ1"));
+            Check.Equal("WZ2", WizCard.Code(WizBots.Policy(dump, 1)), "bid zero: bin the second Wizard on the first Wizard's trick");
+        });
+
         run("Wizard: Medium and Hard clearly out-score Easy over many games", () =>
         {
             // Four-handed, one seat per level, many full games at the engine level without the Game wrapper.

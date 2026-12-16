@@ -208,32 +208,65 @@ public static class WizBots
     }
 
     /// <summary>
-    /// Medium's play, for one trick: aim at the seat's own bid. Needing tricks, win as cheaply as possible (and lead strong cards); not needing
-    /// them, lose as expensively as possible (dump Jesters and the high cards that can't win) and lead low.
+    /// Medium's play, for one trick. A Wizard is a trick in the bank: it wins whenever it is played (unless another Wizard is already in the
+    /// trick), so the question is never "should I win this trick with it?" but "do I have anything better to win this trick with?". So:
+    ///
+    ///  - Count the Wizards in hand against the tricks still needed. If they cover the bid, the rest of the hand plays to LOSE, and the Wizards are
+    ///    held back (they are played when nothing else is left, or when the bot has gone over its bid and a Wizard dumped on a trick already won
+    ///    by another Wizard costs nothing).
+    ///  - If the bid needs more than the Wizards, chase the rest of it with ordinary cards, winning as cheaply as possible, and spend a Wizard
+    ///    only when every remaining trick must be won, or when the lead has nothing strong to try with.
+    ///  - Not needing any more tricks: lose as expensively as possible (dump Jesters and the high cards that can't win) and lead low.
     /// </summary>
     public static int Policy(WizRound r, int seat)
     {
         var legal = r.Legal(seat);
         if (legal.Count == 1) return legal[0];
+        var wizards = r.Hands[seat].Count(WizCard.IsWizard);
         var need = r.Bids[seat] - r.Won[seat];
-        var want = need > 0;
+        var spare = need - wizards;                  // tricks still to find without the Wizards
+        var chasing = spare > 0;
+        var mustWinAll = need >= r.TricksLeft;
 
-        if (r.Trick.Count == 0) return want ? LeadStrong(r, legal, need >= r.TricksLeft) : LeadWeak(r, legal);
-
-        var winning = legal.Where(c => WinsNow(r, seat, c)).ToList();
-        if (want)
+        if (!chasing)
         {
-            if (winning.Count > 0) return winning.OrderBy(c => Power(r, c)).First();
-            return legal.OrderBy(c => Power(r, c)).First();                  // can't win it: throw the weakest (a Jester if there is one)
+            // Wizards cover the bid (or there is no bid left to make): hold them, and play to lose with the rest.
+            var pool = need > 0 ? legal.Where(c => !WizCard.IsWizard(c)).ToList() : legal;
+            if (pool.Count == 0) pool = legal;
+            return r.Trick.Count == 0 ? LeadWeak(r, pool) : AvoidTrick(r, seat, pool);
         }
-        var losing = legal.Except(winning).ToList();
+
+        var plain = legal.Where(c => !WizCard.IsWizard(c)).ToList();
+        if (plain.Count == 0) return legal[0];
+
+        if (r.Trick.Count == 0)
+        {
+            if (HasStrongLead(r, plain)) return LeadStrong(r, plain, mustWinAll);
+            if (mustWinAll && wizards > 0) return legal.First(WizCard.IsWizard);
+            return LeadStrong(r, plain, mustWinAll);
+        }
+
+        var winning = plain.Where(c => WinsNow(r, seat, c)).ToList();
+        if (winning.Count > 0) return winning.OrderBy(c => Power(r, c)).First();
+        if (mustWinAll && wizards > 0 && WinsNow(r, seat, legal.First(WizCard.IsWizard))) return legal.First(WizCard.IsWizard);
+        return plain.OrderBy(c => Power(r, c)).First();                       // can't win it cheaply: give it up with the weakest card
+    }
+
+    /// <summary>Plays to lose the trick: a Jester if there is one, otherwise the highest card that still loses; if every card wins, the cheapest.</summary>
+    private static int AvoidTrick(WizRound r, int seat, List<int> pool)
+    {
+        var winning = pool.Where(c => WinsNow(r, seat, c)).ToList();
+        var losing = pool.Except(winning).ToList();
         if (losing.Count > 0)
         {
             var jester = losing.FirstOrDefault(WizCard.IsJester, -1);
-            return jester >= 0 ? jester : losing.OrderByDescending(c => Power(r, c)).First();   // shed the highest card that still loses
+            return jester >= 0 ? jester : losing.OrderByDescending(c => Power(r, c)).First();
         }
-        return winning.OrderBy(c => Power(r, c)).First();                    // forced to win: do it as cheaply as possible
+        return winning.OrderBy(c => Power(r, c)).First();
     }
+
+    private static bool HasStrongLead(WizRound r, List<int> plain) =>
+        plain.Any(c => WizCard.IsNumber(c) && (WizCard.Suit(c) == r.Trump ? WizCard.Rank(c) >= 12 : WizCard.Rank(c) >= 13));
 
     private static int LeadWeak(WizRound r, List<int> legal)
     {
