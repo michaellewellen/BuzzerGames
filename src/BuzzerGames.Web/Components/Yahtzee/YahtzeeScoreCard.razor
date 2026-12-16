@@ -1,0 +1,47 @@
+@*
+    The score card: a row for each box and a column for each player, laid out like the paper one (upper section, the 35-point bonus at 63, the lower
+    section, extra-Yahtzee bonuses, and the totals). The player whose turn it is has the highlighted column.
+*@
+@{
+    var s = Snapshot;
+}
+
+<table class="yz-card @(Compact ? "compact" : "")">
+    <thead>
+        <tr>
+            <th class="yz-head"></th>
+            @foreach (var p in s.Players)
+            {
+                <th class="@(p.IsCurrent ? "now" : "") @(p.Id == MeId ? "me" : "")">@p.Name</th>
+            }
+        </tr>
+    </thead>
+    <tbody>
+        <tr class="yz-section"><td colspan="@(s.Players.Count + 1)">Upper section</td></tr>
+        @for (var c = 0; c < YzRules.UpperCount; c++) { @Row((YzCategory)c) }
+        <tr class="yz-sub"><td>Upper total</td>@foreach (var p in s.Players) { <td class="@(p.IsCurrent ? "now" : "")">@p.Upper</td> }</tr>
+        <tr class="yz-sub"><td>Bonus <small>(35 at 63)</small></td>@foreach (var p in s.Players) { <td class="@(p.IsCurrent ? "now" : "") @(p.Bonus > 0 ? "got" : "")">@(p.Bonus > 0 ? "35" : (p.Upper >= YzRules.UpperBonusAt ? "35" : $"{Math.Max(0, YzRules.UpperBonusAt - p.Upper)} to go"))</td> }</tr>
+        <tr class="yz-section"><td colspan="@(s.Players.Count + 1)">Lower section</td></tr>
+        @for (var c = YzRules.UpperCount; c < YzRules.Categories; c++) { @Row((YzCategory)c) }
+        <tr class="yz-sub"><td>Yahtzee bonus <small>(100 each)</small></td>@foreach (var p in s.Players) { <td class="@(p.IsCurrent ? "now" : "")">@(p.YahtzeeBonuses > 0 ? p.YahtzeeBonuses * YzRules.YahtzeeBonus : "")</td> }</tr>
+        <tr class="yz-total"><td>Total</td>@foreach (var p in s.Players) { <td class="@(p.IsCurrent ? "now" : "") @(s.Winners.Contains(p.Id) ? "win" : "")">@p.Total@(s.Winners.Contains(p.Id) ? " 🏆" : "")</td> }</tr>
+    </tbody>
+</table>
+
+@code {
+    [Parameter, EditorRequired] public YzSnapshot Snapshot { get; set; } = default!;
+    [Parameter] public Guid MeId { get; set; }
+    [Parameter] public bool Compact { get; set; }
+
+    private RenderFragment Row(YzCategory category) => __builder =>
+    {
+        <tr>
+            <td class="yz-name">@YzRules.Name(category)</td>
+            @foreach (var p in Snapshot.Players)
+            {
+                var value = p.Card[(int)category];
+                <td class="@(p.IsCurrent ? "now" : "") @(value is null ? "open" : "") @(value == 0 ? "zero" : "")">@(value?.ToString() ?? "")</td>
+            }
+        </tr>
+    };
+}

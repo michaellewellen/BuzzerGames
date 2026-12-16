@@ -76,6 +76,8 @@ builder.Services.AddNertz();
 // Wizard keeps nothing on disk either: just the running games.
 builder.Services.AddWizard();
 
+builder.Services.AddYahtzee();
+
 var app = builder.Build();
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);

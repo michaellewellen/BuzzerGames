@@ -499,45 +499,48 @@ static class WizardChecks
 
         run("Wizard: Medium and Hard clearly out-score Easy over many games", () =>
         {
-            // Four-handed, one seat per level, many full games at the engine level without the Game wrapper.
-            var rng = new Random(77);
-            var prev = (WizBots.HardSamples, WizBots.HardBudgetMs);
-            WizBots.HardSamples = 25; WizBots.HardBudgetMs = 10;
-            var levels = new[] { WizLevel.Easy, WizLevel.Easy, WizLevel.Medium, WizLevel.Hard };
-            var totals = new double[4];
-            for (var game = 0; game < 6; game++)
+            // Four-handed full games at the engine level, without the Game wrapper; returns each seat's total over all the games.
+            static double[] Sim(WizLevel[] levels, int games, int seed)
             {
-                var rounds = 15;
-                var dealer = game % 4;
-                for (var rn = 1; rn <= rounds; rn++)
+                var rng = new Random(seed);
+                var totals = new double[4];
+                for (var game = 0; game < games; game++)
                 {
-                    var deck = Enumerable.Range(0, 60).OrderBy(_ => rng.Next()).ToList();
-                    var r = new WizRound(4) { Leader = (dealer + rn) % 4, TricksLeft = rn };
-                    for (var i = 0; i < 4; i++) r.Hands[i].AddRange(deck.Skip(i * rn).Take(rn));
-                    var tc = 4 * rn < 60 ? deck[4 * rn] : -1;
-                    var seen = new bool[60];
-                    if (tc >= 0) { seen[tc] = true; r.Trump = WizCard.IsNumber(tc) ? WizCard.Suit(tc) : (WizCard.IsWizard(tc) ? rng.Next(4) : -1); }
-                    var bidder = (dealer + rn + 0) % 4;
-                    for (var k = 0; k < 4; k++)
+                    var dealer = game % 4;
+                    for (var rn = 1; rn <= 15; rn++)
                     {
-                        var seat = (dealer + rn + k) % 4;
-                        r.Bids[seat] = WizBots.Bid(levels[seat], Mask(r, seat), seat, seen, rng);
+                        var deck = Enumerable.Range(0, 60).OrderBy(_ => rng.Next()).ToList();
+                        var r = new WizRound(4) { Leader = (dealer + rn) % 4, TricksLeft = rn };
+                        for (var i = 0; i < 4; i++) r.Hands[i].AddRange(deck.Skip(i * rn).Take(rn));
+                        var tc = 4 * rn < 60 ? deck[4 * rn] : -1;
+                        var seen = new bool[60];
+                        if (tc >= 0) { seen[tc] = true; r.Trump = WizCard.IsNumber(tc) ? WizCard.Suit(tc) : (WizCard.IsWizard(tc) ? rng.Next(4) : -1); }
+                        for (var k = 0; k < 4; k++)
+                        {
+                            var seat = (dealer + rn + k) % 4;
+                            r.Bids[seat] = WizBots.Bid(levels[seat], Mask(r, seat), seat, seen, rng);
+                        }
+                        while (r.TricksLeft > 0)
+                        {
+                            var seat = r.ToPlay;
+                            var c = WizBots.Play(levels[seat], Mask(r, seat), seat, seen, rng);
+                            r.Play(seat, c); seen[c] = true;
+                            if (r.Trick.Count == 4) r.FinishTrick();
+                        }
+                        for (var i = 0; i < 4; i++) totals[i] += WizRound.Score(r.Bids[i], r.Won[i]);
                     }
-                    while (r.TricksLeft > 0)
-                    {
-                        var seat = r.ToPlay;
-                        var c = WizBots.Play(levels[seat], Mask(r, seat), seat, seen, rng);
-                        r.Play(seat, c); seen[c] = true;
-                        if (r.Trick.Count == 4) r.FinishTrick();
-                    }
-                    for (var i = 0; i < 4; i++) totals[i] += WizRound.Score(r.Bids[i], r.Won[i]);
                 }
+                return totals;
             }
+            var prev = (WizBots.HardSamples, WizBots.HardBudgetMs);
+            var mid = Sim([WizLevel.Easy, WizLevel.Easy, WizLevel.Medium, WizLevel.Medium], 40, 77);
+            Console.WriteLine($"    easy {(mid[0] + mid[1]) / 2:F0} vs medium {(mid[2] + mid[3]) / 2:F0} (40 games)");
+            Check.True(mid[2] + mid[3] > mid[0] + mid[1], "Medium beats Easy");
+            WizBots.HardSamples = 25; WizBots.HardBudgetMs = 10;
+            var hard = Sim([WizLevel.Easy, WizLevel.Easy, WizLevel.Hard, WizLevel.Hard], 6, 78);
             (WizBots.HardSamples, WizBots.HardBudgetMs) = prev;
-            var easy = (totals[0] + totals[1]) / 2;
-            Console.WriteLine($"    average totals: easy {easy:F0}, medium {totals[2]:F0}, hard {totals[3]:F0}");
-            Check.True(totals[2] > easy, "Medium beats Easy");
-            Check.True(totals[3] > easy, "Hard beats Easy");
+            Console.WriteLine($"    easy {(hard[0] + hard[1]) / 2:F0} vs hard {(hard[2] + hard[3]) / 2:F0} (6 games)");
+            Check.True(hard[2] + hard[3] > hard[0] + hard[1], "Hard beats Easy");
         });
     }
 

@@ -1,0 +1,58 @@
+@inject IJSRuntime JS
+
+@* The big screen (optional): the dice tumbling onto the table, and every player's score card. It joins nobody and holds nobody's secrets. *@
+@{
+    var s = Snapshot;
+    var current = s.Current is { } c ? s.Player(c) : null;
+}
+
+<main class="tv yz-tv">
+    @switch (s.Phase)
+    {
+        case YzPhase.Lobby:
+            <div class="yz-tv-lobby">
+                <h1 class="yz-title">YAHTZEE</h1>
+                <div id="qr-@s.Code" class="qr yz-qr"></div>
+                <p class="yz-join">Scan to join · room <b>@s.Code</b></p>
+                <p class="muted">@_joinUrl</p>
+                <ul class="yz-tv-roster">@foreach (var p in s.Players) { <li @key="p.Id">@p.Name</li> }</ul>
+                @if (s.Players.Count == 0) { <p class="muted">Waiting for players to scan in.</p> }
+            </div>
+            break;
+        case YzPhase.GameOver:
+            <div class="yz-tv-over">
+                <h1>🏆 @string.Join(" & ", s.Winners.Select(w => s.Player(w)?.Name ?? "?")) @(s.Winners.Count == 1 ? "wins" : "win")!</h1>
+                <YahtzeeScoreCard Snapshot="s" />
+            </div>
+            break;
+        default:
+            <div class="yz-tv-play">
+                <div class="yz-tv-table">
+                    <div class="yz-tv-head">
+                        @if (current is not null) { <span><b>@current.Name</b> · roll @Math.Max(1, s.RollsUsed) of 3</span> }
+                        <span class="muted">Round @Math.Min(s.Round, YzSnapshot.Rounds) of @YzSnapshot.Rounds</span>
+                    </div>
+                    <YahtzeeDiceStage Snapshot="s" Big="true" Sound="true" />
+                    @if (s.RollsUsed == 0 && current is not null) { <p class="yz-tv-wait">@current.Name, shake your phone and throw!</p> }
+                </div>
+                <aside class="yz-tv-side"><YahtzeeScoreCard Snapshot="s" Compact="true" /></aside>
+            </div>
+            break;
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public YzSnapshot Snapshot { get; set; } = default!;
+
+    private string _joinUrl = "";
+    private bool _qrDrawn;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Snapshot.Phase != YzPhase.Lobby) { _qrDrawn = false; return; }
+        if (_qrDrawn) return;
+        _qrDrawn = true;
+        _joinUrl = await JS.InvokeAsync<string>("bg.renderQr", $"qr-{Snapshot.Code}", $"/yahtzee/{Snapshot.Code}");
+        StateHasChanged();
+    }
+}

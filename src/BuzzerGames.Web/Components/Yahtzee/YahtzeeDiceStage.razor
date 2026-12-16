@@ -1,0 +1,54 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* The dice tray. The dice inside are built and animated by wwwroot/js/yahtzee.js; Blazor only tells it what the server rolled. *@
+<div id="@_id" class="yz-stage @(Big ? "big" : "")"></div>
+
+@code {
+    private static int _next;
+    private readonly string _id = $"yz-stage-{Interlocked.Increment(ref _next)}";
+    private DotNetObjectReference<YahtzeeDiceStage>? _self;
+
+    [Parameter, EditorRequired] public YzSnapshot Snapshot { get; set; } = default!;
+
+    /// <summary>Whether tapping a die holds it (only on the phone of the player whose turn it is).</summary>
+    [Parameter] public bool CanHold { get; set; }
+
+    /// <summary>Plays the click of dice bouncing (the big screen, and the phone that threw).</summary>
+    [Parameter] public bool Sound { get; set; } = true;
+
+    [Parameter] public bool Big { get; set; }
+
+    /// <summary>Called with the die's number (0 to 4) when it is tapped.</summary>
+    [Parameter] public EventCallback<int> OnToggle { get; set; }
+
+    [JSInvokable]
+    public Task ToggleHold(int die) => OnToggle.InvokeAsync(die);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        _self ??= DotNetObjectReference.Create(this);
+        var s = Snapshot;
+        try
+        {
+            await JS.InvokeVoidAsync("yz.sync", _id, _self, new
+            {
+                dice = s.Dice,
+                held = s.Held,
+                rolled = s.Rolled,
+                seq = s.RollSeq,
+                turnSeq = s.TurnSeq,
+                canHold = CanHold,
+                sound = Sound
+            });
+        }
+        catch (JSException) { }
+        catch (InvalidOperationException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("yz.drop", _id); } catch { }
+        _self?.Dispose();
+    }
+}

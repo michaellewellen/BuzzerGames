@@ -1,0 +1,198 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@*
+    A player's phone. On your turn: shake the phone (it rattles), then flick it forward as if throwing it, and the dice appear on the TV and here.
+    Tap dice to keep them, throw again (up to three throws), then tap the box to write your score in. Where shaking isn't available,
+    hold the cup and swipe up, or just tap "Roll".
+*@
+@{
+    var s = Snapshot;
+    var h = Hand;
+    var mine = s.Player(PlayerId);
+    var current = s.Current is { } c ? s.Player(c) : null;
+}
+
+<main class="yz-phone">
+    <header class="yz-bar">
+        <b class="yz-bar-name">@h.Name</b>
+        @if (s.Phase != YzPhase.Lobby)
+        {
+            <span class="yz-bar-stat">Round <b>@Math.Min(s.Round, YzSnapshot.Rounds)</b>/@YzSnapshot.Rounds</span>
+            <span class="yz-bar-stat">Total <b>@(mine?.Total ?? 0)</b></span>
+        }
+        else { <span class="yz-bar-stat">Room <b>@s.Code</b></span> }
+    </header>
+
+    @if (s.Phase == YzPhase.Lobby)
+    {
+        <section class="card center yz-lobby">
+            <h2>You're in!</h2>
+            <p class="muted">Room <b>@s.Code</b>. Others join from the Yahtzee page with this code. The TV is optional: the dice show on your phone too.</p>
+            <ul class="yz-roster">
+                @foreach (var p in s.Players) { <li @key="p.Id">@p.Name@if (p.Id == PlayerId) { <span class="muted"> (you)</span> }</li> }
+            </ul>
+            <button class="btn btn-start btn-wide" @onclick="StartGame">Start the game</button>
+            <p class="muted">Thirteen rounds. The player who joined first goes first.</p>
+            @if (_message is not null) { <p class="error">@_message</p> }
+        </section>
+    }
+    else if (s.Phase == YzPhase.GameOver)
+    {
+        <section class="card center">
+            <h2>🏆 @string.Join(" & ", s.Winners.Select(w => s.Player(w)?.Name ?? "?")) @(s.Winners.Count == 1 ? "wins" : "win")!</h2>
+            <YahtzeeScoreCard Snapshot="s" MeId="PlayerId" Compact="true" />
+            <button class="btn btn-start btn-wide" @onclick="PlayAgain">Play again</button>
+            <button class="btn btn-quiet btn-wide" @onclick="BackToLobby">Back to the lobby</button>
+        </section>
+    }
+    else
+    {
+        <YahtzeeDiceStage Snapshot="s" CanHold="h.CanHold" Sound="true" OnToggle="Toggle" />
+
+        <section class="yz-prompt">
+            @if (h.MyTurn)
+            {
+                @if (s.RollsUsed == 0) { <p><b>Your turn.</b> Shake the phone, then flick it forward to throw.</p> }
+                else if (h.CanRoll) { <p><b>@h.RollsLeft roll@(h.RollsLeft == 1 ? "" : "s") left.</b> Tap dice to keep them, throw again, or pick a box.</p> }
+                else { <p><b>That's your last roll.</b> Pick a box for your score.</p> }
+            }
+            else if (current is not null) { <p><b>@current.Name</b> is @(s.RollsUsed == 0 ? "about to throw" : $"on roll {s.RollsUsed} of 3")…</p> }
+            @if (_message is not null) { <p class="error">@_message</p> }
+        </section>
+
+        @if (h.CanRoll)
+        {
+            <div class="yz-cuebox">
+                <div class="yz-cup" @key="@("cup")" aria-label="Dice cup: hold and swipe up to throw">
+                    <svg viewBox="0 0 120 140" class="yz-cupsvg" aria-hidden="true">
+                        <defs><linearGradient id="yzcup" x1="0" x2="1"><stop offset="0" stop-color="#8f1c14" /><stop offset=".45" stop-color="#e0392b" /><stop offset="1" stop-color="#8f1c14" /></linearGradient></defs>
+                        <path d="M18 24 L102 24 L90 128 Q60 138 30 128 Z" fill="url(#yzcup)" stroke="#4a0d08" stroke-width="3" />
+                        <ellipse cx="60" cy="24" rx="42" ry="10" fill="#2a0805" stroke="#4a0d08" stroke-width="3" />
+                        <rect x="26" y="62" width="68" height="26" rx="4" fill="#fff6dc" stroke="#4a0d08" stroke-width="2" />
+                        <text x="60" y="81" text-anchor="middle" font-family="Poppins, sans-serif" font-weight="800" font-size="15" fill="#b3261e" letter-spacing="1">YAHTZEE</text>
+                    </svg>
+                </div>
+                <p class="muted yz-cuehelp">
+                    @if (_motion == "needs-permission") { <button class="btn btn-quiet" @onclick="EnableMotion">Turn on shake to roll</button> }
+                    else if (_motion == "denied") { <span>Shaking is switched off for this page. Hold the cup and swipe up to throw.</span> }
+                    else if (_motion == "unsupported") { <span>Hold the cup (it rattles) and swipe up to throw.</span> }
+                    else { <span>Shake it, then flick the phone forward. Or hold the cup and swipe up.</span> }
+                </p>
+                <button class="btn btn-quiet yz-rollbtn" @onclick="Throw">Just roll</button>
+            </div>
+        }
+
+        @if (h.CanScore && !_settling)
+        {
+            <section class="yz-pick">
+                <h3>@(h.IsJoker ? "Joker! A second Yahtzee: " : "")Choose a box</h3>
+                @if (h.IsJoker) { <p class="muted">The Joker rule: the highlighted boxes are the ones you may use. Extra Yahtzees pay 100 bonus if your Yahtzee box has 50.</p> }
+                <div class="yz-boxes">
+                    @for (var i = 0; i < YzRules.Categories; i++)
+                    {
+                        var cat = (YzCategory)i;
+                        var filled = mine?.Card[i] is not null;
+                        var legal = h.Legal.Contains(cat);
+                        var pts = h.Potential[i];
+                        <button @key="i" class="yz-box @(filled ? "filled" : "") @(legal ? "" : "locked") @(_chosen == cat ? "chosen" : "") @(!filled && legal && pts == 0 ? "zero" : "")" disabled="@(filled || !legal)" @onclick="() => Choose(cat)">
+                            <span class="yz-box-name">@YzRules.Name(cat)</span>
+                            <span class="yz-box-pts">@(filled ? mine!.Card[i]!.Value.ToString() : (legal ? pts.ToString() : "–"))</span>
+                        </button>
+                    }
+                </div>
+                @if (_chosen is { } ch)
+                {
+                    <button class="btn btn-start btn-wide" @onclick="Confirm">Score @h.Potential[(int)ch] in @YzRules.Name(ch)</button>
+                }
+            </section>
+        }
+
+        <button class="btn btn-quiet yz-scorebtn" @onclick="() => _showCards = !_showCards">@(_showCards ? "Hide the score cards" : "Show the score cards")</button>
+        @if (_showCards)
+        {
+            <section class="card center"><YahtzeeScoreCard Snapshot="s" MeId="PlayerId" Compact="true" /></section>
+        }
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public YahtzeeGame Game { get; set; } = default!;
+    [Parameter, EditorRequired] public YzSnapshot Snapshot { get; set; } = default!;
+    [Parameter, EditorRequired] public YzHand Hand { get; set; } = default!;
+    [Parameter, EditorRequired] public Guid Token { get; set; }
+    [Parameter, EditorRequired] public Guid PlayerId { get; set; }
+
+    private DotNetObjectReference<YahtzeePlayerView>? _self;
+    private string _motion = "ready";
+    private string? _message;
+    private YzCategory? _chosen;
+    private bool _showCards;
+    private bool _settling;
+    private int _lastSeq = -1;
+    private int _lastTurn = -1;
+
+    protected override void OnParametersSet()
+    {
+        if (Snapshot.TurnSeq != _lastTurn) { _lastTurn = Snapshot.TurnSeq; _chosen = null; _settling = false; }
+        if (_lastSeq >= 0 && Snapshot.RollSeq != _lastSeq && Snapshot.RollsUsed > 0)
+        {
+            // keep the numbers off the score list until the dice have stopped bouncing
+            _settling = true;
+            _ = Settle();
+        }
+        _lastSeq = Snapshot.RollSeq;
+        if (Hand.CanScore == false) _chosen = null;
+    }
+
+    private async Task Settle()
+    {
+        await Task.Delay(2300);
+        _settling = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        _self ??= DotNetObjectReference.Create(this);
+        try
+        {
+            if (firstRender) _motion = await JS.InvokeAsync<string>("yz.motionState");
+            await JS.InvokeVoidAsync("yz.arm", _self, Hand.CanRoll);
+            if (Hand.CanRoll) await JS.InvokeVoidAsync("yz.cup", _self);
+        }
+        catch (JSException) { }
+        catch (InvalidOperationException) { }
+        if (firstRender) StateHasChanged();
+    }
+
+    [JSInvokable]
+    public async Task Thrown()
+    {
+        await InvokeAsync(() => { if (Hand.CanRoll) Throw(); StateHasChanged(); });
+    }
+
+    private async Task EnableMotion()
+    {
+        _motion = await JS.InvokeAsync<string>("yz.enableMotion");
+    }
+
+    private void Throw() => Report(Game.Roll(Token));
+    private void Toggle(int die) => Report(Game.SetHold(Token, die, !Snapshot.Held[die]));
+    private void Choose(YzCategory c) => _chosen = _chosen == c ? null : c;
+    private void Confirm()
+    {
+        if (_chosen is { } c) { _chosen = null; Report(Game.ScoreIn(Token, c)); }
+    }
+    private void StartGame() => Report(Game.Start(Token));
+    private void PlayAgain() => Report(Game.PlayAgain(Token));
+    private void BackToLobby() => Report(Game.BackToLobby(Token));
+
+    private void Report(BuzzerGames.Core.Jeopardy.Result result) => _message = result.Ok ? null : result.Error;
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("yz.arm", null, false); } catch { }
+        _self?.Dispose();
+    }
+}

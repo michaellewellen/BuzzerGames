@@ -602,6 +602,7 @@ OnePercentChecks.Run(Run);
 PictionaryChecks.Run(Run);
 NertzChecks.Run(Run);
 WizardChecks.Run(Run);
+YahtzeeChecks.Run(Run);
 
 Console.WriteLine();
 Console.WriteLine($"{passed} passed, {failed} failed");
