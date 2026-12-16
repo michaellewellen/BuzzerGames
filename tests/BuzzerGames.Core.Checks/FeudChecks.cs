@@ -86,6 +86,7 @@ sealed class FeudTable
             if (picks[q] != PassPick) Check.Ok(Game.FastMatch(Emcee, picks[q]));
         }
         Check.Ok(Game.FastContinue(Emcee));
+        if (S.Phase == FeudPhase.FastAudience) Check.Ok(Game.FastAudienceDone(Emcee));
     }
 
     public const int PassPick = -9;
@@ -542,7 +543,14 @@ static class FeudChecks
             Check.Equal(50, t.S.Fast!.TotalShown, "20 + 30");
             Check.Fails(t.Game.RevealNext(t.Emcee), "nothing left to reveal for this player");
             Check.Ok(t.Game.FastContinue(t.Emcee));
-            Check.Equal(FeudPhase.FastReady, t.S.Phase, "now player two comes in");
+            Check.Equal(FeudPhase.FastAudience, t.S.Phase, "player two is in, back to the screen, and the audience sees player one's answers");
+            Check.True(t.S.Fast!.Entries[0].All(e => e.ShowText && e.ShowPoints), "all five of player one's answers are up again");
+            Check.True(t.S.Fast!.Entries[1].All(e => !e.ShowText && !e.ShowPoints), "and none of player two's");
+            Check.Equal(50, t.S.Fast!.TotalShown, "the score is the same");
+            Check.Fails(t.Game.FastContinue(t.Emcee), "only the audience step is open");
+            Check.Fails(t.Game.StartFastTurn(t.Emcee), "player two isn't up yet");
+            Check.Ok(t.Game.FastAudienceDone(t.Emcee));
+            Check.Equal(FeudPhase.FastReady, t.S.Phase, "now player two turns around");
             Check.Equal(1, t.S.Fast!.Player, "player two");
             Check.Equal(50, t.S.Fast!.TotalShown, "player one's score stays on the board");
             Check.True(t.S.Fast!.Entries[0].All(e => !e.ShowText && !e.ShowPoints), "but their answers are covered up again so player two can't read them");
@@ -715,7 +723,7 @@ static class FeudChecks
                         case 11: t.Game.FastMatch(token, rng.Next(-2, 9)); t.Game.RevealRemaining(token); break;
                         case 12: t.Game.FastType(token, rng.Next(3) == 0 ? "" : "q13 answer " + rng.Next(1, 8)); break;
                         case 13: t.Game.FastPass(token); t.Game.EndFastTurn(token); break;
-                        case 14: t.Game.RevealNext(token); t.Game.FastContinue(token); break;
+                        case 14: t.Game.RevealNext(token); t.Game.FastContinue(token); if (rng.Next(2) == 0) t.Game.FastAudienceDone(token); break;
                         default: t.Game.Undo(token); break;
                     }
                     var s = t.S;

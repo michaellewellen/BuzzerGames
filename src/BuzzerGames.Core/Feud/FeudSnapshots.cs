@@ -14,6 +14,7 @@ public enum FeudPhase
     FastReady,     // the player is at the mic; the emcee reads question one and starts
     FastPlay,      // five questions, no clock: the emcee types what the player says
     FastReveal,    // the player is done; the emcee reveals what they said and taps the survey answer each one matches, one at a time
+    FastAudience,  // the first player is done and the second is in with their back to the screen: the first player's answers go up again for the studio audience
     FastOver       // the total is on the board and so is the verdict
 }
 
