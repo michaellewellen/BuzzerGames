@@ -2623,8 +2623,11 @@ html:has(.tb-phone), html:has(.tb-tv) { background: #2b1250; }
 .tb-turnline { display: flex; justify-content: space-between; align-items: center; max-width: 22rem; margin: 0 auto; }
 .tb-clock { font-size: 2rem; font-weight: 900; font-variant-numeric: tabular-nums; }
 .tb-clock.low { color: #ff8a8a; }
-.tb-buzzer { display: block; width: 9rem; height: 9rem; margin: .8rem auto; border-radius: 50%; background: var(--tb-pink); color: #fff; font-size: 1.8rem; font-weight: 900; box-shadow: 0 .5rem 0 #8d1547, 0 .9rem 1.4rem rgba(0, 0, 0, .4); touch-action: manipulation; }
-.tb-buzzer:active { transform: translateY(.35rem); box-shadow: 0 .15rem 0 #8d1547; }
+/* The buzzer: a teal holder, square at the top and round underneath, with a big pink button set into it. The whole thing is the button. */
+.tb-buzzer { display: flex; flex-direction: column; align-items: center; gap: .4rem; width: 11rem; margin: .6rem auto; padding: .5rem 0 .9rem; border: 0; border-radius: 1rem 1rem 5.5rem 5.5rem; background: linear-gradient(160deg, #1f97ab, #126a7c); box-shadow: inset 0 .15rem .2rem rgba(255, 255, 255, .35), 0 .7rem 1.4rem rgba(0, 0, 0, .45); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-tap-highlight-color: transparent; }
+.tb-buzzer-name { font-size: 1.8rem; font-weight: 800; letter-spacing: .14em; line-height: 1; color: #2bb0c2; text-shadow: 0 -.06em 0 rgba(255, 255, 255, .45), 0 .08em .06em rgba(0, 0, 0, .55); }
+.tb-buzzer-dome { width: 8rem; height: 8rem; border-radius: 50%; background: radial-gradient(circle at 38% 30%, #f46aa6, #e0307a 55%, #c41f66); border: .3rem solid #0e5766; box-shadow: 0 .45rem 0 #8d1547, inset 0 .2rem .4rem rgba(255, 255, 255, .35); transition: transform .05s, box-shadow .05s; }
+.tb-buzzer:active .tb-buzzer-dome { transform: translateY(.35rem); box-shadow: 0 .1rem 0 #8d1547, inset 0 .3rem .7rem rgba(0, 0, 0, .3); }
 .tb-correct, .tb-pass { max-width: 22rem; margin-left: auto; margin-right: auto; padding: 1.2rem; font-size: 1.4rem; }
 .tb-listen { margin: 1rem auto; }
 .tb-ear { font-size: 4rem; margin: 0; }

@@ -44,14 +44,14 @@ static class TabooWebChecks
 
             var word = game.CardFor(giver)!.Word;
             Need(Phone(giver).Contains(">" + word + "<") && Phone(giver).Contains("Pass (free)"), "giver: card and pass");
-            Need(Phone(judges[1]).Contains(">" + word + "<") && Phone(judges[1]).Contains("BUZZ") && Phone(judges[1]).Contains("Correct!"), "judges: card, buzzer, correct");
+            Need(Phone(judges[1]).Contains(">" + word + "<") && Phone(judges[1]).Contains("tb-buzzer") && Phone(judges[1]).Contains("Correct!"), "judges: card, buzzer, correct");
             Need(!Phone(mate).Contains(word) && Phone(mate).Contains("Listen and guess") && !Phone(mate).Contains("<button"), "teammate: no card, no buttons");
             Need(!Tv().Contains(">" + word + "<"), "the TV never shows the card in play");
 
             game.Buzz(judges[0], game.Snapshot().CardNumber);
             Need(Phone(judges[0]).Contains("No violation"), "ruling buttons");
             Need(!Phone(giver).Contains("No violation"), "not for the giver");
-            Need(Tv().Contains("BUZZ!") && !Tv().Contains(">" + word + "<"), "TV shows the buzz, not the card");
+            Need(Tv().Contains("TABOO!") && !Tv().Contains(">" + word + "<"), "TV shows the buzz, not the card");
         });
     }
 }

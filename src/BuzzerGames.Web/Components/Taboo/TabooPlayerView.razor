@@ -126,7 +126,7 @@
 
                         @if (s.Phase == TabooPhase.Buzzed)
                         {
-                            <p class="big-message">BUZZ!</p>
+                            <p class="big-message">TABOO!</p>
                             @if (amJudge)
                             {
                                 if (me.Id != s.BuzzerId) { <p class="hint">@s.Player(s.BuzzerId)?.Name buzzed and decides. (Anyone on your team can, if their phone has dozed off.)</p> }
@@ -147,7 +147,10 @@
                         else if (amJudge)
                         {
                             var number = s.CardNumber;
-                            <button @key="@($"buzz{number}")" class="btn tb-buzzer" @onclick="() => Act(Game.Buzz(Token, number))">BUZZ</button>
+                            <button @key="@($"buzz{number}")" class="tb-buzzer" aria-label="Buzz: they said a taboo word" onpointerdown="navigator.vibrate && navigator.vibrate(200)" @onclick="() => Act(Game.Buzz(Token, number))">
+                                <span class="tb-buzzer-name">TABOO</span>
+                                <span class="tb-buzzer-dome"></span>
+                            </button>
                             <button @key="@($"ok{number}")" class="btn btn-yes btn-wide tb-correct" @onclick="() => Act(Game.Correct(Token, number))">Correct!</button>
                         }
                         else
