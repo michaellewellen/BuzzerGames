@@ -1,0 +1,50 @@
+@*
+    The table, seen from one seat: whoever is looking is at the bottom and the others sit round the edge in the order they play (the next player
+    is to your left). The card each seat has played lies in front of it. In the corner: which way cards were passed this hand, and whether hearts have been broken.
+*@
+@{
+    var s = Snapshot;
+    var n = s.Seats.Count;
+    var me = MeId == Guid.Empty ? 0 : Math.Max(0, s.Seats.ToList().FindIndex(x => x.Id == MeId));
+    var wpos = s.TrickWinner is { } wid ? (s.Seats.ToList().FindIndex(x => x.Id == wid) - me + n) % n : -1;
+    var (wx, wy) = wpos >= 0 ? WizardUi.Place(wpos, n, 40) : (50.0, 50.0);
+}
+
+<div class="wz-table wz-n4 hs-table @(Big ? "big" : "")">
+    <svg class="wz-felt" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect x="4" y="4" width="92" height="92" rx="16" /></svg>
+
+    <div class="wz-trump hs-note">
+        <div class="wz-trumpname">@HeartsUi.Short(s.Direction)</div>
+        <div class="wz-trumpname @(s.HeartsBroken ? "red" : "")">@(s.HeartsBroken ? "♥ broken" : "♥ not broken")</div>
+    </div>
+
+    @for (var i = 0; i < n; i++)
+    {
+        var seat = s.Seats[i];
+        var pos = (i - me + n) % n;
+        var (bx, by) = WizardUi.Place(pos, n, 40);
+        var (cx, cy) = WizardUi.Place(pos, n, 22);
+        var play = s.Trick.FirstOrDefault(p => p.SeatId == seat.Id);
+        var won = s.TrickWinner == seat.Id;
+        <div @key="seat.Id" class="wz-seat @(seat.IsActor ? "acting" : "") @(won ? "took" : "") @(seat.Id == MeId ? "me" : "") @(seat.IsBot ? "bot" : "")" style="left:@(WizardUi.F(bx))%;top:@(WizardUi.F(by))%">
+            <div class="wz-name">@if (seat.IsBot) { <span class="wz-botmark" title="@seat.Level bot">🤖</span> }@seat.Name@if (seat.Ready) { <span class="hs-ready" title="Has chosen cards to pass">✓</span> }</div>
+            <div class="wz-tally">
+                @if (s.Phase is HsPhase.Playing or HsPhase.MoonChoice) { <span class="wz-bid @(seat.HandPoints > 0 ? "over" : "")" title="Points taken this hand">♥ @seat.HandPoints</span> }
+                <span class="wz-score" title="Score">@seat.Score</span>
+            </div>
+        </div>
+        @if (play is not null)
+        {
+            <img @key="@($"p{seat.Id}")" class="wz-play @(won ? "winner" : "") @(s.TrickWinner is not null ? "sweep" : "")" style="left:@(WizardUi.F(cx))%;top:@(WizardUi.F(cy))%" src="@WizardUi.Image(play.Card)" alt="@WizCard.Name(play.Card) played by @seat.Name" />
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public HsSnapshot Snapshot { get; set; } = default!;
+
+    /// <summary>Whose seat is shown at the bottom (empty on the TV, where the first seat is).</summary>
+    [Parameter] public Guid MeId { get; set; }
+
+    [Parameter] public bool Big { get; set; }
+}

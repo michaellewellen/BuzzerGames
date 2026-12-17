@@ -1,0 +1,70 @@
+@inject IJSRuntime JS
+
+@* The big screen (optional): the table and the scores. It joins nobody and shows nobody's hand. *@
+@{
+    var s = Snapshot;
+    var shooter = s.MoonShooter is { } m ? s.Seat(m) : null;
+}
+
+<main class="tv wz-tv">
+    @switch (s.Phase)
+    {
+        case HsPhase.Lobby:
+            <div class="wz-tv-lobby">
+                <h1 class="wz-title hs-title">HEARTS</h1>
+                <div id="qr-@s.Code" class="qr wz-qr"></div>
+                <p class="wz-join">Scan to join · room <b>@s.Code</b></p>
+                <p class="muted">@_joinUrl</p>
+                <ul class="wz-tv-roster">
+                    @foreach (var p in s.Seats) { <li @key="p.Id">@p.Name</li> }
+                </ul>
+                @if (s.Seats.Count == 0) { <p class="muted">Waiting for players to scan in.</p> }
+                else { <p class="wz-wait">Four seats · computers fill the rest: @HeartsUi.BotNames[(int)s.BotSetting]</p> }
+            </div>
+            break;
+
+        case HsPhase.HandOver:
+        case HsPhase.GameOver:
+            <div class="wz-tv-results">
+                @if (s.Phase == HsPhase.GameOver)
+                {
+                    <h1>🏆 @string.Join(" & ", s.Winners.Select(w => s.Seat(w)?.Name ?? "?")) @(s.Winners.Count == 1 ? "wins" : "win")!</h1>
+                }
+                else
+                {
+                    <h1>Hand @s.HandNo is done</h1>
+                }
+                <HeartsScoreSheet Snapshot="s" />
+            </div>
+            break;
+
+        default:
+            <div class="wz-tv-play">
+                <div class="wz-tv-board">
+                    <div class="wz-tv-head">
+                        Hand <b>@s.HandNo</b> · @HsPass.Text(s.Direction)
+                        @if (s.Phase == HsPhase.MoonChoice && shooter is not null) { <b> · 🌙 @shooter.Name shot the moon!</b> }
+                    </div>
+                    <HeartsTableView Snapshot="s" Big="true" />
+                </div>
+                <aside class="wz-tv-side"><HeartsScoreSheet Snapshot="s" Compact="true" /></aside>
+            </div>
+            break;
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public HsSnapshot Snapshot { get; set; } = default!;
+
+    private string _joinUrl = "";
+    private bool _qrDrawn;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Snapshot.Phase != HsPhase.Lobby) { _qrDrawn = false; return; }
+        if (_qrDrawn) return;
+        _qrDrawn = true;
+        _joinUrl = await JS.InvokeAsync<string>("bg.renderQr", $"qr-{Snapshot.Code}", $"/hearts/{Snapshot.Code}");
+        StateHasChanged();
+    }
+}

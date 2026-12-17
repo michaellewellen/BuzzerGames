@@ -1,0 +1,44 @@
+@page "/hearts"
+@inject HeartsRoomManager Rooms
+@inject NavigationManager Navigation
+
+<PageTitle>Hearts</PageTitle>
+
+<main class="card center jeopardy-home">
+    <h1>Hearts</h1>
+    <p class="muted">Pass three cards, then stay out of the points: every heart is 1 and the Queen of Spades is 13. Take them all and you shoot the moon. Four seats; computer players (Easy, Medium, Hard or Random) fill the empty ones, so two of you on the couch is plenty. Play it on your phones; the TV is optional.</p>
+
+    <button class="btn btn-start" @onclick="CreateOnPhone">Create a game on this phone (I'll play)</button>
+    <button class="btn btn-quiet" @onclick="CreateForTv">Create a game for the TV</button>
+
+    <hr />
+
+    <h2>Have a room code?</h2>
+    <div class="button-row">
+        <input class="text-input code-input" placeholder="ABCD" maxlength="4" @bind="_code" @bind:event="oninput" @onkeydown="OnKeyDown" />
+        <button class="btn" @onclick="JoinGame">Go</button>
+    </div>
+    @if (_error is not null) { <p class="error">@_error</p> }
+
+    <a class="back-link" href="/board-games">All board games</a>
+</main>
+
+@code {
+    private string _code = "";
+    private string? _error;
+
+    private void CreateOnPhone() => Navigation.NavigateTo($"/hearts/{Rooms.Create().Code}");
+    private void CreateForTv() => Navigation.NavigateTo($"/hearts/{Rooms.Create().Code}/board");
+
+    private void JoinGame()
+    {
+        var game = Rooms.Find(_code);
+        if (game is null) { _error = "We couldn't find a game with that code."; return; }
+        Navigation.NavigateTo($"/hearts/{game.Code}");
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") JoinGame();
+    }
+}

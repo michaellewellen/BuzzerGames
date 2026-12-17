@@ -2,6 +2,7 @@
 @inject YahtzeeRoomManager Yahtzee
 @inject QwixxRoomManager Qwixx
 @inject WizardRoomManager Wizard
+@inject HeartsRoomManager Hearts
 @inject NavigationManager Navigation
 
 <PageTitle>Couch Games · BuzzerGames</PageTitle>
@@ -17,6 +18,9 @@
         </button>
         <button class="couch-game" @onclick="PlayQwixx">
             <img src="/images/games/qwixx.png" alt="" /><span><b>Qwixx</b><small>Solo or with your wife; computer players fill in.</small></span>
+        </button>
+        <button class="couch-game" @onclick="PlayHearts">
+            <img src="/images/games/hearts.png" alt="" /><span><b>Hearts</b><small>Two on the couch is plenty; computer players fill the other seats.</small></span>
         </button>
         <button class="couch-game" @onclick="PlayWizard">
             <img src="/images/games/wizard.png" alt="" /><span><b>Wizard</b><small>Three to six seats; computer players fill the empty ones.</small></span>
@@ -42,13 +46,16 @@
     private void PlayQwixx() => Navigation.NavigateTo("/qwixx/" + Qwixx.Create().Code);
     private void PlayWizard() => Navigation.NavigateTo("/wizard/" + Wizard.Create().Code);
 
+    private void PlayHearts() => Navigation.NavigateTo("/hearts/" + Hearts.Create().Code);
+
     private void Join()
     {
         var code = _code.Trim();
         string? path =
             Yahtzee.Find(code) is { } y ? $"/yahtzee/{y.Code}" :
             Qwixx.Find(code) is { } q ? $"/qwixx/{q.Code}" :
-            Wizard.Find(code) is { } w ? $"/wizard/{w.Code}" : null;
+            Wizard.Find(code) is { } w ? $"/wizard/{w.Code}" :
+            Hearts.Find(code) is { } h ? $"/hearts/{h.Code}" : null;
         if (path is null) { _error = "We couldn't find a game with that code."; return; }
         Navigation.NavigateTo(path);
     }

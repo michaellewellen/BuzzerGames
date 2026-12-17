@@ -1,0 +1,192 @@
+@*
+    A player's phone. The whole game can be played here: the table (with you at the bottom) shows who has played what, and your hand lies underneath.
+    Passing: tap three cards, then the button. Playing: tap a card to lift it, then tap it again.
+*@
+@{
+    var s = Snapshot;
+    var h = Hand;
+    var mine = s.Seat(PlayerId);
+    var actor = s.Actor is { } a ? s.Seat(a) : null;
+    var shooter = s.MoonShooter is { } m ? s.Seat(m) : null;
+    var waiting = s.Seats.Where(x => !x.Ready && x.Id != PlayerId && !x.IsBot).Select(x => x.Name).ToList();
+}
+
+<main class="wz-phone">
+    <header class="wz-bar">
+        <b class="wz-bar-name">@h.Name</b>
+        @if (s.Phase != HsPhase.Lobby)
+        {
+            <span class="wz-bar-stat">Hand <b>@s.HandNo</b></span>
+            <span class="wz-bar-stat">Score <b>@(mine?.Score ?? 0)</b></span>
+        }
+        else { <span class="wz-bar-stat">Room <b>@s.Code</b></span> }
+    </header>
+
+    @switch (s.Phase)
+    {
+        case HsPhase.Lobby:
+            <section class="card center wz-lobby">
+                <h2>You're in!</h2>
+                <p class="muted">Room <b>@s.Code</b>. Anyone else can join from the Hearts page with this code. The TV is optional: you can play entirely on your phones.</p>
+                <ul class="wz-roster">
+                    @foreach (var p in s.Seats) { <li @key="p.Id">@p.Name@if (p.Id == PlayerId) { <span class="muted"> (you)</span> }</li> }
+                </ul>
+                <p class="muted">@(4 - s.Humans == 0 ? "Four people: no computer players." : $"{4 - s.Humans} computer player{(4 - s.Humans == 1 ? "" : "s")} will fill the empty seat{(4 - s.Humans == 1 ? "" : "s")}.")</p>
+
+                <h3>How well the computers play</h3>
+                <div class="wz-choices">
+                    @foreach (var level in Enum.GetValues<HsBotSetting>())
+                    {
+                        var lv = level;
+                        <button class="btn @(s.BotSetting == lv ? "btn-start" : "btn-quiet")" @onclick="() => SetBots(lv)">@HeartsUi.BotNames[(int)lv]</button>
+                    }
+                </div>
+                <p class="muted">@HeartsUi.LevelBlurb(s.BotSetting)</p>
+
+                <button class="btn btn-start btn-wide" @onclick="StartGame">Deal the first hand</button>
+                <p class="muted">Play to @HeartsGame.EndScore: the lowest score wins.</p>
+            </section>
+            break;
+
+        case HsPhase.HandOver:
+        case HsPhase.GameOver:
+            <section class="card center wz-results">
+                @if (s.Phase == HsPhase.GameOver) { <h2>🏆 @string.Join(" & ", s.Winners.Select(w => s.Seat(w)?.Name ?? "?")) @(s.Winners.Count == 1 ? "wins" : "win")!</h2> }
+                else { <h2>Hand @s.HandNo is done</h2> }
+                <HeartsScoreSheet Snapshot="s" MeId="PlayerId" Compact="true" />
+                @if (s.Phase == HsPhase.HandOver)
+                {
+                    <button class="btn btn-start btn-wide" @onclick="Continue">Deal hand @(s.HandNo + 1) (@HsPass.Text((s.HandNo) % 4).ToLowerInvariant())</button>
+                }
+                else
+                {
+                    <button class="btn btn-start btn-wide" @onclick="PlayAgain">Play again</button>
+                    <button class="btn btn-quiet btn-wide" @onclick="BackToLobby">Back to the lobby</button>
+                }
+            </section>
+            break;
+
+        default:
+            <HeartsTableView Snapshot="s" MeId="PlayerId" />
+
+            <section class="wz-prompt">
+                @if (h.ToChooseMoon)
+                {
+                    <p><b>🌙 You shot the moon!</b> You took all 26 points. Choose:</p>
+                    <div class="wz-choices">
+                        <button class="btn btn-start" @onclick="() => Moon(false)">Take 26 off my score</button>
+                        <button class="btn btn-quiet" @onclick="() => Moon(true)">Add 26 to everyone else</button>
+                    </div>
+                }
+                else if (s.Phase == HsPhase.MoonChoice)
+                {
+                    <p>🌙 <b>@shooter?.Name</b> shot the moon and is choosing…</p>
+                }
+                else if (s.Phase == HsPhase.Passing && h.ToPass)
+                {
+                    <p><b>@HsPass.Text(s.Direction).</b> Tap three cards to pass to <b>@h.PassToName</b>.</p>
+                    <button class="btn btn-start" disabled="@(_picked.Count != 3)" @onclick="Pass">Pass @(_picked.Count)/3 to @h.PassToName</button>
+                }
+                else if (s.Phase == HsPhase.Passing)
+                {
+                    <p>Passed. Waiting for @(waiting.Count > 0 ? string.Join(", ", waiting) : "the others")…</p>
+                }
+                else if (h.ToPlay)
+                {
+                    <p><b>Your turn.</b> Tap a card to lift it, tap it again to play.@(s.Led is { } led ? $" Led: {WizardUi.Glyph(led)}" : (s.History.Count == 0 && h.Cards.Count == 13 ? " You lead with the 2 of clubs." : ""))</p>
+                }
+                else if (s.TrickWinner is { } w)
+                {
+                    <p><b>@(s.Seat(w)?.Name)</b> takes the trick.</p>
+                }
+                else if (actor is not null)
+                {
+                    <p>@actor.Name is playing…</p>
+                }
+                @if (_message is not null) { <p class="error">@_message</p> }
+            </section>
+
+            <div class="wz-hand" style="--n:@h.Cards.Count">
+                @for (var i = 0; i < h.Cards.Count; i++)
+                {
+                    var card = h.Cards[i];
+                    var legal = h.ToPlay && h.Legal.Contains(card);
+                    var last = i == h.Cards.Count - 1;
+                    var picked = _picked.Contains(card);
+                    var isNew = h.Received.Contains(card) && s.Phase == HsPhase.Playing;
+                    <button @key="card" class="wz-card @(_lifted == card || picked ? "lifted" : "") @(h.ToPlay && !legal ? "illegal" : "") @(legal ? "legal" : "") @(isNew ? "hs-new" : "") @(last ? "last" : "")" @onclick="() => Tap(card, legal)" aria-label="@WizCard.Name(card)">
+                        <img src="@WizardUi.Image(card)" alt="@WizCard.Name(card)" draggable="false" />
+                    </button>
+                }
+            </div>
+            @if (h.Received.Count > 0 && s.Phase == HsPhase.Playing)
+            {
+                <p class="muted hs-received">Outlined in blue: the cards you were passed.</p>
+            }
+
+            <button class="btn btn-quiet wz-scorebtn" @onclick="() => _showScores = !_showScores">@(_showScores ? "Hide the scores" : "Show the scores")</button>
+            @if (_showScores)
+            {
+                <section class="card center"><HeartsScoreSheet Snapshot="s" MeId="PlayerId" Compact="true" /></section>
+            }
+            break;
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public HeartsGame Game { get; set; } = default!;
+    [Parameter, EditorRequired] public HsSnapshot Snapshot { get; set; } = default!;
+    [Parameter, EditorRequired] public HsHand Hand { get; set; } = default!;
+    [Parameter, EditorRequired] public Guid Token { get; set; }
+    [Parameter, EditorRequired] public Guid PlayerId { get; set; }
+
+    private int _lifted = -1;
+    private readonly List<int> _picked = [];
+    private string? _message;
+    private bool _showScores;
+
+    protected override void OnParametersSet()
+    {
+        if (!Hand.ToPass) _picked.Clear();
+        _picked.RemoveAll(c => !Hand.Cards.Contains(c));
+        if (_lifted >= 0 && (!Hand.Cards.Contains(_lifted) || !Hand.ToPlay)) _lifted = -1;
+    }
+
+    private void Tap(int card, bool legal)
+    {
+        _message = null;
+        if (Hand.ToPass)
+        {
+            if (!_picked.Remove(card) && _picked.Count < 3) _picked.Add(card);
+            return;
+        }
+        if (!Hand.ToPlay) return;
+        if (!legal) { _message = WhyNot(card); _lifted = -1; return; }
+        if (_lifted != card) { _lifted = card; return; }
+        _lifted = -1;
+        Report(Game.Play(Token, card));
+    }
+
+    private string WhyNot(int card)
+    {
+        if (Snapshot.Led is null)
+            return Hand.Cards.Count == 13 && Snapshot.History.Count == 0 ? "The 2 of clubs leads the first trick." : "Hearts haven't been broken yet: lead something else.";
+        if (Hand.Cards.Any(c => c / 13 == Snapshot.Led)) return "You have to follow suit.";
+        return "No points on the first trick: play another card.";
+    }
+
+    private void Pass()
+    {
+        var cards = _picked.ToList();
+        _picked.Clear();
+        Report(Game.PassCards(Token, cards));
+    }
+
+    private void Moon(bool add) => Report(Game.ChooseMoon(Token, add));
+    private void SetBots(HsBotSetting level) => Report(Game.SetBots(Token, level));
+    private void StartGame() => Report(Game.Start(Token));
+    private void Continue() => Report(Game.Continue(Token));
+    private void PlayAgain() => Report(Game.PlayAgain(Token));
+    private void BackToLobby() => Report(Game.BackToLobby(Token));
+    private void Report(BuzzerGames.Core.Jeopardy.Result result) => _message = result.Ok ? null : result.Error;
+}

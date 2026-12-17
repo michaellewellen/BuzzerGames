@@ -288,6 +288,19 @@ Board Games, then Qwixx. One to eight people, each on their own phone (best held
 
 `/couch` lists the games that need no TV and no emcee (Yahtzee, Qwixx, Wizard): one tap starts a phone-only game and shows its room code, and anyone else types the code on the same page. The site is also an installable web app (`wwwroot/manifest.webmanifest`, which opens `/couch`). On Android, Chrome's menu offers "Install app"; on an iPhone, Safari's Share button has "Add to Home Screen". It still needs an internet connection, since the games run on the server.
 
+## How a Hearts game works
+
+Hearts is for one to four people at `/hearts`; computer players fill the empty seats, so two on the couch is a full game. Every heart is worth 1 point and the Queen of Spades 13, and the lowest score wins.
+
+- **Passing:** each hand starts with passing three cards: left, then right, then across, then no pass, and round again. Tap three cards, then the button.
+- **Playing:** the 2 of clubs leads. Follow suit if you can. Nobody can lead a heart until one has been played (only a heart breaks hearts, the Queen of Spades doesn't), and there are no points on the first trick.
+- **Shooting the moon:** take all 26 points and you choose: subtract 26 from your own score, or add 26 to everyone else's.
+- **The end:** the game ends when someone reaches 100, and the lowest score wins. Ties share the win.
+- **Computer players:** Easy, Medium, Hard, or Random, which gives each computer its own level so you can't be sure who is who. Hard plays out guesses about the unseen cards before every move.
+- **Screens:** it is fully playable on phones alone (start it from `/couch`). The TV screen at `/hearts/{CODE}/board` is optional and never shows anybody's hand.
+
+The rules live in `BuzzerGames.Core/Hearts`, with the pure engine in `HeartsGame.cs`, the bots in `HeartsBots.cs` and the checks in `tests/BuzzerGames.Core.Checks/HeartsChecks.cs`.
+
 ## How a Wheel of Fortune game works
 
 Create it on the TV at `/wheel-of-fortune`. The emcee and three players scan the QR code: the players take Red, Yellow and Blue in the order they join, and the emcee taps **Start Game**. Six regular puzzles are played, with a Triple Toss-Up set after puzzles 2 and 4 and the Bonus Round at the end (any of those is skipped if the puzzle store has none of it).

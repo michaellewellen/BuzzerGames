@@ -2798,3 +2798,13 @@ html:has(.tl-phone), body:has(.tl-phone), body:has(.tl-tv) { background: #123a8f
 .couch-game img { width: 4.5rem; height: 4.5rem; object-fit: contain; border-radius: .6rem; background: #000; }
 .couch-game b { display: block; font-size: 1.4rem; }
 .couch-game small { opacity: .8; }
+
+/* ---------------------------------------------------------------- Hearts (it shares Wizard's table, hand and score styles) */
+.hs-title { color: #ff5a5a; }
+.hs-ready { margin-left: .25rem; color: #7dffb0; }
+.hs-note { top: 1%; left: 1%; width: auto; align-items: flex-start; text-align: left; }
+.hs-note .wz-trumpname { font-size: .7rem; }
+.hs-table.big .hs-note .wz-trumpname { font-size: clamp(.8rem, 1.5vmin, 1.3rem); }
+.wz-card.hs-new img { box-shadow: 0 0 0 2px #6ec1ff, 0 .1rem .35rem rgba(0, 0, 0, .55); }
+.hs-received { text-align: center; font-size: .8rem; margin: .2rem 0; }
+.wz-prompt .btn[disabled] { opacity: .5; }

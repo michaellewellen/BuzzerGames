@@ -7,6 +7,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The checks play the computer players against each other, which needs the internal hand rules. -->
+    <InternalsVisibleTo Include="BuzzerGames.Core.Checks" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The question files ship inside the assembly, so there are no file paths to get wrong on Railway. -->
     <EmbeddedResource Include="Data\Jeopardy\*.json" />
     <EmbeddedResource Include="Data\PressYourLuck\*.json" />

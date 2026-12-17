@@ -1,0 +1,55 @@
+@*
+    The score sheet: a row for each player, a column for each hand, and the running total. Fewest points is best. A hand where somebody shot the moon
+    is marked with the moon and shows what it did to the scores.
+*@
+@{
+    var s = Snapshot;
+    var shown = s.History.Skip(Math.Max(0, s.History.Count - MaxHands)).ToList();
+    var hidden = s.History.Count - shown.Count;
+    var leaders = s.Leaders;
+    var ordered = s.Seats.OrderBy(p => p.Score).ThenBy(p => p.Name).ToList();
+}
+
+<table class="wz-sheet @(Compact ? "compact" : "")">
+    <thead>
+        <tr>
+            <th></th>
+            @if (hidden > 0) { <th title="@hidden earlier hands">…</th> }
+            @foreach (var h in shown) { <th>H@(h.Hand)@(h.Shooter is not null ? " 🌙" : "")</th> }
+            <th>Total</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var p in ordered)
+        {
+            var seat = s.Seats.ToList().FindIndex(x => x.Id == p.Id);
+            var lead = leaders.Contains(p.Id);
+            <tr @key="p.Id" class="@(lead ? "lead" : "") @(p.Id == MeId ? "me" : "")">
+                <td class="wz-who">@if (p.IsBot) { <span title="@p.Level bot">🤖</span> }<span class="wz-sheetname">@p.Name</span>@if (lead) { <span class="wz-crown" title="Leads: the lowest score">👑</span> }</td>
+                @if (hidden > 0) { <td></td> }
+                @foreach (var h in shown)
+                {
+                    var change = h.Change[seat];
+                    var best = change == h.Change.Min();
+                    <td class="wz-cell @(best ? "best" : "") @(change < 0 ? "neg" : "")">
+                        @if (best) { <span class="wz-star" title="Fewest points of hand @h.Hand">★</span> }
+                        <b>@WizardUi.Signed(change)</b>
+                        @if (h.Shooter == p.Id) { <small>shot the moon</small> }
+                        else if (h.Shooter is not null && h.MoonAddedToOthers == true) { <small>+26 moon</small> }
+                        else { <small>took @h.Taken[seat]</small> }
+                    </td>
+                }
+                <td class="wz-sheettotal"><b>@p.Score</b></td>
+            </tr>
+        }
+    </tbody>
+</table>
+<p class="muted wz-sheetkey"><span class="wz-star">★</span> fewest points of the hand · 👑 lowest overall · first to reach @HeartsGame.EndScore ends the game, and the lowest score wins</p>
+
+@code {
+    [Parameter, EditorRequired] public HsSnapshot Snapshot { get; set; } = default!;
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public Guid MeId { get; set; }
+
+    private int MaxHands => Compact ? 6 : 12;
+}
