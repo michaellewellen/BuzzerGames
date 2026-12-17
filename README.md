@@ -414,7 +414,7 @@ asks for **Oldgate Lane Outline** first and falls back to the board font (Oswald
 
 Yahtzee is in **Board Games**. One to six players, each on their own phone; the TV (`/yahtzee/{code}/board`) is optional and just shows the dice and the score cards.
 
-- **Rolling.** On your turn shake the phone (it rattles like dice in a cup), then flick it forward as if throwing. If shaking isn't available, hold the cup and swipe up, or tap "Just roll". iPhones ask for permission once ("Turn on shake to roll"). The thresholds are at the top of `wwwroot/js/yahtzee.js` (`CONFIG`).
+- **Rolling.** On your turn shake the phone (it rattles like dice in a cup), then stop, and the dice are thrown. You can also grab the dice (in the cup, or the loose ones on the tray) and slide up, or tap "Just roll". iPhones ask for permission once ("Turn on shake to roll"). The thresholds are at the top of `wwwroot/js/yahtzee.js` (`CONFIG`).
 - **Fair dice.** The server rolls. The screens only animate 3D dice landing on the numbers the server chose.
 - **Turn.** Up to three rolls: tap dice to hold them, roll the rest, then tap a box and confirm.
 - **Rules.** Standard: 35 bonus for 63+ in the upper section, 50 for a Yahtzee, 100 for each extra Yahtzee, and the Joker rules.

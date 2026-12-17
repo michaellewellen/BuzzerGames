@@ -4,19 +4,16 @@
 // the tumble before it is random spin that always ends at exactly that turn. Each screen picks its own landing spots.
 //
 // Tuning the phone gestures (everything is in the CONFIG block): SHAKE_DELTA is how hard a jolt must be to count as a shake,
-// SHAKE_HITS how many jolts in SHAKE_WINDOW_MS make a shake, THROW_DELTA how hard the forward flick must be, and
-// QUIET_BEFORE_THROW_MS how long after the last shake jolt a flick counts as a throw instead of one more shake.
+// SHAKE_HITS how many jolts in SHAKE_WINDOW_MS make a shake. Once shaken, the dice are thrown as soon as the phone has had no
+// movement of STILL_DELTA or more for STILL_MS. A finger can also grab the dice (or the cup) and slide up.
 window.yz = (function () {
   var CONFIG = {
     SHAKE_DELTA: 7,            // change in acceleration (m/s^2) that counts as one shake jolt
     SHAKE_HITS: 4,             // jolts needed within the window to call it shaking
     SHAKE_WINDOW_MS: 900,
     MIN_HIT_GAP_MS: 70,
-    THROW_DELTA: 9,            // after a pause in the shaking, a flick at least this hard is the throw
-    THROW_VS_SHAKE: 1.5,       // while still shaking, the flick must be this many times harder than the shaking was
-    THROW_SPIN: 220,           // ...or the phone tipping forward faster than this (degrees per second)
-    QUIET_BEFORE_THROW_MS: 120,
-    ARMED_FOR_MS: 8000,        // how long a shaken phone stays ready to throw
+    STILL_DELTA: 3.5,          // anything gentler than this counts as holding still
+    STILL_MS: 450,             // shaken, then this long holding still = the throw
     COOLDOWN_MS: 1500,
     CUP_GAIN: 6,               // how far the cup swings on screen for each unit of phone acceleration
     CUP_TRAVEL: 90,            // the most the cup moves sideways or up/down (px)
@@ -113,13 +110,13 @@ window.yz = (function () {
         for (var j = 0; j < 5; j++) {
           if (j === i || !s.pos[j]) continue;
           var dx = (fx - s.pos[j].x) * W, dy = (fy - s.pos[j].y) * H;
-          if (Math.sqrt(dx * dx + dy * dy) < d * 1.25) { ok = false; break; }
+          if (Math.sqrt(dx * dx + dy * dy) < d * 1.45) { ok = false; break; }
         }
         if (ok) { best = { x: fx, y: fy }; break; }
         best = { x: fx, y: fy };
       }
       s.pos[i] = best;
-      s.yaw[i] = (Math.random() - 0.5) * 80;
+      s.yaw[i] = Math.random() * 360;             // any angle, like real dice
     });
   }
 
@@ -177,10 +174,12 @@ window.yz = (function () {
     var s = stages[id];
     if (s && s.el === el) return s;
     el.innerHTML = '';
-    s = stages[id] = { el: el, dice: [], pos: [], yaw: [0, 0, 0, 0, 0], values: [0, 0, 0, 0, 0], seq: null, turnSeq: null, anims: [], landing: [0, 0, 0, 0, 0], token: 0, ref: null, canHold: false, held: [false, false, false, false, false] };
+    s = stages[id] = { el: el, dice: [], pos: [], yaw: [0, 0, 0, 0, 0], values: [0, 0, 0, 0, 0], seq: null, turnSeq: null, anims: [], landing: [0, 0, 0, 0, 0], token: 0, ref: null, canHold: false, held: [false, false, false, false, false], noClickUntil: 0 };
     for (var i = 0; i < 5; i++) { var w = buildDie(i); el.appendChild(w); s.dice.push(w); }
     layout(s);
+    grabDice(s);
     el.addEventListener('click', function (e) {
+      if (performance.now() < s.noClickUntil) return;
       var w = e.target.closest && e.target.closest('.yz-die');
       if (!w || !s.canHold || !s.ref) return;
       var i = parseInt(w.getAttribute('data-die'), 10);
@@ -188,6 +187,40 @@ window.yz = (function () {
     });
     window.addEventListener('resize', function () { if (stages[id] === s) { layout(s); for (var i = 0; i < 5; i++) if (s.values[i]) setStill(s, i); } });
     return s;
+  }
+
+  // grab any die that isn't held and slide up: all the loose dice follow your finger, and letting go throws them
+  function grabDice(s) {
+    var down = null;
+    function move(dx, dy) {
+      s.dice.forEach(function (w, i) {
+        if (!s.held[i]) w.style.transform = 'translate(-50%, -50%) translate(' + dx + 'px, ' + dy + 'px)';
+      });
+    }
+    s.el.addEventListener('pointerdown', function (e) {
+      var w = e.target.closest && e.target.closest('.yz-die');
+      if (!w || !s.canHold || s.held[parseInt(w.getAttribute('data-die'), 10)]) return;
+      down = { x: e.clientX, y: e.clientY, id: e.pointerId, dragged: false };
+    });
+    s.el.addEventListener('pointermove', function (e) {
+      if (!down || e.pointerId !== down.id) return;
+      var dx = e.clientX - down.x, dy = e.clientY - down.y;
+      if (!down.dragged && Math.abs(dx) + Math.abs(dy) < 10) return;   // still a tap
+      if (!down.dragged) { down.dragged = true; try { s.el.setPointerCapture(e.pointerId); } catch (x) { } rattle(true); }
+      move(dx, dy);
+    });
+    function end(e, cancelled) {
+      if (!down || e.pointerId !== down.id) return;
+      var up = down.y - e.clientY, dragged = down.dragged;
+      down = null;
+      if (!dragged) return;
+      rattle(false);
+      s.noClickUntil = performance.now() + 300;
+      move(0, 0);
+      if (!cancelled && up >= CONFIG.SWIPE_PX && s.ref) s.ref.invokeMethodAsync('SwipeThrow');
+    }
+    s.el.addEventListener('pointerup', function (e) { end(e, false); });
+    s.el.addEventListener('pointercancel', function (e) { end(e, true); });
   }
 
   // st: { dice:[5], held:[5], rolled:[5], seq, turnSeq, canHold, sound }
@@ -234,8 +267,8 @@ window.yz = (function () {
 
   // ------------------------------------------------------------------ shaking and throwing the phone
 
-  var M = { ref: null, on: false, armedTurn: false, lastMag: 0, hits: [], lastHit: 0, shaking: false, shakenAt: 0, cooldownUntil: 0, listening: false,
-    avgHit: 0, gx: 0, gy: 0, gz: 0, tx: 0, ty: 0, tr: 0, cx: 0, cy: 0, cr: 0, raf: 0 };
+  var M = { ref: null, on: false, armedTurn: false, lastMag: 0, hits: [], lastHit: 0, lastMove: 0, shaking: false, cooldownUntil: 0, listening: false,
+    gx: 0, gy: 0, gz: 0, tx: 0, ty: 0, tr: 0, cx: 0, cy: 0, cr: 0, raf: 0 };
 
   function motionState() {
     if (typeof window.DeviceMotionEvent === 'undefined') return 'unsupported';
@@ -260,35 +293,28 @@ window.yz = (function () {
     M.lastMag = mag;
     if (now < M.cooldownUntil) return;
 
-    // the throw: after shaking, a flick that is clearly harder than the shaking, or a quick tip of the phone, or any firm flick once you pause
-    var r = e.rotationRate, spin = r ? Math.max(Math.abs(r.alpha || 0), Math.abs(r.beta || 0), Math.abs(r.gamma || 0)) : 0;
-    if (M.shakenAt && now - M.shakenAt < CONFIG.ARMED_FOR_MS && now - M.shakenAt > 120) {
-      var paused = now - M.lastHit > CONFIG.QUIET_BEFORE_THROW_MS;
-      var harder = delta >= Math.max(CONFIG.SHAKE_DELTA * 1.4, M.avgHit * CONFIG.THROW_VS_SHAKE);
-      if ((paused && delta >= CONFIG.THROW_DELTA) || harder || spin >= CONFIG.THROW_SPIN) {
-        M.cooldownUntil = now + CONFIG.COOLDOWN_MS;
-        M.shakenAt = 0; M.hits = []; setShaking(false);
-        flingCup();
-        M.ref.invokeMethodAsync('Thrown');
-        return;
-      }
+    // the throw: you shook it, and now you have stopped
+    if (delta >= CONFIG.STILL_DELTA) M.lastMove = now;
+    if (M.shaking && now - M.lastMove >= CONFIG.STILL_MS) {
+      M.cooldownUntil = now + CONFIG.COOLDOWN_MS;
+      M.hits = []; setShaking(false);
+      flingCup();
+      M.ref.invokeMethodAsync('Thrown');
+      return;
     }
     if (delta >= CONFIG.SHAKE_DELTA && now - M.lastHit >= CONFIG.MIN_HIT_GAP_MS) {
       M.lastHit = now;
-      M.avgHit = M.avgHit ? M.avgHit * 0.7 + delta * 0.3 : delta;
       M.hits.push(now);
       click(0.3 + Math.random() * 0.3, 1800 + Math.random() * 2600);
       M.hits = M.hits.filter(function (t) { return now - t <= CONFIG.SHAKE_WINDOW_MS; });
-      if (M.hits.length >= CONFIG.SHAKE_HITS) { M.shakenAt = now; setShaking(true); }
+      if (M.hits.length >= CONFIG.SHAKE_HITS) setShaking(true);
     }
-    if (M.shaking && M.shakenAt && now - M.shakenAt > CONFIG.ARMED_FOR_MS) { M.shakenAt = 0; setShaking(false); }
   }
 
   function setShaking(on) {
     M.shaking = on;
     var el = document.querySelector('.yz-cup');
-    if (el) el.classList.toggle('primed', on);   // the cup glows and says "Now flick!" once it has been shaken enough
-    if (!on) M.avgHit = 0;
+    if (el) el.classList.toggle('primed', on);   // once shaken enough the cup glows and says to stop
   }
 
   // a spring pulls the cup toward where the phone's motion says it should be, so it swings and lags like a real cup
@@ -336,7 +362,7 @@ window.yz = (function () {
     if (on && typeof window.DeviceMotionEvent !== 'undefined' && typeof window.DeviceMotionEvent.requestPermission !== 'function' && !M.listening) {
       window.addEventListener('devicemotion', onMotion); M.listening = true;
     }
-    if (!on) { M.hits = []; M.shakenAt = 0; setShaking(false); }
+    if (!on) { M.hits = []; setShaking(false); }
   }
 
   // touch fallback: hold the cup to rattle it, swipe up and let go to throw
@@ -346,16 +372,23 @@ window.yz = (function () {
     if (!el || el === touch.el) { return; }
     touch.el = el;
     el.addEventListener('pointerdown', function (e) {
-      touch.down = { y: e.clientY, t: performance.now() };
+      touch.down = { x: e.clientX, y: e.clientY };
       el.classList.add('shaking'); rattle(true);
       try { el.setPointerCapture(e.pointerId); } catch (x) { }
     });
+    el.addEventListener('pointermove', function (e) {
+      if (!touch.down) return;
+      var dx = e.clientX - touch.down.x, dy = e.clientY - touch.down.y;
+      if (dy > -10) return;
+      el.classList.remove('shaking');
+      el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    });
     function end(e, cancelled) {
       if (!touch.down) return;
-      var up = touch.down.y - e.clientY, held = performance.now() - touch.down.t;
+      var up = touch.down.y - e.clientY;
       touch.down = null;
-      el.classList.remove('shaking'); rattle(false);
-      if (!cancelled && up >= CONFIG.SWIPE_PX && held >= 150) { flingCup(); ref.invokeMethodAsync('Thrown'); }
+      el.classList.remove('shaking'); el.style.transform = ''; rattle(false);
+      if (!cancelled && up >= CONFIG.SWIPE_PX) { flingCup(); ref.invokeMethodAsync('Thrown'); }
     }
     el.addEventListener('pointerup', function (e) { end(e, false); });
     el.addEventListener('pointercancel', function (e) { end(e, true); });

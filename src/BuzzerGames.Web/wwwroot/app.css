@@ -2441,7 +2441,7 @@ body:has(.yz-phone), body:has(.yz-tv) { background: radial-gradient(ellipse at c
 .yz-title, .yz-logo { font-family: "Baloo 2", "Poppins", sans-serif; font-weight: 800; font-style: italic; text-shadow: .06em .06em 0 #7d130c; }
 .yz-logo { color: #c4221a; text-shadow: .05em .05em 0 #ffd34d; font-size: 4rem; margin: .2rem 0; }
 .yz-cup.primed .yz-cupsvg { filter: drop-shadow(0 0 .9rem #ffd34d) drop-shadow(0 .4rem .5rem rgba(0, 0, 0, .55)); }
-.yz-cup.primed::after { content: "Now flick it forward!"; display: block; text-align: center; font-weight: 800; color: #ffd34d; margin-top: .3rem; }
+.yz-cup.primed::after { content: "Stop to throw!"; display: block; text-align: center; font-weight: 800; color: #ffd34d; margin-top: .3rem; }
 .yz-cuetext { font-family: "Baloo 2", "Poppins", sans-serif; font-weight: 800; font-style: italic; font-size: 35px; fill: #c4221a; stroke: #7d130c; stroke-width: .5px; }
 
 /* Triple Yahtzee and the single/triple choice */
@@ -2703,3 +2703,7 @@ html:has(.tl-phone), body:has(.tl-phone), body:has(.tl-tv) { background: #123a8f
 .tl-table li.idle, .tl-table li.away { opacity: .55; }
 .tl-word { font-size: 10vh; font-weight: 900; margin: 1vh 0; color: #ffd83d; overflow-wrap: anywhere; }
 .tl-sheet .tl-picture { width: 66vh; max-width: 90vw; }
+
+/* Yahtzee: dice can be grabbed and slid up, so the page must not scroll under the finger */
+.yz-stage.can-hold .yz-die:not(.held) { touch-action: none; }
+.yz-stage.can-hold { user-select: none; -webkit-user-select: none; }

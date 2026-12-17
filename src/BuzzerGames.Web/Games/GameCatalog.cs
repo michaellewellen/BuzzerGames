@@ -36,7 +36,7 @@ public static class GameCatalog
         new("Telestrations", "/telestrations", "The telephone game, sketched: draw it, pass it, guess it, and laugh at what comes out the other end.", IsPlayable: true, Logo: "telestrations.png", Fit: "contain", Backdrop: "#f4d03f", Category: GameCategory.BoardGames),
         new("Nertz", "/nertz", "Everybody plays solitaire at once onto shared piles in the middle. Race to empty your Nertz pile. No emcee.", IsPlayable: true, Logo: "nertz.png", Category: GameCategory.BoardGames),
         new("Wizard", "/wizard", "Bid how many tricks you will take, then take exactly that many. Three to six seats; computer players fill the empty ones. Play it on your phones.", IsPlayable: true, Logo: "wizard.png", Category: GameCategory.BoardGames),
-        new("Yahtzee", "/yahtzee", "Shake the cup on your phone, flick it to throw, and the dice tumble onto the TV. Five dice, thirteen boxes, three throws a turn.", IsPlayable: true, Logo: "yahtzee.png", Category: GameCategory.BoardGames),
+        new("Yahtzee", "/yahtzee", "Shake the cup on your phone, stop to throw, and the dice tumble onto the TV. Five dice, thirteen boxes, three throws a turn.", IsPlayable: true, Logo: "yahtzee.png", Category: GameCategory.BoardGames),
         new("Green Team Wins", "/greenteam", "Be in the majority to join the Green Team, and the Green Team always wins. Answer what MOST people will answer: multiple choice, this-or-that and one-word fill-ins. Three or more players.", IsPlayable: true, Logo: "greenteam-wins.png", Category: GameCategory.BoardGames),
     ];
 

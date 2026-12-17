@@ -22,6 +22,12 @@
     /// <summary>Called with the die's number (0 to 4) when it is tapped.</summary>
     [Parameter] public EventCallback<int> OnToggle { get; set; }
 
+    /// <summary>Called when the loose dice are grabbed and slid up.</summary>
+    [Parameter] public EventCallback OnThrow { get; set; }
+
+    [JSInvokable]
+    public Task SwipeThrow() => OnThrow.InvokeAsync();
+
     [JSInvokable]
     public Task ToggleHold(int die) => OnToggle.InvokeAsync(die);
 

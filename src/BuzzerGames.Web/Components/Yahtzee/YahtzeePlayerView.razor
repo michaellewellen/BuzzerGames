@@ -2,9 +2,9 @@
 @inject IJSRuntime JS
 
 @*
-    A player's phone. On your turn: shake the phone (it rattles), then flick it forward as if throwing it, and the dice appear on the TV and here.
+    A player's phone. On your turn: shake the phone (it rattles), then stop, and the dice are thrown: they appear on the TV and here.
     Tap dice to keep them, throw again (up to three throws), then tap the box to write your score in. Where shaking isn't available,
-    hold the cup and swipe up, or just tap "Roll".
+    grab the dice and slide up, or just tap "Roll".
 *@
 @{
     var s = Snapshot;
@@ -52,12 +52,12 @@
     }
     else
     {
-        <YahtzeeDiceStage Snapshot="s" CanHold="h.CanHold" Sound="true" OnToggle="Toggle" />
+        <YahtzeeDiceStage Snapshot="s" CanHold="h.CanHold" Sound="true" OnToggle="Toggle" OnThrow="Thrown" />
 
         <section class="yz-prompt">
             @if (h.MyTurn)
             {
-                @if (s.RollsUsed == 0) { <p><b>Your turn.</b> Shake the phone, then flick it forward to throw.</p> }
+                @if (s.RollsUsed == 0) { <p><b>Your turn.</b> Shake the phone, then stop to throw.</p> }
                 else if (h.CanRoll) { <p><b>@h.RollsLeft roll@(h.RollsLeft == 1 ? "" : "s") left.</b> Tap dice to keep them, throw again, or pick a box.</p> }
                 else { <p><b>That's your last roll.</b> Pick a box for your score.</p> }
             }
@@ -68,22 +68,36 @@
         @if (h.CanRoll)
         {
             <div class="yz-cuebox">
-                <div class="yz-cup" @key="@("cup")" aria-label="Dice cup: hold and swipe up to throw">
-                    <svg viewBox="0 0 200 235" class="yz-cupsvg" aria-hidden="true">
+                <div class="yz-cup" @key="@("cup")" aria-label="Dice cup: grab the dice and slide up to throw">
+                    <svg viewBox="0 -28 200 263" class="yz-cupsvg" aria-hidden="true">
                         <defs><linearGradient id="yzcup" x1="0" x2="1"><stop offset="0" stop-color="#7d130c" /><stop offset=".3" stop-color="#e0392b" /><stop offset=".6" stop-color="#c4221a" /><stop offset="1" stop-color="#6e100a" /></linearGradient></defs>
                         <path d="M15 30 L15 200 A85 18 0 0 0 185 200 L185 30 Z" fill="url(#yzcup)" stroke="#4a0d08" stroke-width="3" stroke-linejoin="round" />
                         <rect x="38" y="42" width="9" height="160" rx="4.5" fill="#fff" opacity=".18" />
                         <ellipse cx="100" cy="30" rx="85" ry="18" fill="#2a0805" stroke="#4a0d08" stroke-width="3" />
                         <ellipse cx="100" cy="30" rx="85" ry="18" fill="none" stroke="#f2766a" stroke-width="2" opacity=".55" transform="translate(0 -1.5)" />
+                        @{
+                            var loose = s.RollsUsed == 0 ? 5 : s.Held.Count(held => !held);
+                        }
+                        @for (var i = 0; i < loose; i++)
+                        {
+                            var x = 100 - loose * 16 + i * 32;
+                            <g transform="translate(@(x) @(i % 2 == 0 ? -4 : 6)) rotate(@((i * 37 % 50) - 24) 15 15)">
+                                <rect width="30" height="30" rx="6" fill="#fdfaf0" stroke="#8a8272" stroke-width="1.5" />
+                                @foreach (var (cx, cy) in CupPips[i])
+                                {
+                                    <circle cx="@cx" cy="@cy" r="3" />
+                                }
+                            </g>
+                        }
                         <rect x="24" y="98" width="152" height="64" rx="8" fill="#fff6dc" stroke="#4a0d08" stroke-width="3" />
                         <text x="100" y="146" text-anchor="middle" class="yz-cuetext">Yahtzee</text>
                     </svg>
                 </div>
                 <p class="muted yz-cuehelp">
                     @if (_motion == "needs-permission") { <button class="btn btn-quiet" @onclick="EnableMotion">Turn on shake to roll</button> }
-                    else if (_motion == "denied") { <span>Shaking is switched off for this page. Hold the cup and swipe up to throw.</span> }
-                    else if (_motion == "unsupported") { <span>Hold the cup (it rattles) and swipe up to throw.</span> }
-                    else { <span>Shake it, then flick the phone forward. Or hold the cup and swipe up.</span> }
+                    else if (_motion == "denied") { <span>Shaking is switched off for this page. Grab the dice and slide up to throw.</span> }
+                    else if (_motion == "unsupported") { <span>Grab the dice (they rattle) and slide up to throw.</span> }
+                    else { <span>Shake, then stop. Or grab the dice and slide up.</span> }
                 </p>
                 <button class="btn btn-quiet yz-rollbtn" @onclick="Throw">Just roll</button>
             </div>
@@ -144,6 +158,16 @@
     [Parameter, EditorRequired] public YzHand Hand { get; set; } = default!;
     [Parameter, EditorRequired] public Guid Token { get; set; }
     [Parameter, EditorRequired] public Guid PlayerId { get; set; }
+
+    // what the dice peeking out of the cup show; only decoration
+    private static readonly (int, int)[][] CupPips =
+    [
+        [(8, 8), (15, 15), (22, 22)],
+        [(8, 8), (22, 8), (8, 22), (22, 22), (15, 15)],
+        [(8, 8), (22, 22)],
+        [(8, 8), (22, 8), (8, 22), (22, 22)],
+        [(8, 8), (22, 8), (8, 15), (22, 15), (8, 22), (22, 22)]
+    ];
 
     private DotNetObjectReference<YahtzeePlayerView>? _self;
     private string _motion = "ready";
