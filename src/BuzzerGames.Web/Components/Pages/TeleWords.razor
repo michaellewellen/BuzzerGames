@@ -1,0 +1,97 @@
+@page "/telestrations/words"
+@inject FolderTeleContent Words
+@inject FloorAdminAccess Access
+@inject IJSRuntime JS
+
+<PageTitle>Telestrations · Word editor</PageTitle>
+
+<main class="fl-admin">
+    <header class="fl-admin-head">
+        <h1>Telestrations · Word editor</h1>
+        <a href="/telestrations">Back to the game</a>
+    </header>
+
+    @if (Access.Problem is not null)
+    {
+        <section class="card"><p class="error">@Access.Problem</p></section>
+    }
+    else if (!_unlocked)
+    {
+        <section class="card">
+            <h2>Passcode</h2>
+            <input class="text-input" type="password" placeholder="Passcode" @bind="_pass" @bind:event="oninput" @onkeydown="OnPassKey" />
+            <button class="btn" @onclick="Unlock">Unlock</button>
+            @if (_passError is not null) { <p class="error">@_passError</p> }
+        </section>
+    }
+    else
+    {
+        var all = Words.Words;
+        <section class="card">
+            <h2>Add words</h2>
+            <p class="muted">One word or phrase per line.</p>
+            <textarea class="text-input" rows="4" @bind="_new"></textarea>
+            <button class="btn" @onclick="Add">Add</button>
+            @foreach (var line in _messages) { <p class="muted">@line</p> }
+        </section>
+
+        <section class="card">
+            <h2>The bank <small class="muted">@all.Count words · @Words.UsedCount used</small></h2>
+            <button class="btn btn-quiet" @onclick="() => Words.ResetUsed()">Make every word fresh again</button>
+            <details>
+                <summary>Show the words</summary>
+                <ul class="pt-wordlist">
+                    @foreach (var word in all)
+                    {
+                        var w = word;
+                        <li @key="w">@w <button class="btn btn-quiet btn-small" aria-label="Remove @w" @onclick="() => Words.Remove(w)">✕</button></li>
+                    }
+                </ul>
+            </details>
+        </section>
+    }
+</main>
+
+@code {
+    private bool _unlocked;
+    private string _pass = "";
+    private string? _passError;
+    private string _new = "";
+    private readonly List<string> _messages = [];
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || Access.Problem is not null) return;
+        var saved = await JS.InvokeAsync<string?>("bg.getItem", "bg.floor.pass");
+        if (!Access.IsAllowed(saved)) return;
+        _unlocked = true;
+        StateHasChanged();
+    }
+
+    private async Task Unlock()
+    {
+        if (!Access.IsAllowed(_pass)) { _passError = "That isn't the passcode."; return; }
+        _passError = null;
+        _unlocked = true;
+        await JS.InvokeVoidAsync("bg.setItem", "bg.floor.pass", _pass);
+    }
+
+    private async Task OnPassKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Unlock();
+    }
+
+    private void Add()
+    {
+        _messages.Clear();
+        var added = 0;
+        foreach (var line in _new.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var error = Words.Add(line);
+            if (error is null) added++;
+            else _messages.Add(error);
+        }
+        _messages.Insert(0, $"Added {added}.");
+        if (added > 0) _new = "";
+    }
+}

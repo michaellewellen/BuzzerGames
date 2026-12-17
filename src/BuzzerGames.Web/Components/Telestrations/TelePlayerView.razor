@@ -1,0 +1,223 @@
+@* A player's sketch book. It shows whatever is on the front of their pile: a word to choose, something to draw, or a drawing to guess. *@
+
+@{
+    var s = Snapshot;
+    var me = s.Player(PlayerId);
+}
+
+<main class="phone tl-phone">
+    @if (me is null)
+    {
+        <section class="card center"><h2>You're not in this game</h2><p class="muted">Rejoin from the home page.</p></section>
+    }
+    else
+    {
+        <header class="phone-header">
+            <span class="pill">@me.Name</span>
+            <span class="phone-sub">@(s.Phase == TelePhase.Playing ? $"{me.Done} of {s.PagesPerBook} pages done" : $"Room {s.Code}")</span>
+        </header>
+
+        @if (_error is not null) { <p class="error">@_error</p> }
+
+        @switch (s.Phase)
+        {
+            case TelePhase.Lobby:
+                <section class="card center">
+                    <h2>You're in!</h2>
+                    <ul class="tl-names">
+                        @foreach (var p in s.Players)
+                        {
+                            var id = p.Id;
+                            <li @key="id">@p.Name @if (id != me.Id) { <button class="btn btn-quiet btn-small" aria-label="Remove @p.Name" @onclick="() => Act(Game.RemovePlayer(Token, id))">✕</button> }</li>
+                        }
+                    </ul>
+                    <p class="muted">@TeleGame.MinPlayers to @TeleGame.MaxPlayers players. Books travel in the order you joined.</p>
+                    <button class="btn btn-start btn-wide" @onclick="() => Act(Game.Start(Token))">Everyone's in: start</button>
+                </section>
+                break;
+
+            case TelePhase.Rolling:
+                <section class="card center">
+                    <h2>Your card</h2>
+                    <ol class="tl-card">
+                        @foreach (var word in Game.CardFor(Token)) { <li>@word</li> }
+                    </ol>
+                    <p class="hint">One roll for the whole table. A 6 means you choose.</p>
+                    <PictDie Value="null" CanRoll="true" OnRoll="() => Act(Game.RollDie(Token))" />
+                </section>
+                break;
+
+            case TelePhase.Playing:
+                var job = Game.TaskFor(Token);
+                var mine = Game.WordFor(Token);
+                @if (me.Away)
+                {
+                    <section class="card center">
+                        <p class="big-message">You were skipped</p>
+                        <button class="btn btn-start btn-wide" @onclick="() => Act(Game.ImBack(Token))">I'm back!</button>
+                    </section>
+                }
+                else if (job is null)
+                {
+                    <section class="card center">
+                        <p class="big-message">Nothing on your pile</p>
+                        <p class="hint">A book is on its way. Heckle whoever has it.</p>
+                        @if (mine is not null) { <p class="muted">Your secret word: <b>@mine</b></p> }
+                    </section>
+                }
+                else
+                {
+                    @if (me.Waiting > 1) { <p class="tl-stack">📒 @(me.Waiting - 1) more waiting behind this one</p> }
+
+                    @switch (job.Kind)
+                    {
+                        case TeleTaskKind.Choose:
+                            <section class="card center">
+                                <h2>You rolled a six: choose your word</h2>
+                                <div class="button-column">
+                                    @for (var i = 0; i < job.Choices!.Count; i++)
+                                    {
+                                        var index = i;
+                                        <button class="btn btn-wide" @onclick="() => Act(Game.ChooseWord(Token, job.Ticket, index))">@job.Choices[index]</button>
+                                    }
+                                </div>
+                            </section>
+                            break;
+
+                        case TeleTaskKind.Draw:
+                            <section class="tl-book" @key="job.Ticket">
+                                <h2 class="tl-title">SKETCH IT!</h2>
+                                <p class="tl-prompt">@job.Prompt</p>
+                                <p class="muted">@job.Owner's book · no letters or numbers</p>
+                                <TelePad Game="Game" Ticket="job.Ticket" Token="Token" />
+                                <button class="btn btn-start btn-wide" @onclick="() => PassDrawing(job.Ticket)">
+                                    @(_confirmPass == job.Ticket ? "Tap again to pass it on" : job.PassTo is null ? "Done" : $"Pass it to {job.PassTo}")
+                                </button>
+                            </section>
+                            break;
+
+                        case TeleTaskKind.Guess:
+                            <section class="tl-book" @key="job.Ticket">
+                                <h2 class="tl-title">GUESS IT!</h2>
+                                <p class="muted">@job.Owner's book · what is this?</p>
+                                <TelePicture Strokes="job.Picture!" />
+                                <input class="text-input" placeholder="Your guess" maxlength="@TeleGame.GuessMaxLength" autocomplete="off" @bind="_guess" @bind:event="oninput" @onkeydown="e => OnGuessKey(e, job.Ticket)" />
+                                <button class="btn btn-start btn-wide" @onclick="() => PassGuess(job.Ticket)">@(job.PassTo is null ? "Done" : $"Pass it to {job.PassTo}")</button>
+                            </section>
+                            break;
+                    }
+                }
+
+                var others = s.Players.Where(p => p.Id != me.Id && !p.Away && p.Waiting > 0).ToList();
+                @if (job is null && others.Count > 0)
+                {
+                    <details class="tl-skip">
+                        <summary>Someone's phone died or they left?</summary>
+                        @foreach (var p in others)
+                        {
+                            var id = p.Id;
+                            <button class="btn btn-quiet btn-wide" @onclick="() => Skip(id)">@(_confirmSkip == id ? $"Really skip {p.Name}?" : $"Skip {p.Name} ({p.Waiting} waiting)")</button>
+                        }
+                    </details>
+                }
+                break;
+
+            case TelePhase.Reveal when s.Reveal is { } r:
+                var myBook = r.OwnerId == me.Id;
+                <section class="card center">
+                    <p class="big-message">@(myBook ? "Your book!" : $"{r.Owner}'s book")</p>
+                    <p class="hint">Look at the TV. Page @r.Shown of @r.Last.</p>
+                    @if (myBook)
+                    {
+                        <button class="btn btn-start btn-wide" @onclick="() => Act(Game.Turn(Token, r.Book, r.Shown))">@NextLabel(r)</button>
+                        <button class="btn btn-quiet btn-wide" disabled="@(r.Shown == 0)" @onclick="() => Act(Game.Turn(Token, r.Book, r.Shown, true))">Back a page</button>
+                    }
+                    else
+                    {
+                        <details>
+                            <summary>Is @r.Owner away?</summary>
+                            <button class="btn btn-quiet btn-wide" @onclick="() => Act(Game.Turn(Token, r.Book, r.Shown))">Turn the page for them</button>
+                        </details>
+                    }
+                </section>
+                break;
+
+            case TelePhase.Done:
+                <section class="card center">
+                    <p class="big-message">The end!</p>
+                    <button class="btn btn-start btn-wide" @onclick="() => Act(Game.BackToLobby(Token))">Play again</button>
+                    <button class="btn btn-quiet btn-wide" @onclick="() => Act(Game.LookAgain(Token))">Show the books again</button>
+                </section>
+                break;
+        }
+
+        @if (s.Phase is TelePhase.Rolling or TelePhase.Playing or TelePhase.Reveal)
+        {
+            <p class="tb-quit"><button class="btn btn-quiet btn-small" @onclick="EndGame">@(_confirmEnd ? "Really end the game for everyone?" : "End the game")</button></p>
+        }
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public TeleGame Game { get; set; } = default!;
+    [Parameter, EditorRequired] public TeleSnapshot Snapshot { get; set; } = default!;
+    [Parameter, EditorRequired] public Guid Token { get; set; }
+    [Parameter, EditorRequired] public Guid PlayerId { get; set; }
+
+    private string? _error;
+    private string _guess = "";
+    private int _confirmPass = -1;
+    private Guid _confirmSkip;
+    private bool _confirmEnd;
+    private TelePhase _phase;
+
+    protected override void OnParametersSet()
+    {
+        if (Snapshot.Phase == _phase) return;
+        _phase = Snapshot.Phase;
+        _error = null;
+        _confirmEnd = false;
+    }
+
+    private void Act(Result result)
+    {
+        _error = result.Error;
+        _confirmEnd = false;
+        _confirmSkip = Guid.Empty;
+    }
+
+    // Two taps, so a stray thumb doesn't send a half-finished drawing on its way.
+    private void PassDrawing(int ticket)
+    {
+        if (_confirmPass != ticket) { _confirmPass = ticket; return; }
+        _confirmPass = -1;
+        Act(Game.PassDrawing(Token, ticket));
+    }
+
+    private void PassGuess(int ticket)
+    {
+        var result = Game.PassGuess(Token, ticket, _guess);
+        if (result.Ok) _guess = "";
+        Act(result);
+    }
+
+    private void OnGuessKey(KeyboardEventArgs e, int ticket)
+    {
+        if (e.Key == "Enter") PassGuess(ticket);
+    }
+
+    private void Skip(Guid id)
+    {
+        if (_confirmSkip != id) { _confirmSkip = id; return; }
+        Act(Game.Skip(Token, id));
+    }
+
+    private void EndGame()
+    {
+        if (!_confirmEnd) { _confirmEnd = true; return; }
+        Act(Game.BackToLobby(Token));
+    }
+
+    private static string NextLabel(TeleReveal r) =>
+        r.Shown == 0 ? "Show the secret word" : r.Shown < r.Last ? "Next page" : r.Book + 1 < r.Books ? "Next book" : "Finish";
+}

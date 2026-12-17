@@ -1,0 +1,43 @@
+@page "/telestrations"
+@inject TeleRoomManager Rooms
+@inject NavigationManager Navigation
+
+<PageTitle>Telestrations</PageTitle>
+
+<main class="card center jeopardy-home">
+    <h1>Telestrations</h1>
+    <p class="muted">Create the game on the TV. It shows a QR code: everyone scans it and types their name. 4 to 12 players. Draw your word, pass it on, guess the drawing, pass it on, and see what comes out the other end.</p>
+
+    <button class="btn btn-start" @onclick="CreateGame">Create a new game</button>
+
+    <hr />
+
+    <h2>Have a room code?</h2>
+    <div class="button-row">
+        <input class="text-input code-input" placeholder="ABCD" maxlength="4" @bind="_code" @bind:event="oninput" @onkeydown="OnKeyDown" />
+        <button class="btn" @onclick="JoinGame">Go</button>
+    </div>
+    @if (_error is not null) { <p class="error">@_error</p> }
+
+    <p class="muted"><a href="/telestrations/words">Word editor</a> (needs the admin passcode)</p>
+    <a class="back-link" href="/board-games">All board games</a>
+</main>
+
+@code {
+    private string _code = "";
+    private string? _error;
+
+    private void CreateGame() => Navigation.NavigateTo($"/telestrations/{Rooms.Create().Code}/board");
+
+    private void JoinGame()
+    {
+        var game = Rooms.Find(_code);
+        if (game is null) { _error = "We couldn't find a game with that code."; return; }
+        Navigation.NavigateTo($"/telestrations/{game.Code}");
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") JoinGame();
+    }
+}

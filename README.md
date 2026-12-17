@@ -261,6 +261,18 @@ Two teams, two or more players each, and no emcee. Create the game on the TV (Bo
 
 The card editor is at `/taboo/cards` (admin passcode). It refuses a second card for the same answer word. Cards and the used list are saved in `taboo/` in the data folder.
 
+## How a Telestrations game works
+
+4 to 12 players, no teams and no emcee. Create the game on the TV (Board Games) and everyone scans the QR code.
+
+- Everyone gets a card of five words. One die roll for the table: 1 to 5 picks that word, 6 means everyone chooses.
+- Books alternate between drawing and guessing and travel in joining order. There is no clock; books queue up behind slow players.
+- With an even number of players you draw your own word first. With an odd number your neighbor draws it, so books end on a guess. A book stops after 8 pages.
+- Someone with nothing on their pile can skip a player whose phone has died. That book may then end on a drawing.
+- At the end the TV shows one book at a time and its owner turns the pages. No score.
+
+Words are edited at `/telestrations/words` (admin passcode). Drawings are only kept in memory, so a restart or redeploy ends a game in progress.
+
 ## How a Wheel of Fortune game works
 
 Create it on the TV at `/wheel-of-fortune`. The emcee and three players scan the QR code: the players take Red, Yellow and Blue in the order they join, and the emcee taps **Start Game**. Six regular puzzles are played, with a Triple Toss-Up set after puzzles 2 and 4 and the Bonus Round at the end (any of those is skipped if the puzzle store has none of it).

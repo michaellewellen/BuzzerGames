@@ -1,0 +1,27 @@
+@using System.Globalization
+
+@* A finished drawing. Points are fractions of a square page, so it looks the same on a phone and on the TV. *@
+
+<svg class="tl-picture" viewBox="0 0 1000 1000" role="img" aria-label="A drawing">
+    <rect width="1000" height="1000" fill="#fff" />
+    @foreach (var s in Strokes)
+    {
+        @if (s.Xy.Length == 2)
+        {
+            <circle cx="@N(s.Xy[0])" cy="@N(s.Xy[1])" r="@N((float)s.Width / 2)" fill="@s.Color" />
+        }
+        else
+        {
+            <polyline points="@Points(s)" fill="none" stroke="@s.Color" stroke-width="@N((float)s.Width)" stroke-linecap="round" stroke-linejoin="round" />
+        }
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TeleStroke> Strokes { get; set; } = default!;
+
+    private static string N(float v) => (v * 1000).ToString("0.#", CultureInfo.InvariantCulture);
+
+    private static string Points(TeleStroke s) =>
+        string.Join(' ', Enumerable.Range(0, s.Xy.Length / 2).Select(i => N(s.Xy[i * 2]) + "," + N(s.Xy[i * 2 + 1])));
+}

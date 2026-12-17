@@ -1107,6 +1107,7 @@ AmericaSaysWebChecks.Run(Run);
 OnePercentWebChecks.Run(Run);
 PictionaryWebChecks.Run(Run);
 TabooWebChecks.Run(Run);
+TeleWebChecks.Run(Run);
 NertzWebChecks.Run(Run);
 WizardWebChecks.Run(Run);
 YahtzeeWebChecks.Run(Run);

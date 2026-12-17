@@ -1,0 +1,108 @@
+@inject IJSRuntime JS
+
+@* The big screen: who is holding up the works, and at the end, the books one page at a time. It shows no words or drawings before then. *@
+
+@{
+    var s = Snapshot;
+}
+
+<main class="tv tl-tv">
+    <header class="tb-head">
+        <h1>TELESTRATIONS</h1>
+        <span>Room <b>@s.Code</b></span>
+    </header>
+
+    @switch (s.Phase)
+    {
+        case TelePhase.Lobby:
+            <div id="qr-@s.Code" class="qr tb-qr"></div>
+            <p class="tb-big">Scan to join · room <b>@s.Code</b></p>
+            <p class="muted">@_joinUrl</p>
+            <ul class="tl-names">
+                @foreach (var p in s.Players) { <li @key="p.Id">@p.Name</li> }
+            </ul>
+            <p class="muted">@TeleGame.MinPlayers to @TeleGame.MaxPlayers players. Start the game from any phone once everyone is in.</p>
+            break;
+
+        case TelePhase.Rolling:
+            <section class="tl-middle">
+                <p class="tb-huge">Look at your card</p>
+                <PictDie Value="null" Big="true" />
+                <p class="tb-big">Somebody roll the die from a phone.</p>
+            </section>
+            break;
+
+        case TelePhase.Playing:
+            <section class="tl-middle">
+                <div class="tl-roll"><PictDie Value="s.Roll" /><p class="tb-big">@(s.Roll == 6 ? "A six: choose any word on your card!" : $"Everyone takes word {s.Roll}.")</p></div>
+                <ul class="tl-table">
+                    @foreach (var p in s.Players)
+                    {
+                        <li @key="p.Id" class="@(p.Away ? "away" : p.Waiting > 1 ? "stacked" : p.Waiting == 0 ? "idle" : "")">
+                            <b>@p.Name</b>
+                            <span>@(p.Away ? "skipped" : p.Waiting == 0 ? "waiting…" : p.Waiting == 1 ? "📒" : $"📒 × {p.Waiting}")</span>
+                        </li>
+                    }
+                </ul>
+                @if (Slowest(s) is { } slow) { <p class="tb-big">@slow.Name has a pile of @slow.Waiting. No pressure.</p> }
+                <p class="muted">@s.BooksDone of @s.Players.Count books finished</p>
+            </section>
+            break;
+
+        case TelePhase.Reveal when s.Reveal is { } r:
+            <section class="tl-middle">
+                <p class="tb-big">@r.Owner's book <span class="muted">(@(r.Book + 1) of @r.Books)</span></p>
+                @if (r.Shown == 0)
+                {
+                    <p class="tb-huge">Ready, @(r.Owner)?</p>
+                    <p class="muted">Turn the pages from your phone.</p>
+                }
+                else if (r.Page is null)
+                {
+                    <p class="tb-big">The secret word was</p>
+                    <p class="tl-word">@r.Word</p>
+                }
+                else if (r.Page.Drawing is { } drawing)
+                {
+                    <p class="tb-big">@r.Page.Author drew</p>
+                    <div class="tl-sheet"><TelePicture Strokes="drawing" /></div>
+                }
+                else
+                {
+                    <p class="tb-big">@r.Page.Author guessed</p>
+                    <p class="tl-word">@r.Page.Guess</p>
+                }
+                <p class="muted">Page @r.Shown of @r.Last</p>
+            </section>
+            break;
+
+        case TelePhase.Done:
+            <section class="tl-middle">
+                <p class="tb-huge tb-win">The end!</p>
+                <p class="tb-big">Play again, or look through the books once more, from any phone.</p>
+            </section>
+            break;
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public TeleSnapshot Snapshot { get; set; } = default!;
+
+    private string _joinUrl = "";
+    private bool _qrDrawn;
+
+    private static TelePlayerInfo? Slowest(TeleSnapshot s) => s.Players.Where(p => p.Waiting > 1).MaxBy(p => p.Waiting);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Snapshot.Phase != TelePhase.Lobby)
+        {
+            _qrDrawn = false;
+            return;
+        }
+        if (_qrDrawn) return;
+        _qrDrawn = true;
+        _joinUrl = await JS.InvokeAsync<string>("bg.renderQr", $"qr-{Snapshot.Code}", $"/telestrations/{Snapshot.Code}");
+        StateHasChanged();
+    }
+}

@@ -2676,3 +2676,30 @@ html:has(.tb-phone), html:has(.tb-tv) { background: #2b1250; }
 .tb-found li { display: flex; align-items: center; gap: .6rem; padding: .4rem 0; border-bottom: 1px solid rgba(255, 255, 255, .12); }
 .tb-found li > span:nth-child(2) { flex: 1; }
 .tb-found small { display: block; opacity: .7; }
+
+/* ---------- Telestrations ---------- */
+
+html:has(.tl-phone), body:has(.tl-phone), body:has(.tl-tv) { background: #123a8f; min-height: 100vh; }
+
+.tl-book { text-align: center; max-width: 26rem; margin: 0 auto; }
+.tl-title { margin: .2rem 0; letter-spacing: .08em; color: #ffd83d; font-size: 1.7rem; }
+.tl-prompt { font-size: 1.7rem; font-weight: 900; margin: .2rem 0; overflow-wrap: anywhere; }
+.tl-canvas.pt-canvas { width: min(100%, 55vh); aspect-ratio: 1; max-height: none; margin: 0 auto; }
+.tl-picture { display: block; width: min(100%, 55vh); aspect-ratio: 1; margin: .4rem auto .8rem; border-radius: .6rem; }
+.tl-pad .pt-tools { justify-content: center; }
+.tl-stack { text-align: center; font-weight: 700; color: #ffd83d; margin: .3rem 0; }
+.tl-card { text-align: left; display: inline-block; font-size: 1.3rem; font-weight: 700; line-height: 1.8; }
+.tl-names { list-style: none; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+.tl-names li { background: rgba(255, 255, 255, .12); border-radius: 2rem; padding: .4rem 1rem; font-weight: 700; }
+.tl-skip { max-width: 26rem; margin: 1rem auto; text-align: center; }
+
+.tv.tl-tv { background: #123a8f; height: auto; min-height: 100vh; overflow: auto; padding: 2vh 3vw; text-align: center; border-top: 1.2vh solid #ffd83d; }
+.tl-tv .tl-names { font-size: 3vh; }
+.tl-middle { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.tl-roll { display: flex; align-items: center; gap: 2vw; }
+.tl-table { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.5vh 1.5vw; width: 100%; }
+.tl-table li { display: flex; justify-content: space-between; padding: 1.5vh 1vw; border-radius: .8rem; background: rgba(255, 255, 255, .12); font-size: 3.2vh; border: .4vh solid transparent; }
+.tl-table li.stacked { border-color: #ffd83d; }
+.tl-table li.idle, .tl-table li.away { opacity: .55; }
+.tl-word { font-size: 10vh; font-weight: 900; margin: 1vh 0; color: #ffd83d; overflow-wrap: anywhere; }
+.tl-sheet .tl-picture { width: 66vh; max-width: 90vw; }

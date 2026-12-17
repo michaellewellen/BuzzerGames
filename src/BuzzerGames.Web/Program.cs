@@ -73,6 +73,9 @@ builder.Services.AddPictionary();
 // Taboo keeps its cards in the same data folder (a taboo/ sub-folder).
 builder.Services.AddTaboo();
 
+// Telestrations keeps its words in the same data folder (a telestrations/ sub-folder).
+builder.Services.AddTelestrations();
+
 // Nertz keeps nothing on disk: just the running games.
 builder.Services.AddNertz();
 
