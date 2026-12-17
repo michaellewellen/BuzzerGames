@@ -51,7 +51,7 @@ static class TabooWebChecks
             game.Buzz(judges[0], game.Snapshot().CardNumber);
             Need(Phone(judges[0]).Contains("No violation"), "ruling buttons");
             Need(!Phone(giver).Contains("No violation"), "not for the giver");
-            Need(Tv().Contains("TABOO!") && !Tv().Contains(">" + word + "<"), "TV shows the buzz, not the card");
+            Need(Tv().Contains("BUZZ!") && !Tv().Contains(">" + word + "<"), "TV shows the buzz, not the card");
         });
     }
 }

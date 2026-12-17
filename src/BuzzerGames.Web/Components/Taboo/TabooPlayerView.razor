@@ -126,7 +126,7 @@
 
                         @if (s.Phase == TabooPhase.Buzzed)
                         {
-                            <p class="big-message">TABOO!</p>
+                            <p class="big-message">BUZZ!</p>
                             @if (amJudge)
                             {
                                 if (me.Id != s.BuzzerId) { <p class="hint">@s.Player(s.BuzzerId)?.Name buzzed and decides. (Anyone on your team can, if their phone has dozed off.)</p> }
