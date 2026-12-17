@@ -107,7 +107,7 @@ window.yz = (function () {
       for (var tries = 0; tries < 60; tries++) {
         var fx = mx + Math.random() * (1 - 2 * mx), fy = my + Math.random() * (1 - 2 * my);
         var ok = true;
-        for (var j = 0; j < 5; j++) {
+        for (var j = 0; j < s.dice.length; j++) {
           if (j === i || !s.pos[j]) continue;
           var dx = (fx - s.pos[j].x) * W, dy = (fy - s.pos[j].y) * H;
           if (Math.sqrt(dx * dx + dy * dy) < d * 1.45) { ok = false; break; }
@@ -168,14 +168,18 @@ window.yz = (function () {
     }, ms + 40);
   }
 
-  function ensure(id) {
+  function ensure(id, count, classes) {
     var el = document.getElementById(id);
     if (!el) return null;
     var s = stages[id];
     if (s && s.el === el) return s;
     el.innerHTML = '';
-    s = stages[id] = { el: el, dice: [], pos: [], yaw: [0, 0, 0, 0, 0], values: [0, 0, 0, 0, 0], seq: null, turnSeq: null, anims: [], landing: [0, 0, 0, 0, 0], token: 0, ref: null, canHold: false, held: [false, false, false, false, false], noClickUntil: 0 };
-    for (var i = 0; i < 5; i++) { var w = buildDie(i); el.appendChild(w); s.dice.push(w); }
+    s = stages[id] = { el: el, dice: [], pos: [], yaw: [], values: [], seq: null, turnSeq: null, anims: [], landing: [], token: 0, ref: null, canHold: false, held: [], noClickUntil: 0 };
+    for (var i = 0; i < count; i++) {
+      var w = buildDie(i);
+      if (classes && classes[i]) w.classList.add(classes[i]);
+      el.appendChild(w); s.dice.push(w); s.values.push(0); s.yaw.push(0); s.held.push(false); s.landing.push(0);
+    }
     layout(s);
     grabDice(s);
     el.addEventListener('click', function (e) {
@@ -185,7 +189,7 @@ window.yz = (function () {
       var i = parseInt(w.getAttribute('data-die'), 10);
       s.ref.invokeMethodAsync('ToggleHold', i);
     });
-    window.addEventListener('resize', function () { if (stages[id] === s) { layout(s); for (var i = 0; i < 5; i++) if (s.values[i]) setStill(s, i); } });
+    window.addEventListener('resize', function () { if (stages[id] === s) { layout(s); for (var i = 0; i < s.dice.length; i++) if (s.values[i]) setStill(s, i); } });
     return s;
   }
 
@@ -223,9 +227,11 @@ window.yz = (function () {
     s.el.addEventListener('pointercancel', function (e) { end(e, true); });
   }
 
-  // st: { dice:[5], held:[5], rolled:[5], seq, turnSeq, canHold, sound }
+  // st: { dice:[n], held:[n], rolled:[n], seq, turnSeq, canHold, sound, classes:[n] }. Yahtzee has five dice; Qwixx six, coloured by class,
+  // and a die whose value is 0 has been taken off the table.
   function sync(id, ref, st) {
-    var s = ensure(id);
+    var n = st.dice.length;
+    var s = ensure(id, n, st.classes);
     if (!s) return;
     s.ref = ref;
     s.canHold = !!st.canHold;
@@ -241,13 +247,16 @@ window.yz = (function () {
       s.anims.forEach(function (a) { try { a.cancel(); } catch (e) { } });
       s.anims = [];
       s.dice.forEach(function (w) { w.classList.add('hidden'); w.classList.remove('held'); });
-      s.values = [0, 0, 0, 0, 0];
+      s.values = s.values.map(function () { return 0; });
       s.pos = [];
     }
 
     if (rolledNow || (firstLook && st.seq > 0 && !st.hasAnimated)) {
       var rolled = [];
-      for (var i = 0; i < 5; i++) if (st.rolled[i] || !s.values[i]) rolled.push(i);
+      for (var i = 0; i < n; i++) {
+        if (!st.dice[i]) { s.dice[i].classList.add('hidden'); s.values[i] = 0; s.pos[i] = null; }
+        else if (st.rolled[i] || !s.values[i]) rolled.push(i);
+      }
       s.token++;
       place(s, rolled);
       rolled.forEach(function (i) {
@@ -257,7 +266,7 @@ window.yz = (function () {
       });
     }
     s.seq = st.seq; s.turnSeq = st.turnSeq;
-    for (var k = 0; k < 5; k++) {
+    for (var k = 0; k < n; k++) {
       s.dice[k].classList.toggle('held', !!st.held[k] && st.dice[k] > 0);
       s.held[k] = !!st.held[k];
     }

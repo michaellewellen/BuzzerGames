@@ -1108,6 +1108,7 @@ OnePercentWebChecks.Run(Run);
 PictionaryWebChecks.Run(Run);
 TabooWebChecks.Run(Run);
 TeleWebChecks.Run(Run);
+QwixxWebChecks.Run(Run);
 NertzWebChecks.Run(Run);
 WizardWebChecks.Run(Run);
 YahtzeeWebChecks.Run(Run);

@@ -605,6 +605,7 @@ TeleChecks.Run(Run);
 NertzChecks.Run(Run);
 WizardChecks.Run(Run);
 YahtzeeChecks.Run(Run);
+QwixxChecks.Run(Run);
 GreenTeamChecks.Run(Run);
 
 Console.WriteLine();

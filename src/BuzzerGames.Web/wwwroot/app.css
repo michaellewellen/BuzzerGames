@@ -2707,3 +2707,87 @@ html:has(.tl-phone), body:has(.tl-phone), body:has(.tl-tv) { background: #123a8f
 /* Yahtzee: dice can be grabbed and slid up, so the page must not scroll under the finger */
 .yz-stage.can-hold .yz-die:not(.held) { touch-action: none; }
 .yz-stage.can-hold { user-select: none; -webkit-user-select: none; }
+
+/* ---------------------------------------------------------------- Qwixx */
+.qx-logo, .qx-title { color: #cbe32c; font-weight: 900; letter-spacing: .04em; text-shadow: 0 .12em 0 #b4540b; }
+.qx-title { font-size: 5rem; margin: 0; }
+.qx-phone { width: 100%; max-width: 56rem; margin: 0 auto; padding: .4rem; box-sizing: border-box; }
+.qx-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem; min-height: 2rem; }
+.qx-mini { display: inline-flex; gap: .25rem; }
+.qx-m { width: 1.7rem; height: 1.7rem; display: grid; place-items: center; border-radius: .35rem; font-weight: 900; background: #fdfaf0; color: #111; }
+.qx-m2 { background: #d7262b; color: #fff; } .qx-m3 { background: #f5c400; } .qx-m4 { background: #2e9e46; color: #fff; } .qx-m5 { background: #2458c5; color: #fff; }
+.qx-news { color: #ffd34d; font-weight: 800; }
+.qx-ask { text-align: center; } .qx-ask p { margin: .25rem 0; }
+.qx-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; margin-bottom: .35rem; }
+.qx-actions .btn { margin: 0; }
+.qx-wait { text-align: center; margin: .25rem 0; }
+.qx-bots { display: flex; justify-content: center; gap: .5rem; flex-wrap: wrap; margin-bottom: .6rem; }
+.qx-others { display: block; margin: .6rem auto; }
+.qx-rotate { display: none; text-align: center; font-size: .85rem; margin: .3rem 0; }
+@media (orientation: portrait) { .qx-rotate { display: block; } }
+.qx-throw .yz-stage { max-width: 24rem; margin: 0 auto; }
+.qx-cup { width: 11rem; }
+.qx-cuptext { font: 900 44px "Baloo 2", "Poppins", sans-serif; fill: #cbe32c; stroke: #7a3a06; stroke-width: 1px; }
+/* a phone held sideways: the sheet fills the height, with the dice readout and the buttons beside it (above it while you're rolling) */
+@media (orientation: landscape) and (max-height: 540px) {
+    .qx-phone { max-width: none; }
+    .qx-play { display: flex; flex-direction: row-reverse; align-items: flex-start; gap: .5rem; }
+    .qx-side { flex: 1 0 11rem; min-width: 0; font-size: .9rem; }
+    .qx-main { flex: 0 1 calc((100vh - 1rem) * 1.6); min-width: 0; }
+    .qx-play.rolling { display: block; }
+    .qx-play.rolling .qx-main { max-width: 40rem; margin: 0 auto; }
+    .qx-throw { display: flex; align-items: center; gap: .6rem; justify-content: center; }
+    .qx-throw .yz-stage { flex: 0 1 18rem; margin: 0; }
+    .qx-throw .qx-cup { width: 7rem; }
+}
+
+/* coloured dice */
+.yz-die.qx-die-red .yz-face { background: linear-gradient(145deg, #ee4a47, #b3141c); border-color: #8d0f15; }
+.yz-die.qx-die-yellow .yz-face { background: linear-gradient(145deg, #ffdb33, #e0a800); border-color: #a87f00; }
+.yz-die.qx-die-green .yz-face { background: linear-gradient(145deg, #45bb5c, #1f7c34); border-color: #165c26; }
+.yz-die.qx-die-blue .yz-face { background: linear-gradient(145deg, #3f78e0, #1b459c); border-color: #133374; }
+.yz-die[class*="qx-die-"] .yz-face .p { background: #fff; }
+.yz-die.qx-die-yellow .yz-face .p { background: #1c1600; }
+
+/* the score sheet: everything is sized from the sheet's own width */
+.qx-sheet { container-type: inline-size; width: 100%; background: #fbfbf8; color: #222; border-radius: .6rem; padding: .35rem; box-sizing: border-box; margin-bottom: .4rem; text-align: left; }
+.qx-sheet.roller { box-shadow: 0 0 0 .18rem #ffd34d; }
+.qx-head { display: flex; align-items: center; gap: 1.5cqw; font-size: 3cqw; line-height: 1.5; }
+.qx-tag { background: #ffd34d; border-radius: 1cqw; padding: 0 1cqw; font-size: 2.3cqw; font-weight: 800; }
+.qx-tag.wait { background: #dde3ee; }
+.qx-atleast { margin-left: auto; font-size: 2.1cqw; font-weight: 700; }
+.qx-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: .8cqw; padding: .8cqw; margin-top: .8cqw; border-radius: 1.4cqw; background: var(--qx); }
+.qx-r0 { --qx: #c4314b; } .qx-r1 { --qx: #f2b807; } .qx-r2 { --qx: #2f8f72; } .qx-r3 { --qx: #2c62b8; }
+.qx-row.closed { opacity: .55; }
+.qx-cell { position: relative; width: 100%; min-width: 0; margin: 0; aspect-ratio: 1 / 1.05; border: 0; padding: 0; border-radius: 1cqw; background: rgba(255, 255, 255, .82); color: var(--qx); font-size: 3.9cqw; font-weight: 900; font-family: inherit; line-height: 1; }
+.qx-cell:disabled { color: var(--qx); opacity: 1; }
+.qx-r1 .qx-cell { color: #8a6500; }
+.qx-cell.gone { background: rgba(255, 255, 255, .35); color: rgba(0, 0, 0, .35); }
+.qx-cell.x::after, .qx-lock.x::after { content: "✕"; position: absolute; inset: 0; display: grid; place-items: center; color: #141414; font-size: 6.4cqw; font-weight: 900; }
+.qx-cell.legal { cursor: pointer; background: #fff; box-shadow: 0 0 0 .6cqw #fff, 0 0 2.2cqw 1cqw #fff36b; animation: qx-glow 1s ease-in-out infinite alternate; z-index: 1; }
+.qx-cell.chosen { background: #111; color: #fff; animation: none; }
+@keyframes qx-glow { from { transform: scale(1); } to { transform: scale(1.09); } }
+.qx-lock { position: relative; align-self: center; aspect-ratio: 1; border-radius: 50%; background: rgba(255, 255, 255, .85); display: grid; place-items: center; font-size: 3cqw; }
+.qx-foot { display: flex; gap: 1.5cqw; margin-top: 1cqw; align-items: flex-end; }
+.qx-points { flex: 1; display: grid; grid-template-columns: repeat(12, 1fr); gap: .4cqw; text-align: center; font-size: 2cqw; }
+.qx-points span { border: 1px solid #999; border-radius: .6cqw; display: grid; line-height: 1.25; } .qx-points i { font-style: normal; border-bottom: 1px solid #999; }
+.qx-pens { display: grid; grid-template-columns: repeat(4, 3.6cqw); gap: .5cqw; font-size: 2cqw; }
+.qx-pens small { grid-column: 1 / -1; font-size: 2cqw; font-weight: 700; }
+.qx-pens span { height: 3.8cqw; border: 1px solid #666; border-radius: .5cqw; display: grid; place-items: center; }
+.qx-pens span.x::after { content: "✕"; font-weight: 900; font-size: 3.2cqw; }
+.qx-totals { display: flex; align-items: center; gap: .8cqw; margin-top: 1cqw; font-size: 2.6cqw; background: #cfd2d6; border-radius: 1cqw; padding: .8cqw; }
+.qx-totals i { font-style: normal; font-weight: 800; }
+.qx-t { flex: 1; text-align: center; font-weight: 900; font-size: 3.2cqw; border: .4cqw solid #222; border-radius: 1cqw; background: #fff; }
+.qx-t0 { border-color: #c4314b; background: #f7d5dc; } .qx-t1 { border-color: #f2b807; background: #fdf0c4; } .qx-t2 { border-color: #2f8f72; background: #cfe9e1; } .qx-t3 { border-color: #2c62b8; background: #d3e0f5; }
+.qx-sum { flex: 1.6; }
+
+/* the TV */
+.qx-tv-play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1.2vw; width: 100%; align-items: start; text-align: center; }
+.qx-tv-table h1, .qx-tv-table h2 { margin: .2rem 0 .5rem; }
+.qx-white { font-size: 2rem; margin: .5rem 0 0; }
+.qx-tv-sheets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5vw; align-content: start; }
+.qx-tv-sheets.n2 { grid-template-columns: minmax(0, 44rem); justify-content: center; }
+.qx-tv-sheets.n5, .qx-tv-sheets.n6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* seven or eight sheets: four across */
+.qx-tv-sheets.n7, .qx-tv-sheets.n8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.qx-tv-play:has(.n5, .n6, .n7, .n8) { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }

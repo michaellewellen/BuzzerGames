@@ -1,0 +1,45 @@
+@page "/qwixx"
+@inject QwixxRoomManager Rooms
+@inject NavigationManager Navigation
+
+<PageTitle>Qwixx</PageTitle>
+
+<main class="card center jeopardy-home">
+    <h1 class="qx-logo">Qwixx</h1>
+    <p class="muted">Six dice, four coloured rows. Cross off numbers from left to right, skip as few as you can, and lock a row. One to eight people, each on their own phone, with computer players if you like.</p>
+
+    <button class="btn btn-start" @onclick="CreateForTv">Start Qwixx on this screen</button>
+    <p class="muted">Open this on the TV or a computer: everyone scans the QR code with their phone to join and play.</p>
+    <button class="btn btn-quiet" @onclick="CreateOnPhone">No TV? Create a game on this phone</button>
+
+    <hr />
+
+    <h2>Have a room code?</h2>
+    <div class="button-row">
+        <input class="text-input code-input" placeholder="ABCD" maxlength="4" @bind="_code" @bind:event="oninput" @onkeydown="OnKeyDown" />
+        <button class="btn" @onclick="JoinGame">Go</button>
+    </div>
+    @if (_error is not null) { <p class="error">@_error</p> }
+
+    <a class="back-link" href="/board-games">All board games</a>
+</main>
+
+@code {
+    private string _code = "";
+    private string? _error;
+
+    private void CreateOnPhone() => Navigation.NavigateTo($"/qwixx/{Rooms.Create().Code}");
+    private void CreateForTv() => Navigation.NavigateTo($"/qwixx/{Rooms.Create().Code}/board");
+
+    private void JoinGame()
+    {
+        var game = Rooms.Find(_code);
+        if (game is null) { _error = "We couldn't find a game with that code."; return; }
+        Navigation.NavigateTo($"/qwixx/{game.Code}");
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") JoinGame();
+    }
+}

@@ -1,0 +1,50 @@
+@* One score sheet, laid out like the paper one. Sizes are all relative to its own width, so it is the same picture on a phone and on the TV.
+   On your own phone the lit squares are buttons. *@
+<div class="qx-sheet @(Player.IsRoller ? "roller" : "")">
+    <div class="qx-head">
+        <b>@Player.Name@(Player.IsBot ? " 🤖" : "")</b>
+        @if (Player.IsRoller) { <span class="qx-tag">rolling</span> }
+        @if (ShowDeciding && Player.Deciding) { <span class="qx-tag wait">choosing…</span> }
+        <span class="qx-atleast">At least 5 X's to lock</span>
+    </div>
+    @for (var r = 0; r < QwixxRules.Rows; r++)
+    {
+        var row = r;
+        var last = -1;
+        for (var i = 0; i < QwixxRules.Squares; i++) { if (Player.Crossed[row][i]) { last = i; } }
+        <div class="qx-row qx-r@(row) @(Closed[row] ? "closed" : "")">
+            @for (var p = 0; p < QwixxRules.Squares; p++)
+            {
+                var mark = new QxMark(row, QwixxRules.NumberAt(row, p));
+                var crossed = Player.Crossed[row][p];
+                var legal = Legal.Contains(mark);
+                <button class="qx-cell @(crossed ? "x" : p < last ? "gone" : "") @(legal ? "legal" : "") @(Chosen == mark ? "chosen" : "")"
+                        disabled="@(!legal)" @onclick="() => OnPick.InvokeAsync(mark)" aria-label="@($"{QwixxRules.RowNames[row]} {mark.Number}{(crossed ? ", crossed off" : legal ? ", may be crossed off" : "")}")">@mark.Number</button>
+            }
+            <span class="qx-lock @(Player.LockMark[row] ? "x" : "")">@(Closed[row] ? "🔒" : "🔓")</span>
+        </div>
+    }
+    <div class="qx-foot">
+        <div class="qx-points">
+            @for (var n = 1; n <= 12; n++) { <span @key="n"><i>@(n)x</i><b>@QwixxRules.Points(n)</b></span> }
+        </div>
+        <div class="qx-pens" aria-label="@($"{Player.Penalties} penalties")">
+            <small>penalty = -5</small>
+            @for (var i = 0; i < QwixxRules.MaxPenalties; i++) { <span class="@(i < Player.Penalties ? "x" : "")"></span> }
+        </div>
+    </div>
+    <div class="qx-totals">
+        <small>totals</small>
+        @for (var r = 0; r < QwixxRules.Rows; r++) { <span class="qx-t qx-t@(r)">@Player.RowScores[r]</span> <i>@(r < 3 ? "+" : "−")</i> }
+        <span class="qx-t qx-tp">@(Player.Penalties * QwixxRules.PenaltyPoints)</span> <i>=</i> <span class="qx-t qx-sum">@Player.Total</span>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public QxPlayerInfo Player { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<bool> Closed { get; set; } = default!;
+    [Parameter] public IReadOnlyList<QxMark> Legal { get; set; } = [];
+    [Parameter] public QxMark? Chosen { get; set; }
+    [Parameter] public EventCallback<QxMark> OnPick { get; set; }
+    [Parameter] public bool ShowDeciding { get; set; }
+}

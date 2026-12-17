@@ -1,0 +1,49 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* The six dice on the felt, drawn and thrown by wwwroot/js/yahtzee.js (the same tray Yahtzee uses). *@
+<div id="@_id" class="yz-stage qx-stage @(Big ? "big" : "")"></div>
+
+@code {
+    private static readonly string[] Colors = ["", "", "qx-die-red", "qx-die-yellow", "qx-die-green", "qx-die-blue"];
+    private static int _next;
+    private readonly string _id = $"qx-stage-{Interlocked.Increment(ref _next)}";
+    private DotNetObjectReference<QwixxDiceStage>? _self;
+
+    [Parameter, EditorRequired] public QxSnapshot Snapshot { get; set; } = default!;
+    [Parameter] public bool Big { get; set; }
+
+    /// <summary>This phone may throw: the dice can be grabbed and slid up.</summary>
+    [Parameter] public bool CanThrow { get; set; }
+    [Parameter] public EventCallback OnThrow { get; set; }
+
+    [JSInvokable] public Task SwipeThrow() => OnThrow.InvokeAsync();
+    [JSInvokable] public Task ToggleHold(int die) => Task.CompletedTask;   // nothing is held in Qwixx
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        _self ??= DotNetObjectReference.Create(this);
+        try
+        {
+            await JS.InvokeVoidAsync("yz.sync", _id, _self, new
+            {
+                dice = Snapshot.Dice,
+                held = new bool[6],
+                rolled = new[] { true, true, true, true, true, true },
+                seq = Snapshot.RollSeq,
+                turnSeq = 0,
+                canHold = CanThrow,
+                sound = true,
+                classes = Colors
+            });
+        }
+        catch (JSException) { }
+        catch (InvalidOperationException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("yz.drop", _id); } catch { }
+        _self?.Dispose();
+    }
+}

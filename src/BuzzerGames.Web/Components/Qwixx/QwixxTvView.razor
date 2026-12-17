@@ -1,0 +1,61 @@
+@inject IJSRuntime JS
+
+@* The big screen (optional): the dice, and everybody's sheet. It joins nobody, and choices stay hidden until everyone has made theirs. *@
+@{
+    var s = Snapshot;
+    var roller = s.Roller is { } id ? s.Player(id) : null;
+}
+
+<main class="tv yz-tv qx-tv">
+    @if (s.Phase == QxPhase.Lobby)
+    {
+        <div class="yz-tv-lobby">
+            <h1 class="qx-title">QWIXX</h1>
+            <div id="qr-@s.Code" class="qr yz-qr"></div>
+            <p class="yz-join">Scan to join · room <b>@s.Code</b></p>
+            <p class="muted">@_joinUrl</p>
+            <ul class="yz-tv-roster">@foreach (var p in s.Players) { <li @key="p.Id">@p.Name</li> }</ul>
+            @if (s.Players.Count == 0) { <p class="muted">Waiting for players to scan in.</p> }
+            else if (s.Bots > 0) { <p class="muted">plus @s.Bots computer player@(s.Bots == 1 ? "" : "s")</p> }
+        </div>
+    }
+    else
+    {
+        <div class="qx-tv-play">
+            <section class="qx-tv-table">
+                @if (s.Phase == QxPhase.GameOver)
+                {
+                    <h1>🏆 @string.Join(" & ", s.Winners.Select(w => s.Player(w)?.Name ?? "?")) @(s.Winners.Count == 1 ? "wins" : "win")!</h1>
+                }
+                else if (roller is not null)
+                {
+                    <h2>@roller.Name@(s.Phase == QxPhase.Roll ? " to roll" : " rolled")</h2>
+                }
+                <QwixxDiceStage Snapshot="s" Big="true" />
+                @if (s.Phase is QxPhase.White or QxPhase.Color) { <p class="qx-white">White dice: <b>@s.WhiteSum</b></p> }
+                @if (s.Phase == QxPhase.White) { <p class="muted">Everyone may cross off @s.WhiteSum. It is optional.</p> }
+                @if (s.Phase == QxPhase.Color && roller is not null) { <p class="muted">@roller.Name may add a white die to a coloured die.</p> }
+                @if (s.News is not null) { <p class="qx-news">@s.News</p> }
+            </section>
+            <section class="qx-tv-sheets n@(s.Players.Count)">
+                @foreach (var p in s.Players) { <QwixxSheet @key="p.Id" Player="p" Closed="s.Closed" ShowDeciding="true" /> }
+            </section>
+        </div>
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public QxSnapshot Snapshot { get; set; } = default!;
+
+    private string _joinUrl = "";
+    private bool _qrDrawn;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Snapshot.Phase != QxPhase.Lobby) { _qrDrawn = false; return; }
+        if (_qrDrawn) return;
+        _qrDrawn = true;
+        _joinUrl = await JS.InvokeAsync<string>("bg.renderQr", $"qr-{Snapshot.Code}", $"/qwixx/{Snapshot.Code}");
+        StateHasChanged();
+    }
+}

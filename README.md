@@ -273,6 +273,17 @@ The card editor is at `/taboo/cards` (admin passcode). It refuses a second card 
 
 Words are edited at `/telestrations/words` (admin passcode). Drawings are only kept in memory, so a restart or redeploy ends a game in progress.
 
+## How a Qwixx game works
+
+Board Games, then Qwixx. One to eight people, each on their own phone (best held sideways), with an optional TV that shows the dice and every sheet. Computer players can be added up to a table of five; someone playing alone gets at least one.
+
+- **Rolling.** The roller shakes the phone and stops, or grabs the dice and slides up.
+- **White dice.** Everyone may cross off the sum of the two white dice in any row. Choices stay hidden until everyone has made one.
+- **Coloured die.** The roller alone may then add one white die to one coloured die and cross that off in that colour.
+- **Crossing off** is optional and goes left to right. A roller who crosses nothing all turn takes a -5 penalty.
+- **Locking** the last square of a row needs five crosses already in it, and the lock counts as one more. That colour's die leaves the game.
+- **The end** comes when two rows are locked or someone has four penalties.
+
 ## How a Wheel of Fortune game works
 
 Create it on the TV at `/wheel-of-fortune`. The emcee and three players scan the QR code: the players take Red, Yellow and Blue in the order they join, and the emcee taps **Start Game**. Six regular puzzles are played, with a Triple Toss-Up set after puzzles 2 and 4 and the Bonus Round at the end (any of those is skipped if the puzzle store has none of it).

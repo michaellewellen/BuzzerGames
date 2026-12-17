@@ -1,0 +1,205 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@*
+    A player's phone, best held sideways: your own score sheet, with the squares you may cross off lit up. When it is your roll, shake the phone
+    and stop (or grab the dice and slide up). Crossing off is always optional; a roller who crosses nothing takes a penalty.
+*@
+@{
+    var s = Snapshot;
+    var h = Hand;
+    var mine = s.Player(PlayerId);
+    var roller = s.Roller is { } id ? s.Player(id) : null;
+    var waiting = s.Players.Where(p => p.Deciding && p.Id != PlayerId).Select(p => p.Name).ToList();
+}
+
+<main class="qx-phone">
+    @if (s.Phase == QxPhase.Lobby)
+    {
+        <section class="card center">
+            <h2>You're in, @h.Name!</h2>
+            <p class="muted">Room <b>@s.Code</b>. Others join from the Qwixx page with this code. The TV is optional.</p>
+            <ul class="yz-roster">
+                @foreach (var p in s.Players) { <li @key="p.Id">@p.Name@if (p.Id == PlayerId) { <span class="muted"> (you)</span> }</li> }
+            </ul>
+            @if (s.MaxBots > 0)
+            {
+                <p><b>Computer players</b></p>
+                <div class="qx-bots" role="group" aria-label="Computer players">
+                    @for (var n = s.Humans == 1 ? 1 : 0; n <= s.MaxBots; n++)
+                    {
+                        var count = n;
+                        <button class="btn @(s.Bots == count ? "btn-start" : "btn-quiet")" @onclick="() => SetBots(count)">@count</button>
+                    }
+                </div>
+            }
+            else { <p class="muted">A table of five or more has no computer players.</p> }
+            <button class="btn btn-start btn-wide" @onclick="StartGame">Start Qwixx</button>
+            @if (_message is not null) { <p class="error">@_message</p> }
+        </section>
+    }
+    else if (mine is not null)
+    {
+        <div class="qx-play @(h.CanRoll ? "rolling" : "")">
+        <div class="qx-side">
+        <header class="qx-bar">
+            @if (s.Phase == QxPhase.GameOver)
+            {
+                <b>🏆 @string.Join(" & ", s.Winners.Select(w => s.Player(w)?.Name ?? "?")) @(s.Winners.Count == 1 ? "wins" : "win")!</b>
+            }
+            else if (s.Phase == QxPhase.Roll)
+            {
+                <b>@(h.CanRoll ? "Your roll! Shake, then stop." : $"{roller?.Name} is about to roll…")</b>
+            }
+            else
+            {
+                <span class="qx-mini" aria-label="The dice">
+                    @for (var i = 0; i < 6; i++)
+                    {
+                        if (s.Dice[i] > 0) { <span class="qx-m qx-m@(i)">@s.Dice[i]</span> }
+                    }
+                </span>
+                <b>White = @s.WhiteSum</b>
+            }
+            @if (s.News is not null) { <span class="qx-news">@s.News</span> }
+        </header>
+
+        @if (h.Deciding && !_settling)
+        {
+            <div class="qx-ask">
+                <p>
+                    @if (h.Legal.Count == 0) { <b>Nothing can be crossed off.</b> }
+                    else if (s.Phase == QxPhase.White) { <b>Cross off a lit @(s.WhiteSum)?</b> }
+                    else { <b>Your colour turn: white die + coloured die.</b> }
+                    <span> Crossing off is optional.@(h.SkipCostsPenalty ? " But if you mark nothing this turn, it costs 5." : "")</span>
+                </p>
+                <div class="qx-actions">
+                    @if (_chosen is { } c)
+                    {
+                        <button class="btn btn-start" @onclick="Confirm">Cross off @QwixxRules.RowNames[c.Row] @c.Number</button>
+                    }
+                    <button class="btn btn-quiet" @onclick="Pass">@(h.SkipCostsPenalty ? "Take the penalty (-5)" : "Skip")</button>
+                </div>
+            </div>
+        }
+        else if (s.Phase is QxPhase.White or QxPhase.Color && !_settling)
+        {
+            <p class="qx-wait muted">@(waiting.Count > 0 ? "Waiting for " + string.Join(", ", waiting) + "…" : $"{roller?.Name} is choosing…")</p>
+        }
+
+        @if (s.Phase == QxPhase.GameOver)
+        {
+            <button class="btn btn-start btn-wide" @onclick="PlayAgain">Play again</button>
+            <button class="btn btn-quiet btn-wide" @onclick="BackToLobby">Back to the lobby</button>
+        }
+
+        </div>
+        <div class="qx-main">
+        @if (h.CanRoll)
+        {
+            <div class="qx-throw">
+                <QwixxDiceStage Snapshot="s" CanThrow="true" OnThrow="Thrown" />
+                <div class="yz-cuebox">
+                    <div class="yz-cup qx-cup" @key="@("cup")" aria-label="Dice cup: grab the dice and slide up to throw">
+                        <svg viewBox="0 -28 200 263" class="yz-cupsvg" aria-hidden="true">
+                            <path d="M15 30 L15 200 A85 18 0 0 0 185 200 L185 30 Z" fill="#ef7a1a" stroke="#7a3a06" stroke-width="3" stroke-linejoin="round" />
+                            <ellipse cx="100" cy="30" rx="85" ry="18" fill="#3a1c04" stroke="#7a3a06" stroke-width="3" />
+                            @for (var i = 0; i < 6; i++)
+                            {
+                                <rect x="@(26 + i * 25)" y="@(i % 2 == 0 ? -2 : 8)" width="28" height="28" rx="6" fill="@CupColors[i]" stroke="#333" stroke-width="1.5" transform="rotate(@((i * 41 % 50) - 24) @(40 + i * 25) 16)" />
+                            }
+                            <text x="100" y="140" text-anchor="middle" class="qx-cuptext">QWIXX</text>
+                        </svg>
+                    </div>
+                    @if (_motion == "needs-permission") { <button class="btn btn-quiet" @onclick="EnableMotion">Turn on shake to roll</button> }
+                    <p class="muted yz-cuehelp">Shake and stop, or grab the dice and slide up.</p>
+                    <button class="btn btn-quiet yz-rollbtn" @onclick="Throw">Just roll</button>
+                </div>
+            </div>
+        }
+
+        <QwixxSheet Player="mine" Closed="s.Closed" Legal="@(_settling ? [] : h.Legal)" Chosen="_chosen" OnPick="Pick" />
+        <p class="muted qx-rotate">Turn your phone sideways for a bigger sheet.</p>
+
+        </div>
+        </div>
+
+        <button class="btn btn-quiet qx-others" @onclick="() => _showOthers = !_showOthers">@(_showOthers ? "Hide the other sheets" : "See the other sheets")</button>
+        @if (_showOthers)
+        {
+            @foreach (var p in s.Players.Where(p => p.Id != PlayerId)) { <QwixxSheet @key="p.Id" Player="p" Closed="s.Closed" ShowDeciding="true" /> }
+        }
+        @if (_message is not null) { <p class="error">@_message</p> }
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public QwixxGame Game { get; set; } = default!;
+    [Parameter, EditorRequired] public QxSnapshot Snapshot { get; set; } = default!;
+    [Parameter, EditorRequired] public QxHand Hand { get; set; } = default!;
+    [Parameter, EditorRequired] public Guid Token { get; set; }
+    [Parameter, EditorRequired] public Guid PlayerId { get; set; }
+
+    private static readonly string[] CupColors = ["#fff", "#fff", "#d7262b", "#f5c400", "#2e9e46", "#2458c5"];
+    private DotNetObjectReference<QwixxPlayerView>? _self;
+    private string _motion = "ready";
+    private string? _message;
+    private QxMark? _chosen;
+    private bool _showOthers;
+    private bool _settling;
+    private int _lastSeq = -1;
+
+    protected override void OnParametersSet()
+    {
+        if (_lastSeq >= 0 && Snapshot.RollSeq != _lastSeq)
+        {
+            // hold the lit squares back until the dice on the TV have stopped
+            _settling = true;
+            _ = Settle();
+        }
+        _lastSeq = Snapshot.RollSeq;
+        if (_chosen is { } c && !Hand.Legal.Contains(c)) _chosen = null;
+    }
+
+    private async Task Settle()
+    {
+        await Task.Delay(2200);
+        _settling = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        _self ??= DotNetObjectReference.Create(this);
+        try
+        {
+            if (firstRender) _motion = await JS.InvokeAsync<string>("yz.motionState");
+            await JS.InvokeVoidAsync("yz.arm", _self, Hand.CanRoll);
+            if (Hand.CanRoll) await JS.InvokeVoidAsync("yz.cup", _self);
+        }
+        catch (JSException) { }
+        catch (InvalidOperationException) { }
+        if (firstRender) StateHasChanged();
+    }
+
+    [JSInvokable]
+    public async Task Thrown() => await InvokeAsync(() => { if (Hand.CanRoll) Throw(); StateHasChanged(); });
+
+    private async Task EnableMotion() => _motion = await JS.InvokeAsync<string>("yz.enableMotion");
+
+    private void Throw() => Report(Game.Roll(Token));
+    private void Pick(QxMark m) => _chosen = _chosen == m ? null : m;
+    private void Confirm() { if (_chosen is { } m) { _chosen = null; Report(Game.Choose(Token, m)); } }
+    private void Pass() { _chosen = null; Report(Game.Choose(Token, null)); }
+    private void SetBots(int n) => Report(Game.SetBots(Token, n));
+    private void StartGame() => Report(Game.Start(Token));
+    private void PlayAgain() => Report(Game.PlayAgain(Token));
+    private void BackToLobby() => Report(Game.BackToLobby(Token));
+    private void Report(BuzzerGames.Core.Jeopardy.Result result) => _message = result.Ok ? null : result.Error;
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("yz.arm", null, false); } catch { }
+        _self?.Dispose();
+    }
+}
