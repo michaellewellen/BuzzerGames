@@ -1,0 +1,60 @@
+@page "/couch"
+@inject YahtzeeRoomManager Yahtzee
+@inject QwixxRoomManager Qwixx
+@inject WizardRoomManager Wizard
+@inject NavigationManager Navigation
+
+<PageTitle>Couch Games · BuzzerGames</PageTitle>
+
+@* Games that need no TV and no emcee: just phones. This is also the page the installed home-screen icon opens. *@
+<main class="picker couch">
+    <h1 class="site-title"><img src="/images/games/buzzr.png" alt="BUZZR" /></h1>
+    <p class="tagline">Couch games: phones only</p>
+
+    <div class="couch-list">
+        <button class="couch-game" @onclick="PlayYahtzee">
+            <img src="/images/games/yahtzee.png" alt="" /><span><b>Yahtzee</b><small>One to six players. Shake, stop, throw.</small></span>
+        </button>
+        <button class="couch-game" @onclick="PlayQwixx">
+            <img src="/images/games/qwixx.png" alt="" /><span><b>Qwixx</b><small>Solo or with your wife; computer players fill in.</small></span>
+        </button>
+        <button class="couch-game" @onclick="PlayWizard">
+            <img src="/images/games/wizard.png" alt="" /><span><b>Wizard</b><small>Three to six seats; computer players fill the empty ones.</small></span>
+        </button>
+    </div>
+
+    <h2>Joining a game someone started?</h2>
+    <div class="button-row">
+        <input class="text-input code-input" placeholder="ABCD" maxlength="4" @bind="_code" @bind:event="oninput" @onkeydown="OnKeyDown" />
+        <button class="btn" @onclick="Join">Go</button>
+    </div>
+    <p class="muted">Type the room code. It finds the game whichever one it is.</p>
+    @if (_error is not null) { <p class="error">@_error</p> }
+
+    <a class="back-link" href="/">All games</a>
+</main>
+
+@code {
+    private string _code = "";
+    private string? _error;
+
+    private void PlayYahtzee() => Navigation.NavigateTo("/yahtzee/" + Yahtzee.Create().Code);
+    private void PlayQwixx() => Navigation.NavigateTo("/qwixx/" + Qwixx.Create().Code);
+    private void PlayWizard() => Navigation.NavigateTo("/wizard/" + Wizard.Create().Code);
+
+    private void Join()
+    {
+        var code = _code.Trim();
+        string? path =
+            Yahtzee.Find(code) is { } y ? $"/yahtzee/{y.Code}" :
+            Qwixx.Find(code) is { } q ? $"/qwixx/{q.Code}" :
+            Wizard.Find(code) is { } w ? $"/wizard/{w.Code}" : null;
+        if (path is null) { _error = "We couldn't find a game with that code."; return; }
+        Navigation.NavigateTo(path);
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") Join();
+    }
+}

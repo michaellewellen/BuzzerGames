@@ -284,6 +284,10 @@ Board Games, then Qwixx. One to eight people, each on their own phone (best held
 - **Locking** the last square of a row needs five crosses already in it, and the lock counts as one more. That colour's die leaves the game.
 - **The end** comes when two rows are locked or someone has four penalties.
 
+## Couch games and the installable app
+
+`/couch` lists the games that need no TV and no emcee (Yahtzee, Qwixx, Wizard): one tap starts a phone-only game and shows its room code, and anyone else types the code on the same page. The site is also an installable web app (`wwwroot/manifest.webmanifest`, which opens `/couch`). On Android, Chrome's menu offers "Install app"; on an iPhone, Safari's Share button has "Add to Home Screen". It still needs an internet connection, since the games run on the server.
+
 ## How a Wheel of Fortune game works
 
 Create it on the TV at `/wheel-of-fortune`. The emcee and three players scan the QR code: the players take Red, Yellow and Blue in the order they join, and the emcee taps **Start Game**. Six regular puzzles are played, with a Triple Toss-Up set after puzzles 2 and 4 and the Bonus Round at the end (any of those is skipped if the puzzle store has none of it).

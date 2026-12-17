@@ -2791,3 +2791,10 @@ html:has(.tl-phone), body:has(.tl-phone), body:has(.tl-tv) { background: #123a8f
 /* seven or eight sheets: four across */
 .qx-tv-sheets.n7, .qx-tv-sheets.n8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .qx-tv-play:has(.n5, .n6, .n7, .n8) { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+
+/* Couch games: big buttons for phone-only play */
+.couch-list { display: grid; gap: .8rem; max-width: 30rem; margin: 1rem auto 1.5rem; }
+.couch-game { display: flex; align-items: center; gap: 1rem; text-align: left; padding: .6rem; border-radius: 1rem; border: 2px solid rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .08); color: inherit; font: inherit; cursor: pointer; }
+.couch-game img { width: 4.5rem; height: 4.5rem; object-fit: contain; border-radius: .6rem; background: #000; }
+.couch-game b { display: block; font-size: 1.4rem; }
+.couch-game small { opacity: .8; }

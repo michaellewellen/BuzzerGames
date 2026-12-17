@@ -1,0 +1,15 @@
+{
+  "name": "BuzzerGames Couch",
+  "short_name": "Couch Games",
+  "description": "Phone-only party and card games: Yahtzee, Qwixx and Wizard.",
+  "start_url": "/couch",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0b2b",
+  "theme_color": "#0b0b2b",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
