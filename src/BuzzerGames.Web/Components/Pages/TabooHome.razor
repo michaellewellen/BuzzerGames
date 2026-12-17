@@ -1,0 +1,43 @@
+@page "/taboo"
+@inject TabooRoomManager Rooms
+@inject NavigationManager Navigation
+
+<PageTitle>Taboo</PageTitle>
+
+<main class="card center jeopardy-home">
+    <h1>Taboo</h1>
+    <p class="muted">Create the game on the TV. It shows a QR code: everyone scans it, types their name and picks a team. Two teams, at least two each. Get your team to say the word without saying anything on the card. There is no emcee: the other team judges.</p>
+
+    <button class="btn btn-start" @onclick="CreateGame">Create a new game</button>
+
+    <hr />
+
+    <h2>Have a room code?</h2>
+    <div class="button-row">
+        <input class="text-input code-input" placeholder="ABCD" maxlength="4" @bind="_code" @bind:event="oninput" @onkeydown="OnKeyDown" />
+        <button class="btn" @onclick="JoinGame">Go</button>
+    </div>
+    @if (_error is not null) { <p class="error">@_error</p> }
+
+    <p class="muted"><a href="/taboo/cards">Card editor</a> (needs the admin passcode)</p>
+    <a class="back-link" href="/board-games">All board games</a>
+</main>
+
+@code {
+    private string _code = "";
+    private string? _error;
+
+    private void CreateGame() => Navigation.NavigateTo($"/taboo/{Rooms.Create().Code}/board");
+
+    private void JoinGame()
+    {
+        var game = Rooms.Find(_code);
+        if (game is null) { _error = "We couldn't find a game with that code."; return; }
+        Navigation.NavigateTo($"/taboo/{game.Code}");
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") JoinGame();
+    }
+}

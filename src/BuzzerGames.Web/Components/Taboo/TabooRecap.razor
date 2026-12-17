@@ -1,0 +1,24 @@
+@* The turn that just ended: every card and what happened to it. *@
+
+<ul class="tb-recap">
+    @foreach (var p in Played)
+    {
+        <li class="@p.Result.ToString().ToLowerInvariant()">
+            <span class="tb-recap-word">@p.Card.Word</span>
+            <span>@Label(p)</span>
+            <b>@(p.Points > 0 ? "+" + p.Points : p.Points.ToString())</b>
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TabooPlayed> Played { get; set; } = default!;
+
+    private static string Label(TabooPlayed p) => p.Result switch
+    {
+        TabooResult.Correct => "Got it",
+        TabooResult.Violation => "Taboo!",
+        TabooResult.Passed => p.Free ? "Free pass" : "Passed",
+        _ => "Time ran out"
+    };
+}

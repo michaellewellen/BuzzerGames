@@ -1,0 +1,125 @@
+@inject IJSRuntime JS
+
+@*
+    The big screen: the running score, whose turn it is and the clock. It never shows the card in play;
+    once a turn is over it lists that turn's cards.
+*@
+
+@{
+    var s = Snapshot;
+    var color = s.Color.ToString().ToLowerInvariant();
+}
+
+<main class="tv tb-tv @color">
+    <header class="tb-head">
+        <h1>TABOO</h1>
+        <span>@(s.Color) cards · room <b>@s.Code</b></span>
+    </header>
+
+    @if (s.Phase == TabooPhase.Lobby)
+    {
+        <div class="tb-lobby">
+            <section>
+                <div id="qr-@s.Code" class="qr tb-qr"></div>
+                <p class="tb-big">Scan to join · room <b>@s.Code</b></p>
+                <p class="muted">@_joinUrl</p>
+            </section>
+            @foreach (var team in s.Teams)
+            {
+                <section class="tb-team">
+                    <h2>@team.Name</h2>
+                    <ul>
+                        @foreach (var p in team.Players) { <li @key="p.Id">@p.Name</li> }
+                        @if (team.Players.Count == 0) { <li class="muted">Nobody yet</li> }
+                    </ul>
+                </section>
+            }
+        </div>
+        @if (s.Players.Any(p => p.Team < 0))
+        {
+            <p class="muted">Picking a team: @string.Join(", ", s.Players.Where(p => p.Team < 0).Select(p => p.Name))</p>
+        }
+        <p class="muted">Two or more on each team. Pick your cards and start the game from any phone.</p>
+    }
+    else
+    {
+        <div class="tb-scores">
+            @foreach (var team in s.Teams)
+            {
+                <section class="tb-score @(s.ActiveTeam == team.Index || s.WinnerTeam == team.Index ? "up" : "")">
+                    <h2>@team.Name</h2>
+                    <p>@team.Score</p>
+                </section>
+            }
+        </div>
+
+        <section class="tb-status">
+            @switch (s.Phase)
+            {
+                case TabooPhase.Ready:
+                    <p class="muted">Round @s.Round of @s.Rounds</p>
+                    <p class="tb-huge">@s.Player(s.ClueGiverId)?.Name is giving clues</p>
+                    <p class="tb-big">@(s.OutOfCards ? $"Out of {color} cards! Reset them from a phone." : $"{s.TeamName(1 - s.ActiveTeam)}, start the clock when everyone is ready.")</p>
+                    break;
+
+                case TabooPhase.Playing:
+                case TabooPhase.Buzzed:
+                    <p class="tb-bigclock"><TabooClock Snapshot="s" /></p>
+                    @if (s.Phase == TabooPhase.Buzzed)
+                    {
+                        <p class="tb-huge tb-buzz">BUZZ!</p>
+                        <p class="tb-big">@s.Player(s.BuzzerId)?.Name is deciding…</p>
+                    }
+                    else
+                    {
+                        <p class="tb-huge">@s.Player(s.ClueGiverId)?.Name for @s.TeamName(s.ActiveTeam)</p>
+                        <p class="tb-big">This turn: @s.TurnScore</p>
+                    }
+                    break;
+
+                case TabooPhase.Recap:
+                    <p class="tb-huge">@s.TeamName(s.ActiveTeam) scored @s.TurnScore</p>
+                    <TabooRecap Played="s.Played" />
+                    @if (s.OutOfCards) { <p class="tb-big">That was the last @color card.</p> }
+                    <p class="muted">Tap Continue on any phone.</p>
+                    break;
+
+                case TabooPhase.GameOver:
+                    <p class="tb-huge tb-win">🏆 @s.TeamName(s.WinnerTeam) wins!</p>
+                    <TabooRecap Played="s.Played" />
+                    break;
+            }
+        </section>
+        <p class="muted tb-left">@s.FreshCards @color cards left</p>
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public TabooSnapshot Snapshot { get; set; } = default!;
+
+    private string _joinUrl = "";
+    private bool _qrDrawn;
+    private int _heard = -1;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Play each new sound once; a TV that has just opened the page doesn't replay the last one.
+        var fresh = _heard >= 0 && Snapshot.Sounds != _heard;
+        _heard = Snapshot.Sounds;
+        if (fresh)
+        {
+            var name = Snapshot.LastSound switch { TabooResult.Correct => "correct", TabooResult.Passed => "swoosh", _ => "buzzer" };
+            await JS.InvokeVoidAsync("bg.tabooSound", name);
+        }
+
+        if (Snapshot.Phase != TabooPhase.Lobby)
+        {
+            _qrDrawn = false;
+            return;
+        }
+        if (_qrDrawn) return;
+        _qrDrawn = true;
+        _joinUrl = await JS.InvokeAsync<string>("bg.renderQr", $"qr-{Snapshot.Code}", $"/taboo/{Snapshot.Code}");
+        StateHasChanged();
+    }
+}

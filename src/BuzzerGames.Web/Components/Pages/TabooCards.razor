@@ -1,0 +1,192 @@
+@page "/taboo/cards"
+@inject FolderTabooContent Cards
+@inject FloorAdminAccess Access
+@inject IJSRuntime JS
+
+<PageTitle>Taboo · Card editor</PageTitle>
+
+<main class="fl-admin tb-admin">
+    <header class="fl-admin-head">
+        <h1>Taboo · Card editor</h1>
+        <a href="/taboo">Back to the game</a>
+    </header>
+
+    @if (Access.Problem is not null)
+    {
+        <section class="card"><p class="error">@Access.Problem</p></section>
+    }
+    else if (!_unlocked)
+    {
+        <section class="card">
+            <h2>Passcode</h2>
+            <input class="text-input" type="password" placeholder="Passcode" @bind="_pass" @bind:event="oninput" @onkeydown="OnPassKey" />
+            <button class="btn" @onclick="Unlock">Unlock</button>
+            @if (_passError is not null) { <p class="error">@_passError</p> }
+        </section>
+    }
+    else
+    {
+        var all = Cards.Cards;
+        var clash = _word.Trim().Length == 0 ? null : Cards.Find(_word);
+        var matches = _search.Trim().Length == 0 ? [] : all.Where(c => c.Word.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+
+        <section class="card">
+            <h2>Used cards</h2>
+            <p class="muted">A card is used once it has been dealt, and it doesn't come back until you reset it.</p>
+            @foreach (var color in new[] { TabooColor.Pink, TabooColor.Blue })
+            {
+                var c = color;
+                <div class="button-row tb-used">
+                    <span class="tb-dot @c.ToString().ToLowerInvariant()"></span>
+                    <span>@c: @Cards.Fresh(c) of @Cards.Total(c) unused</span>
+                    <button class="btn btn-quiet btn-small" @onclick="() => Reset(c)">@(_confirmReset == c ? "Really?" : "Reset")</button>
+                </div>
+            }
+        </section>
+
+        <section class="card">
+            <h2>@(_editing is null ? "Add a card" : $"Edit {_editing}")</h2>
+            <input class="text-input tb-answer" placeholder="Word to guess" maxlength="@FolderTabooContent.WordMaxLength" @bind="_word" @bind:event="oninput" />
+            @if (clash is not null && clash.Word != _editing) { <p class="error">There's already a card for @clash.Word.</p> }
+            @for (var i = 0; i < _taboo.Length; i++)
+            {
+                var n = i;
+                <input class="text-input" placeholder="Taboo word @(n + 1)" maxlength="@FolderTabooContent.WordMaxLength" @bind="_taboo[n]" />
+            }
+            <label>Color
+                <select class="text-input" @bind="_color">
+                    <option value="">@(_editing is null ? "Whichever half is smaller" : "Leave as it is")</option>
+                    <option value="Pink">Pink</option>
+                    <option value="Blue">Blue</option>
+                </select>
+            </label>
+            <p class="muted">House rule: skip cocktail names and kinds of liquor.</p>
+            <button class="btn" @onclick="Save">@(_editing is null ? "Add card" : "Save changes")</button>
+            @if (_editing is not null) { <button class="btn btn-quiet" @onclick="ClearForm">Cancel</button> }
+            @if (_message is not null) { <p class="@(_messageIsError ? "error" : "right")">@_message</p> }
+        </section>
+
+        <section class="card">
+            <h2>Find a card <small class="muted">@all.Count in the bank</small></h2>
+            <input class="text-input" placeholder="Type part of a word" @bind="_search" @bind:event="oninput" />
+            <ul class="tb-found">
+                @foreach (var card in matches.Take(30))
+                {
+                    var c = card;
+                    <li @key="c.Word">
+                        <span class="tb-dot @c.Color.ToString().ToLowerInvariant()"></span>
+                        <span><b>@c.Word</b><small>@string.Join(", ", c.Taboo)</small></span>
+                        <button class="btn btn-quiet btn-small" @onclick="() => Edit(c)">Edit</button>
+                        <button class="btn btn-quiet btn-small" @onclick="() => Remove(c.Word)">@(_confirmRemove == c.Word ? "Really?" : "Delete")</button>
+                    </li>
+                }
+            </ul>
+            @if (matches.Count > 30) { <p class="muted">@(matches.Count - 30) more. Type more of the word.</p> }
+        </section>
+
+        <section class="card">
+            <details>
+                <summary>Add many at once</summary>
+                <p class="muted">One card per line: WORD | taboo | taboo | taboo | taboo | taboo</p>
+                <textarea class="text-input" rows="8" @bind="_bulk"></textarea>
+                <button class="btn" @onclick="Import">Add these cards</button>
+                @if (_skipped.Count > 0)
+                {
+                    <p class="error">Not added:</p>
+                    <ul>@foreach (var line in _skipped) { <li>@line</li> }</ul>
+                }
+            </details>
+        </section>
+    }
+</main>
+
+@code {
+    private bool _unlocked;
+    private string _pass = "";
+    private string? _passError;
+    private string _word = "";
+    private readonly string[] _taboo = ["", "", "", "", ""];
+    private string _color = "";
+    private string? _editing;
+    private string _search = "";
+    private string _bulk = "";
+    private IReadOnlyList<string> _skipped = [];
+    private string? _message;
+    private bool _messageIsError;
+    private string? _confirmRemove;
+    private TabooColor? _confirmReset;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || Access.Problem is not null) return;
+        var saved = await JS.InvokeAsync<string?>("bg.getItem", "bg.floor.pass");
+        if (!Access.IsAllowed(saved)) return;
+        _unlocked = true;
+        StateHasChanged();
+    }
+
+    private async Task Unlock()
+    {
+        if (!Access.IsAllowed(_pass)) { _passError = "That isn't the passcode."; return; }
+        _passError = null;
+        _unlocked = true;
+        await JS.InvokeVoidAsync("bg.setItem", "bg.floor.pass", _pass);
+    }
+
+    private async Task OnPassKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Unlock();
+    }
+
+    private void Save()
+    {
+        TabooColor? color = Enum.TryParse<TabooColor>(_color, out var chosen) ? chosen : null;
+        var error = Cards.Save(_word, _taboo, color, _editing);
+        if (error is not null) { Say(error, true); return; }
+        var saved = _word.Trim().ToUpperInvariant();
+        var verb = _editing is null ? "Added" : "Saved";
+        ClearForm();
+        Say($"{verb} {saved}.");
+    }
+
+    private void Edit(TabooCard card)
+    {
+        ClearForm();
+        _editing = _word = card.Word;
+        for (var i = 0; i < _taboo.Length; i++) _taboo[i] = i < card.Taboo.Count ? card.Taboo[i] : "";
+    }
+
+    private void ClearForm()
+    {
+        _editing = null;
+        _word = _color = "";
+        Array.Fill(_taboo, "");
+        _message = null;
+    }
+
+    private void Remove(string word)
+    {
+        if (_confirmRemove != word) { _confirmRemove = word; return; }
+        _confirmRemove = null;
+        Cards.Remove(word);
+        if (_editing == word) ClearForm();
+        Say($"Deleted {word}.");
+    }
+
+    private void Reset(TabooColor color)
+    {
+        if (_confirmReset != color) { _confirmReset = color; return; }
+        _confirmReset = null;
+        Cards.ResetUsed(color);
+    }
+
+    private void Import()
+    {
+        var (added, skipped) = Cards.Import(_bulk);
+        _skipped = skipped;
+        if (skipped.Count == 0) _bulk = "";
+        Say($"Added {added} card{(added == 1 ? "" : "s")}.");
+    }
+
+    private void Say(string text, bool error = false) => (_message, _messageIsError) = (text, error);
+}

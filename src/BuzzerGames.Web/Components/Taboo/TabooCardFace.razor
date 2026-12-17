@@ -1,0 +1,10 @@
+<div class="tb-card @(Card.Color == TabooColor.Pink ? "pink" : "blue")">
+    <div class="tb-card-word">@Card.Word</div>
+    <ul>
+        @foreach (var word in Card.Taboo) { <li>@word</li> }
+    </ul>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public TabooCard Card { get; set; } = default!;
+}

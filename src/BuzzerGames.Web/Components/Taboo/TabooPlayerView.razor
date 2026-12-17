@@ -1,0 +1,235 @@
+@*
+    A player's phone. The clue giver sees the card and a Pass button. Their teammates see only the clock, and guess out loud.
+    The other team sees the card and judges: they start the clock, buzz, rule on the buzz and tap Correct.
+*@
+
+@{
+    var s = Snapshot;
+    var me = s.Player(PlayerId);
+    var color = s.Color.ToString().ToLowerInvariant();
+}
+
+<main class="phone tb-phone">
+    @if (me is null)
+    {
+        <section class="card center"><h2>You're not in this game</h2><p class="muted">Rejoin from the home page.</p></section>
+    }
+    else
+    {
+        var myTeam = me.Team;
+        var amGiver = me.Id == s.ClueGiverId;
+        var amJudge = myTeam >= 0 && s.ActiveTeam >= 0 && myTeam != s.ActiveTeam;
+        var card = Game.CardFor(Token);
+
+        <header class="phone-header">
+            <span class="pill">@me.Name</span>
+            <span class="phone-sub">@(myTeam >= 0 ? $"{s.TeamName(myTeam)} · {s.Teams[myTeam].Score} to {s.Teams[1 - myTeam].Score}" : "no team yet")</span>
+        </header>
+
+        @if (_error is not null) { <p class="error">@_error</p> }
+
+        @if (s.Phase != TabooPhase.Lobby && myTeam < 0)
+        {
+            <section class="card center">
+                <h2>The game is on. Join a team:</h2>
+                @foreach (var team in s.Teams)
+                {
+                    var index = team.Index;
+                    <button class="btn btn-wide" @onclick="() => Act(Game.PickTeam(Token, index))">@team.Name</button>
+                }
+            </section>
+        }
+        else
+        {
+            @switch (s.Phase)
+            {
+                case TabooPhase.Lobby:
+                    <section class="card">
+                        <h2>Pick your team</h2>
+                        <div class="button-column">
+                            @foreach (var team in s.Teams)
+                            {
+                                var index = team.Index;
+                                <button class="btn btn-wide tb-join @(myTeam == index ? "picked" : "")" @onclick="() => Act(Game.PickTeam(Token, index))">
+                                    @team.Name
+                                    <small>@(team.Players.Count == 0 ? "nobody yet" : string.Join(", ", team.Players.Select(p => p.Name)))</small>
+                                </button>
+                            }
+                        </div>
+
+                        <h2>Which cards?</h2>
+                        <div class="button-row">
+                            <button class="btn tb-pick pink @(s.Color == TabooColor.Pink ? "picked" : "")" @onclick="() => Act(Game.PickColor(Token, TabooColor.Pink))">Pink</button>
+                            <button class="btn tb-pick blue @(s.Color == TabooColor.Blue ? "picked" : "")" @onclick="() => Act(Game.PickColor(Token, TabooColor.Blue))">Blue</button>
+                        </div>
+                        <p class="muted">@s.FreshCards unused @color cards.</p>
+
+                        <details>
+                            <summary>Game settings</summary>
+                            @if (myTeam >= 0)
+                            {
+                                <label>Rename your team
+                                    <input class="text-input" maxlength="@TabooGame.NameMaxLength" value="@s.TeamName(myTeam)" @onchange="e => Act(Game.SetTeamName(Token, myTeam, e.Value?.ToString() ?? string.Empty))" />
+                                </label>
+                            }
+                            <label>Seconds per turn
+                                <select class="text-input" value="@s.TurnSeconds" @onchange="e => SetSeconds(e.Value?.ToString())">
+                                    @foreach (var seconds in new[] { 30, 45, 60, 75, 90, 120 })
+                                    {
+                                        <option value="@seconds">@seconds</option>
+                                    }
+                                </select>
+                            </label>
+                            <button class="btn btn-quiet btn-wide" @onclick="ResetCards">@(_confirmReset ? $"Really reuse every {color} card?" : $"Reset the {color} cards")</button>
+                        </details>
+                        <button class="btn btn-start btn-wide" @onclick="() => Act(Game.Start(Token))">Start the game</button>
+                    </section>
+                    break;
+
+                case TabooPhase.Ready:
+                    <section class="card center">
+                        <p class="muted">Round @s.Round of @s.Rounds</p>
+                        @if (s.OutOfCards)
+                        {
+                            <p class="big-message">Out of @color cards</p>
+                            <button class="btn btn-start btn-wide" @onclick="ResetCards">@(_confirmReset ? $"Really reuse every {color} card?" : $"Reset the {color} cards")</button>
+                        }
+                        else if (amGiver)
+                        {
+                            <p class="big-message">You're giving clues!</p>
+                            <p class="hint">Your card appears when @s.TeamName(1 - s.ActiveTeam) starts the clock.</p>
+                        }
+                        else if (amJudge)
+                        {
+                            <p class="big-message">@s.Player(s.ClueGiverId)?.Name is giving clues</p>
+                            <p class="hint">You're the judges. You'll see the card too.</p>
+                            <button class="btn btn-start btn-wide" @onclick="() => Act(Game.StartClock(Token))">Start the clock</button>
+                        }
+                        else
+                        {
+                            <p class="big-message">@s.Player(s.ClueGiverId)?.Name is giving clues</p>
+                            <p class="hint">Get ready to guess out loud!</p>
+                        }
+                        <details>
+                            <summary>@s.Player(s.ClueGiverId)?.Name isn't here?</summary>
+                            <button class="btn btn-quiet btn-wide" @onclick="() => Act(Game.SkipGiver(Token))">Someone else gives clues</button>
+                        </details>
+                    </section>
+                    break;
+
+                case TabooPhase.Playing:
+                case TabooPhase.Buzzed:
+                    <section class="tb-turn">
+                        <p class="tb-turnline"><TabooClock Snapshot="s" /> <span>This turn: <b>@s.TurnScore</b></span></p>
+
+                        @if (card is not null) { <TabooCardFace Card="card" /> }
+
+                        @if (s.Phase == TabooPhase.Buzzed)
+                        {
+                            <p class="big-message">BUZZ!</p>
+                            @if (amJudge)
+                            {
+                                if (me.Id != s.BuzzerId) { <p class="hint">@s.Player(s.BuzzerId)?.Name buzzed and decides. (Anyone on your team can, if their phone has dozed off.)</p> }
+                                <div class="button-row">
+                                    <button class="btn btn-no" @onclick="() => Act(Game.Rule(Token, true))">Violation</button>
+                                    <button class="btn btn-yes" @onclick="() => Act(Game.Rule(Token, false))">No violation</button>
+                                </div>
+                            }
+                            else
+                            {
+                                <p class="hint">The clock is stopped while @s.Player(s.BuzzerId)?.Name decides.</p>
+                            }
+                        }
+                        else if (amGiver)
+                        {
+                            <button class="btn btn-quiet btn-wide tb-pass" @onclick="() => Act(Game.Pass(Token, s.CardNumber))">Pass @(s.FreePassLeft ? "(free)" : "(−1)")</button>
+                        }
+                        else if (amJudge)
+                        {
+                            var number = s.CardNumber;
+                            <button @key="@($"buzz{number}")" class="btn tb-buzzer" @onclick="() => Act(Game.Buzz(Token, number))">BUZZ</button>
+                            <button @key="@($"ok{number}")" class="btn btn-yes btn-wide tb-correct" @onclick="() => Act(Game.Correct(Token, number))">Correct!</button>
+                        }
+                        else
+                        {
+                            <div class="card center tb-listen">
+                                <p class="tb-ear">👂</p>
+                                <p class="big-message">Listen and guess!</p>
+                                <p class="hint">@s.Player(s.ClueGiverId)?.Name is giving clues. Shout your answers.</p>
+                            </div>
+                        }
+                    </section>
+                    break;
+
+                case TabooPhase.Recap:
+                    <section class="card center">
+                        <p class="big-message">@s.TeamName(s.ActiveTeam) scored @s.TurnScore</p>
+                        <p class="hint">The cards are up on the TV.</p>
+                        <details>
+                            <summary>Show them here too</summary>
+                            <TabooRecap Played="s.Played" />
+                        </details>
+                        <button class="btn btn-start btn-wide" @onclick="() => Act(Game.Continue(Token))">Continue</button>
+                    </section>
+                    break;
+
+                case TabooPhase.GameOver:
+                    <section class="card center">
+                        <p class="big-message">🏆 @s.TeamName(s.WinnerTeam) wins!</p>
+                        <p>@s.Teams[0].Name @s.Teams[0].Score · @s.Teams[1].Name @s.Teams[1].Score</p>
+                        <button class="btn btn-start btn-wide" @onclick="() => Act(Game.BackToLobby(Token))">Play again (back to the lobby)</button>
+                    </section>
+                    break;
+            }
+        }
+
+        @if (s.Phase is TabooPhase.Ready or TabooPhase.Recap)
+        {
+            <p class="tb-quit"><button class="btn btn-quiet btn-small" @onclick="EndGame">@(_confirmEnd ? "Really end the game for everyone?" : "End the game")</button></p>
+        }
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public TabooGame Game { get; set; } = default!;
+    [Parameter, EditorRequired] public TabooSnapshot Snapshot { get; set; } = default!;
+    [Parameter, EditorRequired] public Guid Token { get; set; }
+    [Parameter, EditorRequired] public Guid PlayerId { get; set; }
+
+    private string? _error;
+    private bool _confirmEnd;
+    private bool _confirmReset;
+    private TabooPhase _phase;
+
+    protected override void OnParametersSet()
+    {
+        // A message or a half-pressed "really?" belongs to the screen it was on.
+        if (Snapshot.Phase == _phase) return;
+        _phase = Snapshot.Phase;
+        _error = null;
+        _confirmEnd = _confirmReset = false;
+    }
+
+    private void Act(Result result)
+    {
+        _error = result.Error;
+        _confirmEnd = _confirmReset = false;
+    }
+
+    private void SetSeconds(string? value)
+    {
+        if (int.TryParse(value, out var seconds)) Act(Game.SetTurnSeconds(Token, seconds));
+    }
+
+    private void ResetCards()
+    {
+        if (!_confirmReset) { _confirmReset = true; return; }
+        Act(Game.ResetCards(Token));
+    }
+
+    private void EndGame()
+    {
+        if (!_confirmEnd) { _confirmEnd = true; return; }
+        Act(Game.BackToLobby(Token));
+    }
+}

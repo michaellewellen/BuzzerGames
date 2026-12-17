@@ -600,6 +600,7 @@ FeudChecks.Run(Run);
 AmericaSaysChecks.Run(Run);
 OnePercentChecks.Run(Run);
 PictionaryChecks.Run(Run);
+TabooChecks.Run(Run);
 NertzChecks.Run(Run);
 WizardChecks.Run(Run);
 YahtzeeChecks.Run(Run);

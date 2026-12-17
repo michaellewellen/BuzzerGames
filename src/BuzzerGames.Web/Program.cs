@@ -70,6 +70,9 @@ builder.Services.AddOnePercent();
 // Pictionary keeps its word bank in the same data folder (a pictionary/ sub-folder).
 builder.Services.AddPictionary();
 
+// Taboo keeps its cards in the same data folder (a taboo/ sub-folder).
+builder.Services.AddTaboo();
+
 // Nertz keeps nothing on disk: just the running games.
 builder.Services.AddNertz();
 

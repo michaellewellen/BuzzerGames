@@ -1,0 +1,15 @@
+@* Counted down on the screen by bg.js; the server owns the real clock and ends the turn itself. *@
+
+@if (Snapshot.Phase == TabooPhase.Playing)
+{
+    <span class="tb-clock" data-clock-end="@Snapshot.Version" data-clock-ms="@Snapshot.MsLeft">@Seconds</span>
+}
+else
+{
+    <span class="tb-clock">@Seconds</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public TabooSnapshot Snapshot { get; set; } = default!;
+    private string Seconds => ((Snapshot.MsLeft + 999) / 1000).ToString();
+}

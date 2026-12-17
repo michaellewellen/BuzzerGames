@@ -248,6 +248,19 @@ Two teams, any size (at least two players each), race round a 55-square winding 
 
 Words: 250 per category come built in. `/pictionary/words` (admin passcode, same as The Floor's) lets you add and remove words and reset which have been used. The bank lives in a `pictionary/` folder inside `PICTIONARY_DATA_DIR`, or else `FLOOR_DATA_DIR`, so on Railway it shares the volume The Floor already uses.
 
+## How a Taboo game works
+
+Two teams, two or more players each, and no emcee. Create the game on the TV (Board Games), everyone scans the QR code and picks a team, then choose the **pink** or **blue** cards and start from any phone.
+
+- The clue giver sees the card and a Pass button. Their teammates see only the clock and guess out loud.
+- The other team sees the card too. They start the clock, hit **BUZZ** for a taboo word (the clock stops while they rule), and tap **Correct**.
+- +1 for a right answer, -1 for a violation, one free pass per turn and -1 for each pass after it. A turn never scores below zero, and the card on screen when time runs out scores nothing.
+- A round is a turn for each team. The game ends once everyone on the bigger team has given clues; a tie plays another round.
+- After each turn the TV lists every card and what happened to it.
+- A card that has been dealt doesn't come back until you reset that color (lobby settings or the card editor).
+
+The card editor is at `/taboo/cards` (admin passcode). It refuses a second card for the same answer word. Cards and the used list are saved in `taboo/` in the data folder.
+
 ## How a Wheel of Fortune game works
 
 Create it on the TV at `/wheel-of-fortune`. The emcee and three players scan the QR code: the players take Red, Yellow and Blue in the order they join, and the emcee taps **Start Game**. Six regular puzzles are played, with a Triple Toss-Up set after puzzles 2 and 4 and the Bonus Round at the end (any of those is skipped if the puzzle store has none of it).
