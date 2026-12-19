@@ -23,6 +23,7 @@ public static class HsCard
     public const int Spades = 0, Hearts = 1, Diamonds = 2, Clubs = 3;
     public static readonly int TwoOfClubs = Wizard.WizCard.Number(Clubs, 2);
     public static readonly int QueenOfSpades = Wizard.WizCard.Number(Spades, 12);
+    public static int Make(int suit, int rank) => suit * 13 + rank - 2;
     public static int Suit(int card) => card / 13;
     public static int Rank(int card) => card % 13 + 2;
     public static bool IsHeart(int card) => card / 13 == Hearts;

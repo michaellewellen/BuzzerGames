@@ -225,6 +225,42 @@ static class HeartsChecks
             Check.Equal(HsPhase.GameOver, r.Game.Snapshot().Phase, "finished");
         });
 
+        run("hearts: bots lose the lead when they can, and spend high cards only on tricks that are safe to take", () =>
+        {
+            // a hand in progress: one club trick already played (seat 0 won it) with a heart thrown on it, so hearts are broken and seat 0 leads
+            HRound Mid(params int[][] hands)
+            {
+                var r = new HRound();
+                for (var i = 0; i < 4; i++) r.Hands[i].AddRange(hands[i]);
+                var pre = new[] { C(3, 13), C(1, 3), C(3, 5), C(3, 6) };
+                for (var i = 0; i < 4; i++) r.Hands[i].Add(pre[i]);
+                r.ToPlay = 0;
+                r.Play(0, pre[0]); r.Play(1, pre[1]); r.Play(2, pre[2]); r.Play(3, pre[3]);
+                return r;
+            }
+
+            // leading: a low heart that someone else will beat is a better lead than a king that takes the trick
+            var lead = Mid([C(2, 13), C(1, 4), C(3, 11)], [C(2, 3)], [C(2, 4)], [C(2, 5)]);
+            Check.Equal(C(1, 4), HeartsBots.MediumPlay(lead, 0, lead.Legal(0)), "lead the 4 of hearts, not the king of diamonds");
+
+            // the first trick: nobody can put points on it, so spend the biggest club
+            var first = new HRound();
+            first.Hands[0].AddRange([C(3, 2)]); first.Hands[1].AddRange([C(3, 5), C(2, 7)]); first.Hands[2].AddRange([C(3, 14), C(3, 7), C(3, 9), C(0, 3)]); first.Hands[3].AddRange([C(3, 4)]);
+            first.ToPlay = 0; first.Play(0, C(3, 2)); first.Play(1, C(3, 5));
+            Check.Equal(C(3, 14), HeartsBots.MediumPlay(first, 2, first.Legal(2)), "play the ace of clubs on trick one");
+
+            // the first time a suit is led, with others still to play who hold it: take it with the big card
+            var early = Mid([C(2, 5), C(3, 12)], [C(2, 6), C(2, 9)], [C(2, 14), C(2, 13), C(2, 7), C(1, 4)], [C(2, 8), C(3, 3)]);
+            early.Play(0, C(2, 5)); early.Play(1, C(2, 6));
+            Check.Equal(C(2, 14), HeartsBots.MediumPlay(early, 2, early.Legal(2)), "first diamonds: play the big card");
+
+            // but not when the player after us is out of the suit and could drop a heart on it
+            var risky = Mid([C(2, 5), C(3, 12)], [C(2, 6), C(2, 9)], [C(2, 14), C(2, 13), C(2, 7), C(1, 4)], [C(2, 8), C(3, 3)]);
+            risky.Play(0, C(2, 5)); risky.Play(1, C(2, 6)); risky.Void[3, 2] = true;
+            var pick = HeartsBots.MediumPlay(risky, 2, risky.Legal(2));
+            Check.True(pick == C(2, 7) || pick == C(2, 13) && false, "with a void behind us, lose the trick");
+        });
+
         run("hearts: a medium bot beats an easy bot, and a hard bot beats a medium bot (points taken per hand; fewer is better)", () =>
         {
             double Compare(HsLevel good, HsLevel bad, int hands, int seed)

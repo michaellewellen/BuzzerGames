@@ -19,6 +19,9 @@ internal sealed class HRound
     public bool[] Played { get; } = new bool[52];
     public bool[,] Void { get; private set; } = new bool[Seats, 4];
 
+    /// <summary>How many tricks have been led in each suit so far this hand (the one in progress included).</summary>
+    public int[] SuitLed { get; } = new int[4];
+
     public bool Over => TrickNo >= 13;
     public int LedSuit => Trick.Count > 0 ? HsCard.Suit(Trick[0].Card) : -1;
 
@@ -44,6 +47,7 @@ internal sealed class HRound
     {
         Hands[seat].Remove(card);
         Played[card] = true;
+        if (Trick.Count == 0) SuitLed[HsCard.Suit(card)]++;
         if (Trick.Count > 0 && HsCard.Suit(card) != LedSuit) Void[seat, LedSuit] = true;
         if (HsCard.IsHeart(card)) HeartsBroken = true;
         Trick.Add((seat, card));
@@ -81,6 +85,7 @@ internal sealed class HRound
         Array.Copy(Taken, c.Taken, Seats);
         Array.Copy(TookTrick, c.TookTrick, Seats);
         Array.Copy(Played, c.Played, 52);
+        Array.Copy(SuitLed, c.SuitLed, 4);
         c.Void = (bool[,])Void.Clone();
         return c;
     }

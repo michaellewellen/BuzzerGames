@@ -78,9 +78,10 @@ internal static class HeartsBots
                 var over = follow.Where(c => HsCard.Rank(c) > winning).OrderBy(HsCard.Rank).ToList();
                 if (over.Count > 0) return over[0];                                     // take it ourselves and spoil the moon
             }
+            // a trick that costs nothing and cannot turn into points is worth taking, because it spends a high card while that is cheap
+            if (SafeToTake(r, seat, led, points)) return follow.OrderByDescending(HsCard.Rank).First();
             var under = follow.Where(c => HsCard.Rank(c) < winning).OrderByDescending(HsCard.Rank).ToList();
-            if (under.Count > 0) return under[0];                                         // duck as high as we can
-            if (last && points == 0 && led != HsCard.Hearts) return follow.OrderByDescending(HsCard.Rank).First();   // safe to take: spend a high card
+            if (under.Count > 0) return under[0];                                         // otherwise lose it, and as high as we can
             return last ? follow.OrderByDescending(HsCard.Rank).First() : follow.OrderBy(HsCard.Rank).First();
         }
 
@@ -100,6 +101,39 @@ internal static class HeartsBots
         return legal.OrderByDescending(Danger).First();
     }
 
+    /// <summary>
+    /// Whether taking the trick being played is harmless: no points in it so far, and nobody still to play is likely to be able to add any. That is
+    /// true when we play last, and on the early rounds of a suit while everybody still holds it. (The first trick of the hand always qualifies,
+    /// since nobody may put points on it.)
+    /// </summary>
+    private static bool SafeToTake(HRound r, int seat, int led, int points)
+    {
+        if (points > 0 || led == HsCard.Hearts) return false;
+        if (r.TrickNo == 0) return true;
+        var after = 3 - r.Trick.Count;
+        if (after == 0) return true;
+        var unseen = UnseenInSuit(r, seat, led);
+        for (var k = 1; k <= after; k++) if (r.Void[(seat + k) % 4, led]) return false;
+        if (led == HsCard.Spades && !r.Played[HsCard.QueenOfSpades] && !r.Hands[seat].Contains(HsCard.QueenOfSpades)) return false;   // the queen may land on it
+        return unseen >= 4 * after;
+    }
+
+    private static int UnseenInSuit(HRound r, int seat, int suit)
+    {
+        var n = 0;
+        for (var rank = 2; rank <= 14; rank++)
+        {
+            var c = HsCard.Make(suit, rank);
+            if (!r.Played[c] && !r.Hands[seat].Contains(c)) n++;
+        }
+        return n;
+    }
+
+    /// <summary>
+    /// Leading wants to lose the lead: a card that somebody else will almost surely beat. For each card this guesses the chance that it wins (everyone
+    /// else holds a random share of the cards of its suit still out) and charges the points that would come with winning, plus a little for being
+    /// the one who has to lead again.
+    /// </summary>
     private static int Lead(HRound r, int seat, List<int> legal)
     {
         var hand = r.Hands[seat];
@@ -111,16 +145,23 @@ internal static class HeartsBots
         {
             var rank = HsCard.Rank(c);
             var suit = HsCard.Suit(c);
-            double v = rank;
             if (c == HsCard.QueenOfSpades) return 1000;
+            if (r.TrickNo >= 9) return -rank + (HsCard.IsHeart(c) ? 30 : 0);   // late on, lead high while it is safe
+
+            var unseen = UnseenInSuit(r, seat, suit);
+            var lower = 0;
+            for (var k = 2; k < rank; k++) { var o = HsCard.Make(suit, k); if (!r.Played[o] && !hand.Contains(o)) lower++; }
+            // with nobody holding the suit the card simply wins, and the others get to dump their worst on it
+            var win = unseen == 0 ? 1.0 : Math.Pow((double)lower / unseen, 3);
+            var dump = 3.0 / (unseen + 1);
+            var bite = (HsCard.IsHeart(c) ? 1.0 : 0.0) + dump + (suit == HsCard.Spades && !queenOut ? 2.0 : 0.0) + 3.0;
+            double v = win * bite + rank * 0.05;
             if (suit == HsCard.Spades && !queenOut)
             {
                 if (holdsQueen && spades < 4) v += 40;                 // would hand ourselves the queen
                 else if (bigSpade && rank < 12) v += 18;
-                else if (!holdsQueen && !bigSpade && rank < 12) v -= 7; // a low spade can flush the queen out onto somebody else
+                else if (!holdsQueen && !bigSpade && rank < 12) v -= 1.5;   // a low spade can flush the queen out onto somebody else
             }
-            if (HsCard.IsHeart(c)) v += 10;
-            if (r.TrickNo >= 9) v = -rank + (HsCard.IsHeart(c) ? 30 : 0);   // late on, lead high while it is safe
             return v;
         }
         return legal.OrderBy(Cost).First();
