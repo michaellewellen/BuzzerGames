@@ -15,6 +15,8 @@ internal static class HeartsBots
 {
     public static int HardBudgetMs { get; set; } = 150;
     public static int HardMaxSamples { get; set; } = 60;
+    public static bool MoonPlans { get; set; } = true;
+    public static int MoonSlack { get; set; } = 2;
 
     // ------------------------------------------------------------------ passing
 
@@ -23,8 +25,22 @@ internal static class HeartsBots
         if (level == HsLevel.Easy)
             return hand.OrderByDescending(c => HsCard.Rank(c) + rng.NextDouble() * 6).Take(3).ToArray();
 
+        if (MoonHand(hand))
+        {
+            // a hand that might shoot the moon keeps its hearts, its queen and its high cards, and passes away the little ones
+            return hand.Where(c => !HsCard.IsHeart(c) && !HsCard.IsQueenOfSpades(c)).OrderBy(HsCard.Rank).Concat(hand.Where(HsCard.IsHeart).OrderBy(HsCard.Rank)).Take(3).ToArray();
+        }
+
         var spades = hand.Count(c => HsCard.Suit(c) == HsCard.Spades);
         var lowSpades = hand.Count(c => HsCard.Suit(c) == HsCard.Spades && HsCard.Rank(c) < 12);
+        // short suits are a strength: a suit that can be emptied on the pass gives a void, and a void lets you dump the queen and high hearts at once
+        var voidSuit = -1;
+        for (var suit = 0; suit < 4; suit++)
+        {
+            if (suit == HsCard.Spades || suit == HsCard.Hearts) continue;
+            var len = hand.Count(x => HsCard.Suit(x) == suit);
+            if (len is >= 1 and <= 3 && (voidSuit < 0 || len < hand.Count(x => HsCard.Suit(x) == voidSuit))) voidSuit = suit;
+        }
         double Score(int c)
         {
             var rank = HsCard.Rank(c);
@@ -36,6 +52,7 @@ internal static class HeartsBots
             else if (suit == HsCard.Spades) v -= 6;                                    // small spades protect your own queen
             if (HsCard.IsHeart(c)) v += rank >= 10 ? 12 : 2;                          // high hearts are liabilities
             if (suit != HsCard.Spades && length <= 3) v += (4 - length) * 2.5;         // short suits can be emptied
+            if (suit == voidSuit) v += 18 - length * 2;                                 // and the shortest is the one to empty
             if (c == HsCard.TwoOfClubs) v -= 4;                                         // leads the first trick, a safe lead
             return v;
         }
@@ -62,6 +79,7 @@ internal static class HeartsBots
 
     public static int MediumPlay(HRound r, int seat, List<int> legal)
     {
+        if (MoonPlan(r, seat)) return MoonPlay(r, seat, legal);
         if (r.Trick.Count == 0) return Lead(r, seat, legal);
 
         var led = r.LedSuit;
@@ -72,8 +90,8 @@ internal static class HeartsBots
 
         if (follow.Count > 0)
         {
-            var moon = r.MoonWatch();
-            if (moon >= 0 && moon != seat && points > 0)
+            var moon = Suspect(r, seat);
+            if (moon >= 0 && points > 0)
             {
                 var over = follow.Where(c => HsCard.Rank(c) > winning).OrderBy(HsCard.Rank).ToList();
                 if (over.Count > 0) return over[0];                                     // take it ourselves and spoil the moon
@@ -85,7 +103,13 @@ internal static class HeartsBots
             return last ? follow.OrderByDescending(HsCard.Rank).First() : follow.OrderBy(HsCard.Rank).First();
         }
 
-        // cannot follow suit: get rid of the dangerous cards
+        // cannot follow suit: get rid of the dangerous cards, but never onto a trick that somebody who may be shooting the moon is winning
+        var suspect = Suspect(r, seat);
+        if (suspect >= 0 && Winning(r) == suspect)
+        {
+            var clean = legal.Where(c => !HsCard.IsPointCard(c)).ToList();
+            if (clean.Count > 0) return clean.OrderByDescending(c => HsCard.Rank(c) - r.Hands[seat].Count(x => HsCard.Suit(x) == HsCard.Suit(c)) * 0.4).First();
+        }
         if (legal.Contains(HsCard.QueenOfSpades)) return HsCard.QueenOfSpades;
         var hearts = legal.Where(HsCard.IsHeart).OrderByDescending(HsCard.Rank).ToList();
         if (hearts.Count > 0 && r.TrickNo > 0) return hearts[0];
@@ -99,6 +123,100 @@ internal static class HeartsBots
             return d;
         }
         return legal.OrderByDescending(Danger).First();
+    }
+
+    /// <summary>The seat that is winning the trick so far.</summary>
+    private static int Winning(HRound r)
+    {
+        var led = r.LedSuit;
+        return r.Trick.Where(t => HsCard.Suit(t.Card) == led).OrderByDescending(t => HsCard.Rank(t.Card)).First().Seat;
+    }
+
+    /// <summary>Somebody else who has taken every point so far, once that is the queen and a few hearts: they may be shooting the moon. Otherwise -1.</summary>
+    private static int Suspect(HRound r, int seat)
+    {
+        var total = r.Taken.Sum();
+        if (total < 16) return -1;
+        for (var i = 0; i < HRound.Seats; i++) if (i != seat && r.Taken[i] == total) return i;
+        return -1;
+    }
+
+    // ------------------------------------------------------------------ the moon
+
+    /// <summary>How many of the cards still in this hand should win their tricks. A card wins if nothing higher is still out, or once everyone has been drawn out of its suit.</summary>
+    private static int ProjectedWins(HRound r, int seat, out bool heartsSafe)
+    {
+        var hand = r.Hands[seat];
+        var wins = 0;
+        heartsSafe = true;
+        for (var suit = 0; suit < 4; suit++)
+        {
+            var mine = hand.Where(c => HsCard.Suit(c) == suit).OrderByDescending(HsCard.Rank).ToList();
+            var unseen = new List<int>();
+            for (var rank = 2; rank <= 14; rank++) { var c = HsCard.Make(suit, rank); if (!r.Played[c] && !hand.Contains(c)) unseen.Add(rank); }
+            if (suit == HsCard.Hearts && unseen.Count > 0 && (mine.Count == 0 || unseen.Any(u => u > HsCard.Rank(mine[0])))) heartsSafe = false;
+            for (var i = 0; i < mine.Count; i++)
+            {
+                var rank = HsCard.Rank(mine[i]);
+                if (!unseen.Any(u => u > rank) || unseen.Count - 3 * i <= 0) wins++;
+            }
+        }
+        return wins;
+    }
+
+    private static bool Plausible(HRound r, int seat)
+    {
+        var n = r.Hands[seat].Count;
+        var wins = ProjectedWins(r, seat, out var heartsSafe);
+        var slack = n >= 9 ? MoonSlack : n >= 5 ? Math.Min(2, MoonSlack) : 1;
+        return heartsSafe && wins >= n - slack;
+    }
+
+    /// <summary>Whether a fresh hand looks strong enough to try for the moon: the queen, hearts that win, and little else to lose.</summary>
+    private static bool MoonHand(IReadOnlyList<int> hand)
+    {
+        if (!MoonPlans || !hand.Contains(HsCard.QueenOfSpades)) return false;
+        var r = new HRound();
+        r.Hands[0].AddRange(hand);
+        return Plausible(r, 0);
+    }
+
+    /// <summary>Going for the moon: nobody else has a point, we hold (or took) the queen, and the hand still looks as though it can win what is left.</summary>
+    private static bool MoonPlan(HRound r, int seat)
+    {
+        if (!MoonPlans || r.Taken[seat] != r.Taken.Sum()) return false;
+        var hand = r.Hands[seat];
+        if (!hand.Contains(HsCard.QueenOfSpades) && !r.Played[HsCard.QueenOfSpades]) return false;
+        return Plausible(r, seat);
+    }
+
+    private static int MoonPlay(HRound r, int seat, List<int> legal)
+    {
+        var hand = r.Hands[seat];
+        bool Master(int c)
+        {
+            var suit = HsCard.Suit(c);
+            for (var rank = HsCard.Rank(c) + 1; rank <= 14; rank++) { var o = HsCard.Make(suit, rank); if (!r.Played[o] && !hand.Contains(o)) return false; }
+            return true;
+        }
+        if (r.Trick.Count == 0)
+        {
+            var masters = legal.Where(c => Master(c) && c != HsCard.QueenOfSpades).ToList();
+            if (masters.Count > 0) return masters.OrderBy(c => HsCard.IsHeart(c) ? 0 : 1).ThenByDescending(HsCard.Rank).First();   // cash winners, hearts first to draw out theirs
+            if (legal.Contains(HsCard.QueenOfSpades) && Master(HsCard.QueenOfSpades)) return HsCard.QueenOfSpades;
+            return legal.Where(c => c != HsCard.QueenOfSpades).DefaultIfEmpty(legal[0]).OrderByDescending(HsCard.Rank).First();
+        }
+        var led = r.LedSuit;
+        var follow = legal.Where(c => HsCard.Suit(c) == led).ToList();
+        if (follow.Count > 0)
+        {
+            var best = follow.OrderByDescending(HsCard.Rank).First();
+            if (best == HsCard.QueenOfSpades && !Master(best)) return follow.Where(c => c != best).DefaultIfEmpty(best).OrderByDescending(HsCard.Rank).First();
+            return best;
+        }
+        // out of the suit: throw the least useful card that carries no points
+        var junk = legal.Where(c => !HsCard.IsPointCard(c)).OrderBy(HsCard.Rank).ToList();
+        return junk.Count > 0 ? junk[0] : legal.OrderBy(HsCard.Rank).First();
     }
 
     /// <summary>
@@ -158,9 +276,14 @@ internal static class HeartsBots
             double v = win * bite + rank * 0.05;
             if (suit == HsCard.Spades && !queenOut)
             {
-                if (holdsQueen && spades < 4) v += 40;                 // would hand ourselves the queen
-                else if (bigSpade && rank < 12) v += 18;
-                else if (!holdsQueen && !bigSpade && rank < 12) v -= 1.5;   // a low spade can flush the queen out onto somebody else
+                if (holdsQueen) { if (spades < 4) v += 40; }           // would hand ourselves the queen
+                else if (rank < 12)
+                {
+                    // anything under the queen flushes her out onto somebody else, so a small spade is the lead; the one exception is holding
+                    // the ace or king with hardly any small spades, because those small ones are what lets you duck when spades come back
+                    var small = hand.Count(x => HsCard.Suit(x) == HsCard.Spades && HsCard.Rank(x) < 12);
+                    v = !bigSpade || small >= 3 ? -5 + rank * 0.05 : v + 18;
+                }
             }
             return v;
         }

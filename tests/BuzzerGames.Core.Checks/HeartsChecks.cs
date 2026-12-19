@@ -261,6 +261,79 @@ static class HeartsChecks
             Check.True(pick == C(2, 7) || pick == C(2, 13) && false, "with a void behind us, lose the trick");
         });
 
+        run("hearts: bots lead small spades until the queen is out, pass to make a void, shoot the moon with a monster hand and defend against it", () =>
+        {
+            // a small spade is the lead while the queen is still out there
+            var r = new HRound();
+            r.Hands[0].AddRange([C(0, 3), C(0, 6), C(0, 9), C(2, 4), C(3, 12), C(1, 2)]);
+            r.ToPlay = 0;
+            Check.Equal(C(0, 3), HeartsBots.MediumPlay(r, 0, r.Legal(0)), "lead the 3 of spades, even holding a king of spades");
+            r.Hands[0].Add(C(0, 13));
+            Check.Equal(C(0, 3), HeartsBots.MediumPlay(r, 0, r.Legal(0)), "and still with the king in hand");
+            r.Hands[0].RemoveAll(c => c == C(0, 9) || c == C(0, 13)); r.Hands[0].Add(C(0, 14));
+            Check.True(HeartsBots.MediumPlay(r, 0, r.Legal(0)) != C(0, 3), "but not with the ace of spades and only two small spades to duck with");
+
+            // short suits on the pass: the two diamonds go, and the third card is the worst of the rest
+            var pass = HeartsBots.ChoosePass(HsLevel.Medium, [C(2, 4), C(2, 9), C(3, 3), C(3, 6), C(3, 11), C(3, 12), C(1, 5), C(1, 7), C(1, 9), C(0, 2), C(0, 5), C(0, 6), C(0, 10)], new Random(1));
+            Check.True(pass.Contains(C(2, 4)) && pass.Contains(C(2, 9)), "both diamonds are passed, leaving a void");
+
+            // a monster: the queen and the top eight hearts, with the ace and king of spades
+            int Shots(bool monster, int deals)
+            {
+                var rng = new Random(11);
+                var shots = 0;
+                for (var d = 0; d < deals; d++)
+                {
+                    var round = new HRound();
+                    var mine = new List<int> { C(0, 12), C(0, 14), C(0, 13), C(1, 14), C(1, 13), C(1, 12), C(1, 11), C(1, 10), C(1, 9), C(1, 8), C(3, 14), C(2, 14), C(2, 13) };
+                    round.Hands[0].AddRange(mine);
+                    var rest = Enumerable.Range(0, 52).Except(mine).OrderBy(_ => rng.Next()).ToList();
+                    for (var i = 1; i < 4; i++) round.Hands[i].AddRange(rest.Skip((i - 1) * 13).Take(13));
+                    round.ToPlay = round.Hands.ToList().FindIndex(x => x.Contains(HsCard.TwoOfClubs));
+                    while (!round.Over)
+                    {
+                        var s = round.ToPlay;
+                        var view = round.Clone();
+                        for (var i = 0; i < 4; i++) if (i != s) { var k = view.Hands[i].Count; view.Hands[i].Clear(); for (var j = 0; j < k; j++) view.Hands[i].Add(-1); }
+                        round.Play(s, HeartsBots.Play(HsLevel.Medium, view, s, rng));
+                    }
+                    if (round.Shooter() == 0) shots++;
+                }
+                return shots;
+            }
+            {
+                var rng = new Random(77); var shots = 0; const int Deals = 3000;
+                for (var d = 0; d < Deals; d++)
+                {
+                    var round = new HRound();
+                    var deck = Enumerable.Range(0, 52).OrderBy(_ => rng.Next()).ToList();
+                    for (var i = 0; i < 4; i++) round.Hands[i].AddRange(deck.Skip(i * 13).Take(13));
+                    round.ToPlay = round.Hands.ToList().FindIndex(x => x.Contains(HsCard.TwoOfClubs));
+                    while (!round.Over)
+                    {
+                        var s = round.ToPlay;
+                        var view = round.Clone();
+                        for (var i = 0; i < 4; i++) if (i != s) { var k = view.Hands[i].Count; view.Hands[i].Clear(); for (var j = 0; j < k; j++) view.Hands[i].Add(-1); }
+                        round.Play(s, HeartsBots.Play(HsLevel.Medium, view, s, rng));
+                    }
+                    if (round.Shooter() >= 0) shots++;
+                }
+                Console.WriteLine($"          medium bots shot the moon in {shots} of {Deals} random hands");
+                Check.True(shots <= Deals / 20, "the moon is rare");
+            }
+            var monsterShots = Shots(true, 60);
+            Console.WriteLine($"          a monster hand shot the moon in {monsterShots} of 60 deals");
+            Check.True(monsterShots >= 48, "a hand of seven top hearts, the queen, the ace and king of spades and two more aces shoots the moon most of the time");
+
+            // defending: the shooter has taken 16 points and is winning this trick with the ace of diamonds; a bot with no diamonds must not hand over the queen
+            var d2 = new HRound();
+            d2.Hands[2].AddRange([C(0, 12), C(3, 3), C(1, 5)]);
+            d2.Hands[1].AddRange([C(2, 14)]);
+            d2.ToPlay = 1; d2.Taken[1] = 16;
+            d2.Play(1, C(2, 14));
+            Check.Equal(C(3, 3), HeartsBots.MediumPlay(d2, 2, d2.Legal(2)), "don't help a shooter with the queen");
+        });
+
         run("hearts: a medium bot beats an easy bot, and a hard bot beats a medium bot (points taken per hand; fewer is better)", () =>
         {
             double Compare(HsLevel good, HsLevel bad, int hands, int seed)
