@@ -1,0 +1,37 @@
+@* The bonus round buttons, shared by the champion's phone and the emcee's. *@
+@if (_error is not null) { <p class="error">@_error</p> }
+
+<p class="hint">Power chips: @Snapshot.Chips</p>
+
+@if (Snapshot.Phase == C21Phase.BonusReady)
+{
+    <button class="btn btn-start btn-wide" @onclick="() => Act(Game.BonusTurn(Token))">Turn over a card</button>
+    @if (Snapshot.CanStop)
+    {
+        <button class="btn btn-yes btn-wide" @onclick="() => Act(Game.BonusStop(Token))">Stop and take @Money.Format(Snapshot.Winnings)</button>
+    }
+}
+else if (Snapshot.Shown is { } card)
+{
+    <C21Cards Cards="new[] { card }" />
+    @for (var i = 0; i < Snapshot.BonusHands.Count; i++)
+    {
+        var index = i;
+        var now = Blackjack.Total(Snapshot.BonusHands[i]);
+        var then = Blackjack.Total(Snapshot.BonusHands[i].Append(card));
+        <button class="btn btn-wide @(then > 21 ? "btn-no" : "")" disabled="@(now == 21)" @onclick="() => Act(Game.BonusPlace(Token, index))">
+            Hand @(index + 1): @(now == 21 ? "21, done" : $"{now} → {then}{(then > 21 ? " BUST" : "")}")
+        </button>
+    }
+    <button class="btn btn-quiet btn-wide" disabled="@(Snapshot.Chips == 0)" @onclick="() => Act(Game.BonusDiscard(Token))">Use a power chip: throw it away</button>
+}
+
+@code {
+    [Parameter, EditorRequired] public Catch21Game Game { get; set; } = default!;
+    [Parameter, EditorRequired] public C21Snapshot Snapshot { get; set; } = default!;
+    [Parameter, EditorRequired] public Guid Token { get; set; }
+
+    private string? _error;
+
+    private void Act(Result result) => _error = result.Ok ? null : result.Error;
+}

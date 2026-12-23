@@ -86,6 +86,9 @@ builder.Services.AddYahtzee().AddQwixx().AddHearts();
 
 builder.Services.AddGreenTeam();
 
+// Catch 21 keeps its question changes in the same data folder (a catch21/ sub-folder).
+builder.Services.AddCatch21();
+
 var app = builder.Build();
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);

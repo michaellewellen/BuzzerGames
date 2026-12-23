@@ -438,6 +438,16 @@ Wedge labels are stacked one character under another (like the show) and use the
 asks for **Oldgate Lane Outline** first and falls back to the board font (Oswald) if the font file isn't there. To use it, put the file at
 `src/BuzzerGames.Web/wwwroot/fonts/OldgateLaneOutline.ttf` (that exact name). Check the font's license before publishing the repo.
 
+## How a Catch 21 game works
+
+Catch 21 is a game show (`/catch-21`): an emcee phone, three player phones and the TV. The 2019 rules, with the family's changes.
+
+- **Questions.** Multiple choice (A, B, C), shown on the TV. The emcee reads it and then opens the buzzers. Buzz, then pick; the answer is judged automatically. A wrong player is locked out of that question and the choice is crossed off, so after two misses the third player has the only answer left.
+- **Cards.** A right answer lets you freeze, or turn over the next card and keep it or give it to an opponent who isn't frozen. After keeping one you may freeze. Over 21 busts; 21 wins at once. A freeze must beat every frozen hand. The last player still drawing turns cards until they beat the freeze or bust. Aces are 1 or 11.
+- **Match.** Hands 1 and 2 have all three players. Two different winners meet in hand 3. If one player wins both, the other two play a high card playoff (aces high) to see who meets them.
+- **Bonus.** Three hands. The winner has one power chip per hand won, plus one for making the final. Before each card, stop (once a hand is 21) or turn it over; then place it, or spend a chip to throw it away (no stopping until the next card is placed). One 21 pays $2,500, two $5,000, three $25,000; any bust loses it all.
+- **Questions page.** `/catch-21/questions` (admin passcode): add, edit, delete, or paste `Question | Right | Wrong | Wrong` lines. The built-ins are in `Core/Data/Catch21/questions.txt`; your changes are saved in `catch21/bank.json` in the data folder. Questions don't repeat until reset.
+
 ## How a Yahtzee game works
 
 Yahtzee is in **Board Games**. One to six players, each on their own phone; the TV (`/yahtzee/{code}/board`) is optional and just shows the dice and the score cards.

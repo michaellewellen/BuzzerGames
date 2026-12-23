@@ -1,0 +1,119 @@
+@*
+    The big screen, like the show: a tall card panel with the running total behind each contestant, the question and its three
+    answers underneath. In the bonus round the three panels become the three hands.
+*@
+
+<main class="c21-tv">
+    <header class="c21-top">
+        <img class="c21-badge" src="images/games/catch-21.png" alt="Catch 21" />
+        <span class="c21-hand-label">@HandLabel</span>
+        <span class="c21-room">Room @Snapshot.Code</span>
+    </header>
+
+    @if (Snapshot.InBonus)
+    {
+        var champ = Snapshot.FindPlayer(Snapshot.ChampionId)!;
+        <section class="c21-stations">
+            @for (var i = 0; i < Snapshot.BonusHands.Count; i++)
+            {
+                var hand = Snapshot.BonusHands[i];
+                var total = Blackjack.Total(hand);
+                <div class="c21-station @(total == 21 ? "c21-won" : "") @(total > 21 ? "busted" : "")">
+                    <div class="c21-panel">
+                        <C21Cards Cards="hand" />
+                        <div class="c21-total">@total</div>
+                    </div>
+                    <div class="c21-podium">Hand @(i + 1)</div>
+                </div>
+            }
+        </section>
+        <section class="c21-bottom">
+            <p class="c21-bonus-line">
+                <strong>@champ.Name</strong>
+                <span class="c21-chips" title="Power chips">
+                    @for (var i = 0; i < Snapshot.Chips; i++) { <i class="c21-chip"></i> }
+                    @if (Snapshot.Chips == 0) { <em>no chips left</em> }
+                </span>
+                <span>@(Snapshot.Phase == C21Phase.GameOver ? "Won" : "Banked if you stop") @Money.Format(Snapshot.Winnings)</span>
+            </p>
+            @if (Snapshot.Shown is { } drawn)
+            {
+                <div class="c21-shown"><C21Cards Cards="new[] { drawn }" /></div>
+            }
+            <p class="c21-message">@Snapshot.Message</p>
+            <p class="c21-ladder">One 21: @Money.Format(2500) · Two: @Money.Format(5000) · Three: @Money.Format(25000)</p>
+        </section>
+    }
+    else
+    {
+        <section class="c21-stations">
+            @foreach (var p in Snapshot.Players)
+            {
+                <div class="c21-station @Classes(p)">
+                    <div class="c21-panel">
+                        <C21Cards Cards="p.Cards" />
+                        <div class="c21-total">@(p.Cards.Count == 0 ? "" : p.Total.ToString())</div>
+                        @if (p.IsBusted) { <div class="c21-stamp bust">BUST</div> }
+                        else if (p.IsFrozen) { <div class="c21-stamp frozen">❄ FROZEN</div> }
+                        else if (p.IsSittingOut) { <div class="c21-stamp out">SITTING OUT</div> }
+                    </div>
+                    <div class="c21-podium">
+                        @p.Name
+                        <span class="c21-wins">@for (var i = 0; i < p.HandsWon; i++) { <i class="c21-chip"></i> }</span>
+                    </div>
+                </div>
+            }
+        </section>
+        <section class="c21-bottom">
+            @if (Snapshot.Phase is C21Phase.CardShown or C21Phase.PlayoffCard && Snapshot.Shown is { } card)
+            {
+                <div class="c21-shown"><C21Cards Cards="new[] { card }" /></div>
+                <p class="c21-message">@Snapshot.Acting?.Name, @(Snapshot.IsPlayoff ? "keep it, or take the next one?" : "keep it or give it away?")</p>
+            }
+            else if (Snapshot.Question is not null && Snapshot.Phase is C21Phase.Question or C21Phase.Answering or C21Phase.NobodyGotIt)
+            {
+                <p class="c21-question">@Snapshot.Question</p>
+                <ol class="c21-options">
+                    @for (var i = 0; i < Snapshot.Options.Count; i++)
+                    {
+                        <li class="@(Snapshot.CrossedOff.Contains(i) ? "crossed" : "") @(Snapshot.AnswerShown && i == Snapshot.CorrectIndex ? "right" : "")">
+                            <b>@("ABC"[i])</b> @Snapshot.Options[i]
+                        </li>
+                    }
+                </ol>
+                <p class="c21-message">@Status</p>
+            }
+            else
+            {
+                <p class="c21-question">@Snapshot.Message</p>
+                @if (Snapshot.Phase == C21Phase.Decide) { <p class="c21-message">@Snapshot.Acting?.Name: freeze, or turn a card?</p> }
+                @if (Snapshot.Phase == C21Phase.Kept) { <p class="c21-message">@Snapshot.Acting?.Name: freeze, or stay in?</p> }
+                @if (Snapshot.Phase == C21Phase.LastPlayer) { <p class="c21-message">@Snapshot.Acting?.Name has to beat @Snapshot.Players.Where(p => p.IsFrozen).Max(p => p.Total)</p> }
+            }
+        </section>
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public C21Snapshot Snapshot { get; set; } = default!;
+
+    private string HandLabel => Snapshot.InBonus ? "BONUS ROUND"
+        : Snapshot.IsPlayoff ? "HIGH CARD PLAYOFF"
+        : Snapshot.Hand == Catch21Game.FinalHand ? "FINAL HAND" : $"HAND {Snapshot.Hand}";
+
+    private string Status => Snapshot.Phase switch
+    {
+        C21Phase.NobodyGotIt => Snapshot.Message ?? "",
+        C21Phase.Answering => $"{Snapshot.Acting?.Name} buzzed in!",
+        _ => Snapshot.BuzzersOpen ? (Snapshot.CrossedOff.Count > 0 ? $"{Snapshot.Message} Buzzers are still open." : "Buzz in!") : "Listen to the whole question…"
+    };
+
+    private string Classes(C21PlayerInfo p) => string.Join(' ', new[]
+    {
+        p.IsActing ? "acting" : "",
+        p.IsBusted ? "busted" : "",
+        p.IsFrozen ? "iced" : "",
+        p.IsSittingOut ? "sitting" : "",
+        Snapshot.HandWinnerId == p.Id ? "c21-won" : ""
+    });
+}

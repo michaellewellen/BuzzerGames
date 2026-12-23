@@ -1,0 +1,149 @@
+@*
+    The emcee's phone: read the question, open the buzzers, move things along. Right and wrong are judged automatically.
+    Every contestant button is here too, in case a phone dies.
+*@
+
+<main class="phone emcee c21-phone">
+    <header class="phone-header">
+        <span class="pill">EMCEE</span>
+        <span class="phone-sub">Room @Snapshot.Code · @(Snapshot.InBonus ? "Bonus" : Snapshot.IsPlayoff ? "Playoff" : $"Hand {Snapshot.Hand}")</span>
+    </header>
+
+    @if (!Snapshot.InBonus)
+    {
+        <ul class="roster">
+            @foreach (var p in Snapshot.Players)
+            {
+                <li class="filled">
+                    <span class="seat-label">@p.Name@(p.IsFrozen ? " ❄" : p.IsBusted ? " ✗" : p.IsSittingOut ? " (out)" : "")</span>
+                    <span class="seat-name">@(p.Cards.Count == 0 ? "" : $"{string.Join(' ', p.Cards)} = {p.Total}")</span>
+                </li>
+            }
+        </ul>
+    }
+
+    @if (_error is not null) { <p class="error">@_error</p> }
+
+    @if (Snapshot.Message is not null && Snapshot.Phase != C21Phase.Question) { <p class="hint">@Snapshot.Message</p> }
+
+    @switch (Snapshot.Phase)
+    {
+        case C21Phase.Question:
+            @QuestionPanel
+            @if (!Snapshot.BuzzersOpen)
+            {
+                <button class="btn btn-start btn-wide" @onclick="() => Act(Game.OpenBuzzers(Token))">I've read it · open buzzers</button>
+            }
+            else
+            {
+                <p class="hint">Buzzers are open.</p>
+                @foreach (var p in Snapshot.Players.Where(p => !p.IsFrozen && !p.IsBusted && !p.IsSittingOut && !p.MissedQuestion))
+                {
+                    var id = p.Id;
+                    <button class="btn btn-quiet btn-wide" @onclick="() => Act(Game.Buzz(Token, id))">Buzz for @p.Name</button>
+                }
+                <button class="btn btn-quiet btn-wide" @onclick="() => Act(Game.NoAnswer(Token))">Nobody knows · show the answer</button>
+            }
+            break;
+
+        case C21Phase.Answering:
+            @QuestionPanel
+            <p class="hint"><strong>@Snapshot.Acting?.Name</strong> is answering. They can tap it, or you can:</p>
+            @for (var i = 0; i < Snapshot.Options.Count; i++)
+            {
+                var index = i;
+                <button class="btn btn-wide c21-choice" disabled="@Snapshot.CrossedOff.Contains(index)" @onclick="() => Act(Game.Answer(Token, index))">
+                    <b>@("ABC"[index])</b> @Snapshot.Options[index]
+                </button>
+            }
+            break;
+
+        case C21Phase.NobodyGotIt:
+            <button class="btn btn-start btn-wide" @onclick="() => Act(Game.Continue(Token))">Next question</button>
+            break;
+
+        case C21Phase.Decide:
+            <p class="big-message">@Snapshot.Acting?.Name's move</p>
+            @if (Snapshot.CanFreeze)
+            {
+                <button class="btn btn-wide c21-freeze" @onclick="() => Act(Game.Freeze(Token))">❄ Freeze for them</button>
+            }
+            <button class="btn btn-wide" @onclick="() => Act(Game.TurnCard(Token))">Turn a card for them</button>
+            break;
+
+        case C21Phase.CardShown:
+            <C21Cards Cards="new[] { Snapshot.Shown!.Value }" />
+            <button class="btn btn-wide" @onclick="() => Act(Game.Keep(Token))">@Snapshot.Acting?.Name keeps it</button>
+            @foreach (var targetId in Snapshot.GiveTargets)
+            {
+                var id = targetId;
+                <button class="btn btn-wide" @onclick="() => Act(Game.Give(Token, id))">Give it to @Snapshot.FindPlayer(id)!.Name</button>
+            }
+            break;
+
+        case C21Phase.Kept:
+            @if (Snapshot.CanFreeze)
+            {
+                <button class="btn btn-wide c21-freeze" @onclick="() => Act(Game.Freeze(Token))">❄ Freeze @Snapshot.Acting?.Name</button>
+            }
+            <button class="btn btn-wide" @onclick="() => Act(Game.StayIn(Token))">@Snapshot.Acting?.Name stays in</button>
+            break;
+
+        case C21Phase.LastPlayer:
+            <button class="btn btn-wide" @onclick="() => Act(Game.DrawLast(Token))">Turn a card for @Snapshot.Acting?.Name</button>
+            break;
+
+        case C21Phase.HandOver:
+        case C21Phase.PlayoffOver:
+            <button class="btn btn-start btn-wide" @onclick="() => Act(Game.Continue(Token))">Continue</button>
+            break;
+
+        case C21Phase.PlayoffCard:
+            <C21Cards Cards="new[] { Snapshot.Shown!.Value }" />
+            <button class="btn btn-wide" @onclick="() => Act(Game.PlayoffChoose(Token, true))">@Snapshot.Acting?.Name keeps it</button>
+            <button class="btn btn-wide" @onclick="() => Act(Game.PlayoffChoose(Token, false))">Passes it, takes the next</button>
+            break;
+
+        case C21Phase.BonusReady:
+        case C21Phase.BonusCard:
+            <C21BonusControls Game="Game" Snapshot="Snapshot" Token="Token" />
+            break;
+
+        case C21Phase.GameOver:
+            <p class="winner">@Snapshot.FindPlayer(Snapshot.ChampionId)?.Name won @Money.Format(Snapshot.Winnings)</p>
+            <button class="btn btn-start btn-wide" @onclick="() => Act(Game.Restart(Token, samePlayers: true))">Play again, same players</button>
+            <button class="btn btn-wide" @onclick="() => Act(Game.Restart(Token, samePlayers: false))">Play again, new players</button>
+            <p class="muted">@Snapshot.FreshQuestions of @Snapshot.QuestionsInBank questions haven't been asked yet.</p>
+            <button class="btn btn-quiet btn-wide" @onclick="() => Act(Game.ResetQuestions(Token))">Reset the questions</button>
+            <a class="back-link" href="/">All games</a>
+            break;
+    }
+</main>
+
+@code {
+    [Parameter, EditorRequired] public Catch21Game Game { get; set; } = default!;
+    [Parameter, EditorRequired] public C21Snapshot Snapshot { get; set; } = default!;
+    [Parameter, EditorRequired] public Guid Token { get; set; }
+
+    private string? _error;
+    private C21Phase _lastPhase;
+
+    protected override void OnParametersSet()
+    {
+        if (Snapshot.Phase == _lastPhase) return;
+        _lastPhase = Snapshot.Phase;
+        _error = null;
+    }
+
+    private void Act(Result result) => _error = result.Ok ? null : result.Error;
+
+    private RenderFragment QuestionPanel => @<div class="emcee-clue">
+        <p class="emcee-clue-text">@Snapshot.Question</p>
+        <ol class="c21-emcee-options">
+            @for (var i = 0; i < Snapshot.Options.Count; i++)
+            {
+                <li class="@(i == Snapshot.CorrectIndex ? "right" : "") @(Snapshot.CrossedOff.Contains(i) ? "crossed" : "")">@("ABC"[i]). @Snapshot.Options[i]@(i == Snapshot.CorrectIndex ? " ✓" : "")</li>
+            }
+        </ol>
+    </div>;
+}

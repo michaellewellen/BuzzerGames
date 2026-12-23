@@ -590,6 +590,7 @@ Run("shuffle: real data plays through the engine (500 games started, 1 clue pick
 });
 
 PylChecks.Run(Run);
+Catch21Checks.All(Run);
 PasswordChecks.Run(Run);
 MatchChecks.Run(Run);
 CardSharksChecks.Run(Run);

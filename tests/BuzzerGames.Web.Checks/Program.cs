@@ -1097,6 +1097,7 @@ Run("pw home page: Password Plus is listed as playable, and Super Password is go
     Check.True(BuzzerGames.Web.Games.GameCatalog.All.All(g => g.Name != "Super Password"), "no separate Super Password tile");
 });
 
+Catch21WebChecks.All(Run);
 MatchWebChecks.Run(Run);
 CardSharksWebChecks.Run(Run);
 FloorWebChecks.Run(Run);

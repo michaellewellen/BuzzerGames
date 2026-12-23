@@ -29,6 +29,7 @@
     <EmbeddedResource Include="Data\Pictionary\*.json" />
     <EmbeddedResource Include="Data\Taboo\*.json" />
     <EmbeddedResource Include="Data\Telestrations\*.json" />
+    <EmbeddedResource Include="Data\Catch21\*.txt" />
   </ItemGroup>
 
 </Project>

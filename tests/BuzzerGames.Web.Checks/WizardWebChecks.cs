@@ -26,7 +26,7 @@ static class WizardWebChecks
             var board = BuzzerGames.Web.Games.GameCatalog.In(BuzzerGames.Web.Games.GameCategory.BoardGames).Select(g => g.Name).OrderBy(x => x).ToList();
             Check.Equal("Green Team Wins,Hearts,Nertz,Pictionary,Qwixx,Taboo,Telestrations,Wizard,Yahtzee", string.Join(",", board), "the board games");
             var shows = BuzzerGames.Web.Games.GameCatalog.In(BuzzerGames.Web.Games.GameCategory.GameShows).Select(g => g.Name).ToList();
-            Check.Equal(11, shows.Count, "eleven game shows");
+            Check.Equal(12, shows.Count, "twelve game shows");
             Check.True(shows.All(n => !board.Contains(n)), "no game is on both pages");
             var boardPage = Render.Html<BuzzerGames.Web.Components.GameGrid>(new() { ["Category"] = BuzzerGames.Web.Games.GameCategory.BoardGames });
             Check.Equal(9, Render.Count(boardPage, "class=\"game-tile\""), "nine tiles on the board games page");

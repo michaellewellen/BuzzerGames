@@ -1,0 +1,191 @@
+@page "/catch-21/questions"
+@inject Catch21Content Store
+@inject FloorAdminAccess Access
+@inject IJSRuntime JS
+
+<PageTitle>Catch 21 · Questions</PageTitle>
+
+@* Catch 21's questions: one right answer and two wrong ones. Add, paste, edit or delete. Same admin passcode as the other editors. *@
+
+<main class="fl-admin">
+    <header class="fl-admin-head">
+        <h1>Catch 21 · Questions</h1>
+        <a href="/catch-21">Back to Catch 21</a>
+    </header>
+
+    @if (Access.Problem is not null)
+    {
+        <section class="card"><p class="error">@Access.Problem</p></section>
+    }
+    else if (!_unlocked)
+    {
+        <section class="card">
+            <h2>Passcode</h2>
+            <input class="text-input" type="password" placeholder="Passcode" @bind="_pass" @bind:event="oninput" @onkeydown="OnPassKey" />
+            <button class="btn" @onclick="Unlock">Unlock</button>
+            @if (_passError is not null) { <p class="error">@_passError</p> }
+        </section>
+    }
+    else
+    {
+        var pool = Store.Pool();
+        <section class="card">
+            <h2>The bank</h2>
+            <p><strong>@pool.Total</strong> questions, <strong>@pool.Fresh</strong> not asked yet.</p>
+            <button class="btn btn-quiet" @onclick="ResetUsed">Reset: let every question be asked again</button>
+            @if (_message is not null) { <p class="@(_messageIsError ? "error" : "hint")">@_message</p> }
+        </section>
+
+        <section class="card" id="edit">
+            <h2>@(_editing is null ? "Add a question" : "Edit the question")</h2>
+            <input class="text-input" placeholder="The question" maxlength="@Catch21Content.TextMaxLength" @bind="_question" @bind:event="oninput" />
+            <input class="text-input" placeholder="Right answer" maxlength="@Catch21Content.AnswerMaxLength" @bind="_answer" @bind:event="oninput" />
+            <input class="text-input" placeholder="Wrong answer" maxlength="@Catch21Content.AnswerMaxLength" @bind="_wrong1" @bind:event="oninput" />
+            <input class="text-input" placeholder="Another wrong answer" maxlength="@Catch21Content.AnswerMaxLength" @bind="_wrong2" @bind:event="oninput" />
+            <div class="button-row">
+                <button class="btn" @onclick="SaveQuestion">@(_editing is null ? "Add" : "Save changes")</button>
+                @if (_editing is not null) { <button class="btn btn-quiet" @onclick="ClearForm">Cancel</button> }
+            </div>
+
+            <h3>Or paste a whole list</h3>
+            <p class="muted">One per line: <code>Question | Right answer | Wrong answer | Wrong answer</code>. The TV shuffles the order, so always put the right one first.</p>
+            <textarea class="text-input fl-textarea" rows="8" placeholder="Which of these is a hairstyle? | Chignon | Ganache | Aperitif" @bind="_paste"></textarea>
+            <button class="btn" @onclick="Import">Add them all</button>
+            @if (_report is not null)
+            {
+                <div class="wf-report">
+                    <p class="hint">Added @_report.Added, skipped @_report.Duplicates already in the bank, @_report.Problems.Count need fixing.</p>
+                    <ul>@foreach (var problem in _report.Problems) { <li class="error">@problem</li> }</ul>
+                </div>
+            }
+        </section>
+
+        <section class="card">
+            <h2>The questions</h2>
+            <input class="text-input" placeholder="Filter by words..." @bind="_filter" @bind:event="oninput" />
+            @{
+                var shown = _questions.AsEnumerable().Reverse()
+                    .Where(q => _filter.Length == 0 || q.Question.Contains(_filter, StringComparison.OrdinalIgnoreCase) || q.Answer.Contains(_filter, StringComparison.OrdinalIgnoreCase)).ToList();
+            }
+            <table class="wf-table">
+                @foreach (var q in shown.Take(MaxRows))
+                {
+                    <tr @key="q.Id">
+                        <td class="wf-text">
+                            @q.Question<br />
+                            <small>✔ @q.Answer · ✘ @string.Join(" · ", q.Wrong)@(q.BuiltIn ? "" : " · yours")@(q.Used ? " · already asked" : "")</small>
+                        </td>
+                        <td>
+                            <button class="btn btn-quiet btn-small" @onclick="() => BeginEdit(q)">Edit</button>
+                            <button class="btn btn-quiet btn-small" @onclick="() => Delete(q.Id)">Delete</button>
+                        </td>
+                    </tr>
+                }
+            </table>
+            <p class="muted">Newest first@(shown.Count > MaxRows ? $", {MaxRows} of {shown.Count} shown. Filter to find the rest" : "").</p>
+        </section>
+    }
+</main>
+
+@code {
+    private const int MaxRows = 300;
+
+    private bool _unlocked;
+    private string _pass = "";
+    private string? _passError;
+    private string _question = "", _answer = "", _wrong1 = "", _wrong2 = "", _paste = "", _filter = "";
+    private string? _editing;
+    private string? _message;
+    private bool _messageIsError;
+    private C21ImportReport? _report;
+    private IReadOnlyList<C21StoredQuestion> _questions = [];
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && Access.Problem is null)
+        {
+            var saved = await JS.InvokeAsync<string?>("bg.getItem", "bg.floor.pass");
+            if (Access.IsAllowed(saved))
+            {
+                _pass = saved ?? "";
+                Open();
+                StateHasChanged();
+            }
+        }
+    }
+
+    private void Open()
+    {
+        _unlocked = true;
+        Refresh();
+    }
+
+    private void Refresh() => _questions = Store.Questions();
+
+    private async Task Unlock()
+    {
+        if (!Access.IsAllowed(_pass))
+        {
+            _passError = "That isn't the passcode.";
+            return;
+        }
+        _passError = null;
+        Open();
+        await JS.InvokeVoidAsync("bg.setItem", "bg.floor.pass", _pass);
+    }
+
+    private async Task OnPassKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Unlock();
+    }
+
+    private void Say(string? problem, string ok)
+    {
+        _message = problem ?? ok;
+        _messageIsError = problem is not null;
+        Refresh();
+    }
+
+    private void BeginEdit(C21StoredQuestion q)
+    {
+        _editing = q.Id;
+        (_question, _answer, _wrong1, _wrong2) = (q.Question, q.Answer, q.Wrong[0], q.Wrong[1]);
+        _message = "Editing below.";
+        _messageIsError = false;
+    }
+
+    private void ClearForm()
+    {
+        _editing = null;
+        _question = _answer = _wrong1 = _wrong2 = "";
+    }
+
+    private void SaveQuestion()
+    {
+        var problem = _editing is null
+            ? Store.Add(_question, _answer, _wrong1, _wrong2)
+            : Store.Edit(_editing, _question, _answer, _wrong1, _wrong2);
+        if (problem is null) ClearForm();
+        Say(problem, "Saved.");
+    }
+
+    private void Import()
+    {
+        _report = Store.Import(_paste);
+        if (_report.Problems.Count == 0) _paste = "";
+        _message = null;
+        Refresh();
+    }
+
+    private void Delete(string id)
+    {
+        if (_editing == id) ClearForm();
+        Say(Store.Delete(id), "Deleted.");
+    }
+
+    private void ResetUsed()
+    {
+        Store.ResetUsed();
+        Say(null, "Every question can be asked again.");
+    }
+}

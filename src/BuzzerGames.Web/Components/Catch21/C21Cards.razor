@@ -1,0 +1,14 @@
+@* A row of face-up cards, fanned a little. *@
+<div class="c21-cards">
+    @foreach (var c in Cards)
+    {
+        <div class="c21-card @(c.IsRed ? "red" : "black")">
+            <span class="c21-corner">@c.Label<small>@c.SuitSymbol</small></span>
+            <span class="c21-pip">@c.SuitSymbol</span>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Card> Cards { get; set; } = [];
+}
