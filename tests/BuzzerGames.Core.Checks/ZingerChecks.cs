@@ -86,6 +86,30 @@ static class ZingerChecks
             Check.Equal(2, seen, "both computer players answered");
         });
 
+        run("Zinger: computer players vote, but never on their own setup", () =>
+        {
+            var botVotes = 0;
+            for (var seed = 1; seed <= 20; seed++)
+            {
+                var g = Game(4, 2, out var t, rounds: 1, seed: seed);
+                g.Start(t[0]);
+                foreach (var x in t) g.Submit(x, "ha");
+                while (g.Snapshot().Phase != ZgPhase.GameOver)
+                {
+                    var s = g.Snapshot();
+                    if (s.Phase == ZgPhase.Voting) { g.SkipVoters(t[0], s.Matchup); continue; }
+                    foreach (var e in s.Entries)
+                    {
+                        Check.True(!e.Voters.Contains(e.Author!), "no self votes");
+                        botVotes += e.Voters.Count(v => v is "Zip" or "Zap");
+                    }
+                    Check.True(!s.Entries.Any(e => e.Author is "Zip") || !s.Entries.Any(e => e.Voters.Contains("Zip")), "an author doesn't vote");
+                    g.Next(t[0], s.Round, s.Matchup);
+                }
+            }
+            Check.True(botVotes > 20, "the computers voted");
+        });
+
         run("Zinger: 100 a vote, 250 for a sweep, double in the last round", () =>
         {
             var g = Game(4, 0, out var t, rounds: 2);

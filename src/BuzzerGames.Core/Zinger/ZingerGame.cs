@@ -7,7 +7,7 @@ namespace BuzzerGames.Core.Zinger;
 /// One game of Zinger. Each round everyone is paired off and each pair gets the same setup. Both write an answer, then everyone else
 /// votes for the funnier one. With an odd number of players one setup has three writers. 100 points a vote, 250 extra for taking
 /// every vote (when two or more voted), and the last round counts double. No clock, no emcee, no limit on players.
-/// Up to two computer players answer with the two answers stored on the setup; they don't vote.
+/// Up to two computer players answer with the two answers stored on the setup, and vote at random on setups that aren't theirs.
 /// </summary>
 public sealed class ZingerGame
 {
@@ -317,6 +317,10 @@ public sealed class ZingerGame
         m.Answers.Clear();
         m.Answers.AddRange(shuffled);
         _phase = ZgPhase.Voting;
+        var shown = Shown(m);
+        if (shown.Count >= 2)
+            foreach (var bot in _players.Where(p => p.Bot > 0 && m.Answers.All(a => a.Author != p)))
+                shown[_rng.Next(shown.Count)].Voters.Add(bot);
         // one answer or none, or nobody able to vote: straight to the result
         if (Shown(m).Count < 2 || Waiting() == 0) Tally();
     }

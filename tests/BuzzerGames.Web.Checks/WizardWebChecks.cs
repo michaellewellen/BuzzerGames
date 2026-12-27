@@ -21,18 +21,20 @@ static class WizardWebChecks
     {
         Console.WriteLine("Wizard screens");
 
-        run("Home: games are sorted into Game Shows and Board Games, each on its own page", () =>
+        run("Home: games are sorted into four categories, each on its own page", () =>
         {
             var board = BuzzerGames.Web.Games.GameCatalog.In(BuzzerGames.Web.Games.GameCategory.BoardGames).Select(g => g.Name).OrderBy(x => x).ToList();
-            Check.Equal("Green Team Wins,Hearts,Nertz,Pictionary,Qwixx,Taboo,Telestrations,Wizard,Yahtzee", string.Join(",", board), "the board games");
+            Check.Equal("Green Team Wins,Pictionary,Qwixx,Taboo,Telestrations,Yahtzee", string.Join(",", board), "the board games");
             var shows = BuzzerGames.Web.Games.GameCatalog.In(BuzzerGames.Web.Games.GameCategory.GameShows).Select(g => g.Name).ToList();
             Check.Equal(12, shows.Count, "twelve game shows");
             Check.True(shows.All(n => !board.Contains(n)), "no game is on both pages");
             var boardPage = Render.Html<BuzzerGames.Web.Components.GameGrid>(new() { ["Category"] = BuzzerGames.Web.Games.GameCategory.BoardGames });
-            Check.Equal(9, Render.Count(boardPage, "class=\"game-tile\""), "nine tiles on the board games page");
-            Check.True(Render.Has(boardPage, "/wizard") && !Render.Has(boardPage, "/jeopardy"), "Wizard is there and Jeopardy is not");
+            Check.Equal(6, Render.Count(boardPage, "class=\"game-tile\""), "six tiles on the board games page");
+            var cards = string.Join(",", BuzzerGames.Web.Games.GameCatalog.In(BuzzerGames.Web.Games.GameCategory.CardGames).Select(g => g.Name).OrderBy(x => x));
+            Check.Equal("Hearts,Nertz,Wizard", cards, "the card games");
+            Check.True(Render.Has(boardPage, "/qwixx") && !Render.Has(boardPage, "/jeopardy"), "Qwixx is there and Jeopardy is not");
             var home = Render.Html<BuzzerGames.Web.Components.Pages.Home>(new());
-            Check.True(Render.Has(home, "href=\"/game-shows\"") && Render.Has(home, "href=\"/board-games\""), "the home page offers both");
+            Check.True(Render.Has(home, "href=\"/game-shows\"") && Render.Has(home, "href=\"/board-games\"") && Render.Has(home, "href=\"/card-games\"") && Render.Has(home, "href=\"/mike-box\""), "the home page offers all four");
             Check.True(!Render.Has(home, "/wizard"), "and lists no games itself");
         });
 
