@@ -22,6 +22,7 @@
     <EmbeddedResource Include="Data\Floor\*.txt" />
     <EmbeddedResource Include="Data\Wheel\*.json" />
     <EmbeddedResource Include="Data\Pyramid\*.json" />
+    <EmbeddedResource Include="Data\Pyramid\*.txt" />
     <EmbeddedResource Include="Data\Feud\*.json" />
     <EmbeddedResource Include="Data\Feud\*.txt" />
     <EmbeddedResource Include="Data\AmericaSays\*.txt" />

@@ -88,6 +88,7 @@ public sealed class FolderPyramidContent : IPyramidContent
         public List<PyramidBonusTopic> Bonus { get; set; } = [];
         public Dictionary<string, List<string>> Letters { get; set; } = [];
         public List<string> Used { get; set; } = [];
+        public int Pack { get; set; }              // which one-time topic pack this file has had
     }
 
     private sealed record RawMain(string Title, string Description, List<string> Words);
@@ -118,6 +119,7 @@ public sealed class FolderPyramidContent : IPyramidContent
             try
             {
                 _bank = JsonSerializer.Deserialize<Bank>(File.ReadAllText(_path), Json) ?? new Bank();
+                if (seedStarters) AddPackTwo();
                 return;
             }
             catch (JsonException)
@@ -129,6 +131,7 @@ public sealed class FolderPyramidContent : IPyramidContent
 
         if (seedStarters) SeedStarters();
         Save();
+        if (seedStarters) AddPackTwo();
     }
 
     public string FilePath => _path;
@@ -177,6 +180,33 @@ public sealed class FolderPyramidContent : IPyramidContent
 
     /// <summary>Replaces the words for one letter. Every word must start with that letter, and there must be at least seven.</summary>
     public PyramidOpResult SetLetter(char letter, IReadOnlyList<string?> words) => Locked(() => Persist(TrySetLetter(letter, words)));
+
+    /// <summary>Changes a main topic in place. It keeps its used mark. Nothing changes if the new version is rejected.</summary>
+    public PyramidOpResult UpdateMain(string id, string? title, string? description, IReadOnlyList<string?> words) =>
+        Locked(() => Replace(_bank.Main, t => t.Id == id, () => TryAddMain(title, description, words), t => t with { Id = id }));
+
+    public PyramidOpResult UpdateBonus(string id, int tier, string? subject) =>
+        Locked(() => Replace(_bank.Bonus, b => b.Id == id, () => TryAddBonus(tier, subject), b => b with { Id = id }));
+
+    public void SetUsed(string id, bool used)
+    {
+        lock (_gate)
+        {
+            _bank.Used.Remove(id);
+            if (used) _bank.Used.Add(id);
+            Save();
+        }
+    }
+
+    /// <summary>Marks every main and bonus topic in the bank as already played.</summary>
+    public void MarkAllUsed()
+    {
+        lock (_gate)
+        {
+            _bank.Used = [.. _bank.Main.Select(t => t.Id), .. _bank.Bonus.Select(b => b.Id)];
+            Save();
+        }
+    }
 
     public PyramidOpResult Delete(string id) => Locked(() =>
     {
@@ -336,6 +366,42 @@ public sealed class FolderPyramidContent : IPyramidContent
     {
         if (result.Ok) Save();
         return result;
+    }
+
+    private PyramidOpResult Replace<T>(List<T> list, Predicate<T> match, Func<PyramidOpResult> add, Func<T, T> keepId)
+    {
+        var at = list.FindIndex(match);
+        if (at < 0) return PyramidOpResult.Fail("That one is already gone.");
+        var old = list[at];
+        list.RemoveAt(at);                       // so it isn't a duplicate of itself
+        var result = add();
+        if (!result.Ok) { list.Insert(at, old); return result; }
+        var updated = keepId(list[^1]);
+        list.RemoveAt(list.Count - 1);
+        list.Insert(at, updated);
+        Save();
+        return result;
+    }
+
+    /// <summary>
+    /// Runs once per bank. Everything already there has been played, so it is all marked used, and then the second set of topics is
+    /// added fresh.
+    /// </summary>
+    private void AddPackTwo()
+    {
+        if (_bank.Pack >= 2) return;
+        MarkAllUsed();
+        Import(ReadResource("pyramid-pack2.txt"));
+        _bank.Pack = 2;
+        Save();
+    }
+
+    private static string ReadResource(string fileName)
+    {
+        var assembly = typeof(FolderPyramidContent).Assembly;
+        var name = assembly.GetManifestResourceNames().Single(n => n.EndsWith("." + fileName, StringComparison.OrdinalIgnoreCase));
+        using var reader = new StreamReader(assembly.GetManifestResourceStream(name)!);
+        return reader.ReadToEnd();
     }
 
     private static string NewId() => Guid.NewGuid().ToString("N")[..8];

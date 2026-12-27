@@ -998,6 +998,28 @@ static class PyramidChecks
             Check.Equal(1, store.Counts().LettersReady, "one letter");
         });
 
+        run("pyramid bank: an existing bank has everything marked used once, gets the new pack fresh, and topics can be edited", () =>
+        {
+            using var dir = new TempDir();
+            var old = new FolderPyramidContent(dir.Path, seedStarters: false);
+            old.Import("Old One | Name these | A1, B1, C1, D1, E1, F1, G1\n# bonus\n1 | An old subject");
+
+            var store = new FolderPyramidContent(dir.Path);
+            var counts = store.Counts();
+            Check.Equal(97, counts.MainUnused, "every new main topic arrived, fresh");
+            Check.Equal(96, counts.BonusUnused, "every new bonus subject arrived, fresh");
+            Check.Equal(1, counts.Main - counts.MainUnused, "the old main topic is used");
+            Check.Equal(1, counts.Bonus - counts.BonusUnused, "the old bonus subject is used");
+
+            var topic = store.Main().First(t => t.Title == "Old One");
+            Check.True(!store.UpdateMain(topic.Id, "Drop Everything", "x", [.. topic.Words]).Ok, "can't take another topic's title");
+            Check.True(store.UpdateMain(topic.Id, "Old One", "Changed", [.. topic.Words]).Ok, "can keep its own title");
+            var again = new FolderPyramidContent(dir.Path);
+            Check.Equal("Changed", again.Main().First(t => t.Id == topic.Id).Description, "the edit was saved");
+            Check.True(again.IsUsed(topic.Id), "and it stays used");
+            Check.Equal(counts.Main, again.Counts().Main, "the pack is only added once");
+        });
+
         run("pyramid bank: topics survive a restart, deleting works, and an unreadable file is kept aside instead of overwritten", () =>
         {
             using var dir = new TempDir();

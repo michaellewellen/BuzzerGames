@@ -13,7 +13,7 @@
 
 <main class="fl-admin">
     <header class="fl-admin-head">
-        <h1>$100,000 Pyramid · Topics</h1>
+        <h1>$100,000 Pyramid · Question builder</h1>
         <a href="/game-shows">All game shows</a>
     </header>
 
@@ -43,10 +43,11 @@
                 </p>
                 <p class="muted">A game deals 6 main topics and the bonus deals one topic from each of the 6 tiers, using fresh ones first. A match needs at least 12 main topics to avoid a repeat.</p>
                 <button class="btn btn-quiet btn-small" @onclick="ClearUsed">Make every topic fresh again</button>
+                <button class="btn btn-quiet btn-small" @onclick="MarkAll">Mark everything used</button>
             </section>
 
             <section class="card">
-                <h2>Add</h2>
+                <h2 id="builder">@(_editing is null ? "Add" : "Edit")</h2>
                 <div class="wf-tabs">
                     <button class="btn btn-small @(_kind == "main" ? "active" : "")" @onclick='() => Pick("main")'>Main topic</button>
                     <button class="btn btn-small @(_kind == "bonus" ? "active" : "")" @onclick='() => Pick("bonus")'>Bonus topic</button>
@@ -74,7 +75,8 @@
                     <textarea class="text-input fl-textarea" rows="4" placeholder="Seven or more words that all start with the letter (replaces the list)" @bind="_words" @bind:event="oninput"></textarea>
                 }
 
-                <button class="btn" @onclick="Add">Save</button>
+                <button class="btn" @onclick="Add">@(_editing is null ? "Add it" : "Save changes")</button>
+                @if (_editing is not null) { <button class="btn btn-quiet" @onclick="CancelEdit">Cancel</button> }
                 @if (_message is not null) { <p class="@(_messageIsError ? "error" : "hint")">@_message</p> }
                 @foreach (var warning in _warnings) { <p class="error">@warning</p> }
             </section>
@@ -87,28 +89,29 @@
                 <button class="btn btn-small @(_tab == "bonus" ? "active" : "")" @onclick='() => _tab = "bonus"'>Bonus (@counts.Bonus)</button>
                 <button class="btn btn-small @(_tab == "letter" ? "active" : "")" @onclick='() => _tab = "letter"'>Letters (@counts.LettersReady)</button>
             </div>
+            <input class="text-input" placeholder="Search" @bind="_search" @bind:event="oninput" />
             <table class="wf-table">
                 @if (_tab == "main")
                 {
-                    @foreach (var t in Store.Main().Reverse().Take(MaxRows))
+                    @foreach (var t in Store.Main().Reverse().Where(t => Matches($"{t.Title} {t.Description} {string.Join(" ", t.Words)}")).Take(MaxRows))
                     {
                         <tr class="@(Store.IsUsed(t.Id) ? "wf-used" : "")">
                             <td>@t.Title</td>
                             <td class="wf-text">@t.Description<br /><small>@string.Join(", ", t.Words)</small></td>
-                            <td>@(Store.IsUsed(t.Id) ? "used" : "")</td>
-                            <td><button class="btn btn-quiet btn-small" @onclick="() => Delete(t.Id)">Delete</button></td>
+                            <td><button class="btn btn-quiet btn-small" @onclick="() => Store.SetUsed(t.Id, !Store.IsUsed(t.Id))">@(Store.IsUsed(t.Id) ? "Used" : "Fresh")</button></td>
+                            <td><button class="btn btn-quiet btn-small" @onclick="() => Edit(t)">Edit</button> <button class="btn btn-quiet btn-small" @onclick="() => Delete(t.Id)">Delete</button></td>
                         </tr>
                     }
                 }
                 else if (_tab == "bonus")
                 {
-                    @foreach (var b in Store.Bonus().Take(MaxRows))
+                    @foreach (var b in Store.Bonus().Where(b => Matches(b.Subject)).Take(MaxRows))
                     {
                         <tr class="@(Store.IsUsed(b.Id) ? "wf-used" : "")">
                             <td>Tier @b.Tier</td>
                             <td class="wf-text">@b.Subject</td>
-                            <td>@(Store.IsUsed(b.Id) ? "used" : "")</td>
-                            <td><button class="btn btn-quiet btn-small" @onclick="() => Delete(b.Id)">Delete</button></td>
+                            <td><button class="btn btn-quiet btn-small" @onclick="() => Store.SetUsed(b.Id, !Store.IsUsed(b.Id))">@(Store.IsUsed(b.Id) ? "Used" : "Fresh")</button></td>
+                            <td><button class="btn btn-quiet btn-small" @onclick="() => Edit(b)">Edit</button> <button class="btn btn-quiet btn-small" @onclick="() => Delete(b.Id)">Delete</button></td>
                         </tr>
                     }
                 }
@@ -123,7 +126,7 @@
                     }
                 }
             </table>
-            <p class="muted">Newest first, up to @MaxRows shown.</p>
+            <p class="muted">Newest first, up to @MaxRows shown. Tap Used or Fresh to switch it. Edit opens it at the top of the page.</p>
         </section>
 
         <section class="card">
@@ -158,6 +161,9 @@
 
 @code {
     private const int MaxRows = 200;
+
+    private string? _editing;
+    private string _search = "";
 
     private bool _unlocked;
     private string _pass = "";
@@ -210,6 +216,7 @@
 
     private void Pick(string kind)
     {
+        if (_editing is not null) CancelEdit();
         _kind = kind;
         _tab = kind;
         _message = null;
@@ -229,6 +236,8 @@
     {
         var result = _kind switch
         {
+            "bonus" when _editing is not null => Store.UpdateBonus(_editing, _tier, _subject),
+            "main" when _editing is not null => Store.UpdateMain(_editing, _title, _description, SplitWords(_words)),
             "bonus" => Store.AddBonus(_tier, _subject),
             "letter" => Store.SetLetter(_letter, SplitWords(_words)),
             _ => Store.AddMain(_title, _description, SplitWords(_words))
@@ -243,7 +252,29 @@
 
         _warnings = result.Warnings ?? [];
         Say("Saved.");
-        _title = ""; _description = ""; _words = ""; _subject = "";
+        CancelEdit();
+    }
+
+    private bool Matches(string text) => text.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private void Edit(PyramidTopic t)
+    {
+        (_kind, _editing, _title, _description, _words, _warnings) = ("main", t.Id, t.Title, t.Description, string.Join("\n", t.Words), []);
+        Say($"Editing “{t.Title}” at the top of the page.");
+    }
+
+    private void Edit(PyramidBonusTopic b)
+    {
+        (_kind, _editing, _tier, _subject, _warnings) = ("bonus", b.Id, b.Tier, b.Subject, []);
+        Say($"Editing “{b.Subject}” at the top of the page.");
+    }
+
+    private void CancelEdit() { _editing = null; _title = _description = _words = _subject = ""; }
+
+    private void MarkAll()
+    {
+        Store.MarkAllUsed();
+        Say("Everything is marked used.");
     }
 
     private void OnAddKey(KeyboardEventArgs e)
@@ -254,6 +285,7 @@
     private void Delete(string id)
     {
         var result = Store.Delete(id);
+        if (_editing == id) CancelEdit();
         Say(result.Ok ? "Deleted." : result.Error!, !result.Ok);
         _warnings = [];
     }
