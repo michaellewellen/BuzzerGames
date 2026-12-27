@@ -96,6 +96,102 @@ Trick or Treat|Name these Halloween things|Costume, Witch, Candy bucket, Cobweb,
 Turkey Day|Name these Thanksgiving things|Stuffing, Cranberry sauce, Gravy boat, Wishbone, Pumpkin pie, Parade, Nap
 Baby Steps|Name these baby things|Diaper, Rattle, Pacifier, Crib, Stroller, Bib, High chair
 Golden Years|Name these things about grandparents|Rocking chair, Reading glasses, Hearing aid, Butterscotch candy, Recliner, Crossword puzzle, Photo album
+Draw the Line|Name these things with lines|Notebook paper, Highway, Palm, Tennis court, Barcode, Fishing pole, Football field
+Ring It Up|Name these rings|Wedding ring, Onion ring, Boxing ring, Smoke ring, Key ring, Mood ring, Teething ring
+Face Value|Name these things with a face|Clock, Coin, Cliff, Pumpkin, Playing card, Watch, Totem pole
+Neck and Neck|Name these things with a neck|Giraffe, Bottle, Guitar, Swan, Shirt, Violin, Vase
+Tongue Tied|Name these things with a tongue|Shoe, Frog, Lizard, Bell, Wagon, Cow, Anteater
+Foot Notes|Name these things with a foot|Bed, Mountain, Page, Ladder, Stocking, Stairs, Yardstick
+Crown Jewels|Name these things that wear a crown|King, Tooth, Pageant winner, Statue of Liberty, Prom queen, Pineapple, Rooster
+Get Cracking|Name these things you break|Record, News, Sweat, Ground, Piggy bank, Curfew, Bad habit
+Making the Cut|Name these things you cut|Hair, Cake, Grass, Coupons, Ribbon, Fingernails, Deck of cards
+Take Your Pick|Name these things you pick|Flower, Lock, Nose, Apple, Guitar string, Team, Fight
+Raise the Roof|Name these things you raise|Children, Flag, Hand, Eyebrow, Chickens, Money, Voice
+Drawing a Blank|Name these things you draw|Picture, Bath, Curtains, Conclusion, Straws, Water from a well, Crowd
+Running Errands|Name these things that run|Nose, Refrigerator, River, Stocking, Paint, Candidate, Clock
+Tip of the Iceberg|Name these things with a tip|Finger, Waiter, Arrow, Tongue, Cane, Shoelace, Cotton swab
+Keep in Touch|Name these things you touch|Screen, Base, Nose, Toes, Elevator button, Wet paint, Heart
+Flip Side|Name these things you flip|Pancake, Coin, Light switch, House, Burger, Mattress, Page
+Toss Up|Name these things you toss|Salad, Coin, Bouquet, Frisbee, Pizza dough, Graduation cap, Horseshoe
+Hang in There|Name these things that hang|Chandelier, Icicle, Bat, Coat, Swing, Laundry, Sloth
+Sink or Swim|Name these things that sink|Anchor, Rock, Ship, Penny, Submarine, Golf ball, Brick
+Float Your Boat|Name these things that float|Cork, Raft, Lily pad, Ice cube, Feather, Buoy, Rubber duck
+Up in the Air|Name these things that go in the air|Kite, Drone, Hot air balloon, Pop fly, Confetti, Frisbee, Dandelion fluff
+Going Down|Name these things that go down|Sun, Elevator, Slide, Temperature, Zipper, Avalanche, Submarine
+Take a Seat|Name these places to sit|Bench, Recliner, Saddle, Stool, Porch swing, Beanbag, Throne
+Shut Eye|Name these places people sleep|Hammock, Bunk bed, Cot, Couch, Crib, Sleeping bag, Recliner
+Cover Up|Name these covers|Manhole cover, Book jacket, Lid, Tarp, Bedspread, Pillowcase, Car cover
+Lock and Key|Name these things that lock|Door, Diary, Locker, Bike, Suitcase, Safe, Jaw
+Handle With Care|Name these fragile things|Egg, Light bulb, China, Ornament, Eyeglasses, Snow globe, Ego
+Heavy Metal|Name these things made of metal|Anvil, Horseshoe, Paper clip, Trophy, Cowbell, Foil, Penny
+Wood You Believe|Name these wooden things|Pencil, Baseball bat, Toothpick, Rocking chair, Clothespin, Canoe, Totem pole
+Paper Chase|Name these paper things|Kite, Lantern, Cup, Plate, Airplane, Towel, Receipt
+Rubber Soul|Name these rubber things|Tire, Band, Glove, Duck, Stamp, Galoshes, Eraser
+Glass Act|Name these things made of glass|Marble, Window, Lens, Jar, Mirror, Thermometer, Greenhouse
+Soft Touch|Name these soft things|Pillow, Kitten, Cotton ball, Marshmallow, Velvet, Feather, Dough
+Hard Knocks|Name these hard things|Diamond, Rock, Helmet, Walnut, Concrete, Skull, Final exam
+Cool It|Name these things that keep you cool|Fan, Air conditioner, Shade, Popsicle, Ice pack, Pool, Sprinkler
+Warm Up|Name these things that keep you warm|Blanket, Sweater, Fireplace, Mittens, Space heater, Soup, Hug
+Keeping Time|Name these ways to tell time|Sundial, Hourglass, Watch, Calendar, Rooster, Stopwatch, Church bell
+Measure Up|Name these things that measure|Ruler, Scale, Thermometer, Speedometer, Measuring cup, Odometer, Level
+Sound Effects|Name these animal sounds|Moo, Oink, Ribbit, Hoot, Neigh, Quack, Baa
+Body Language|Name these things people do with their faces|Wink, Frown, Smile, Pout, Sneer, Blush, Yawn
+Hands On|Name these things you do with your hands|Clap, Wave, Snap, Salute, High five, Thumbs up, Knit
+Kid Stuff|Name these playground things|Slide, Swings, Seesaw, Monkey bars, Sandbox, Merry-go-round, Tetherball
+Toy Story|Name these classic toys|Yo-yo, Slinky, Kite, Jack-in-the-box, Building blocks, Hula hoop, Doll
+Recess Time|Name these playground games|Tag, Hopscotch, Four square, Red rover, Kickball, Hide and seek, Jump rope
+Sweet Shop|Name these candies|Licorice, Taffy, Lollipop, Gumdrop, Jawbreaker, Caramel, Peppermint
+Baker's Dozen|Name these baking items|Flour, Sugar, Vanilla, Baking soda, Muffin tin, Frosting, Sprinkles
+Grill Master|Name these barbecue things|Charcoal, Tongs, Burgers, Apron, Ribs, Lighter fluid, Corn on the cob
+Sandwich Board|Name these things on a sandwich|Lettuce, Tomato, Mustard, Pickle, Turkey, Onion, Mayonnaise
+Top It Off|Name these pizza toppings|Pepperoni, Mushrooms, Olives, Sausage, Pineapple, Green peppers, Anchovies
+Sundae Best|Name these ice cream toppings|Hot fudge, Sprinkles, Cherry, Whipped cream, Nuts, Caramel, Cookie crumbs
+Spice Rack|Name these spices|Cinnamon, Paprika, Nutmeg, Oregano, Ginger, Cumin, Pepper
+Sauce Boss|Name these sauces|Ketchup, Gravy, Salsa, Barbecue, Alfredo, Ranch, Soy
+Fruit Loops|Name these fruits|Mango, Kiwi, Peach, Plum, Papaya, Cantaloupe, Raspberry
+Nutcracker Suite|Name these nuts|Almond, Pecan, Cashew, Walnut, Pistachio, Peanut, Macadamia
+Pasta Point|Name these pasta shapes|Spaghetti, Macaroni, Penne, Lasagna, Ravioli, Fettuccine, Rigatoni
+South of the Border|Name these Mexican foods|Taco, Burrito, Enchilada, Tamale, Guacamole, Churro, Nachos
+Wok This Way|Name these foods from a Chinese restaurant|Egg roll, Fried rice, Fortune cookie, Wonton, Chow mein, Orange chicken, Dumpling
+Sports Gear|Name these things athletes wear|Helmet, Cleats, Shin guards, Mouthguard, Jersey, Goggles, Knee pads
+Gone Fishing|Name these fishing things|Bait, Hook, Bobber, Reel, Net, Tackle box, Waders
+Hit the Slopes|Name these ski resort things|Chairlift, Goggles, Moguls, Lodge, Poles, Ski patrol, Bunny hill
+Strike Out|Name these bowling words|Spare, Gutter, Pins, Lane, Turkey, Rental shoes, Split
+Home Run|Name these baseball words|Bunt, Umpire, Mound, Inning, Steal, Grand slam, Mitt
+Gridiron|Name these football words|Touchdown, Fumble, Huddle, Punt, Quarterback, Blitz, End zone
+Olympic Effort|Name these Olympic events|Gymnastics, Swimming, Fencing, Archery, Curling, Pole vault, Marathon
+Dance Fever|Name these dances|Waltz, Tango, Polka, Hokey pokey, Macarena, Twist, Square dance
+Music Makers|Name these instruments you blow|Flute, Trumpet, Tuba, Harmonica, Clarinet, Bagpipes, Kazoo
+Movie Night|Name these movie theater things|Popcorn, Ticket stub, Screen, Previews, Credits, Cup holder, Usher
+Channel Surfing|Name these kinds of TV shows|Sitcom, Game show, Soap opera, Cartoon, Documentary, Talk show, Western
+Story Time|Name these parts of a book|Cover, Chapter, Index, Spine, Glossary, Preface, Dedication
+Mail Call|Name these things about mail|Stamp, Envelope, Mailbox, Zip code, Postcard, Carrier, Junk
+Money Talks|Name these things about money|Penny, Wallet, Vault, Teller, Coupon, Allowance, Piggy bank
+Dial It Up|Name these things on a cell phone|Camera, Ringtone, Contacts, Battery, Emoji, Voicemail, Alarm
+Surf the Web|Name these computer words|Password, Download, Mouse, Spam, Cursor, Printer, Reboot
+Law and Order|Name these courtroom things|Judge, Gavel, Jury, Witness, Oath, Verdict, Lawyer
+To the Rescue|Name these emergency things|Siren, Fire hose, Stretcher, Ambulance, Life jacket, Extinguisher, First aid kit
+Help Wanted|Name these jobs with uniforms|Nurse, Firefighter, Pilot, Chef, Referee, Mail carrier, Police officer
+Shop Till You Drop|Name these things at a mall|Food court, Escalator, Mannequin, Fitting room, Kiosk, Fountain, Sale rack
+Check Out|Name these grocery store things|Cart, Coupon, Conveyor belt, Produce scale, Free samples, Receipt, Bagger
+Library Card|Name these library things|Due date, Bookshelf, Librarian, Late fee, Story hour, Bookmark, Quiet sign
+Zoo Keeper|Name these zoo animals|Gorilla, Rhino, Hippo, Lion, Zebra, Meerkat, Koala
+Jungle Fever|Name these jungle things|Vine, Python, Monkey, Parrot, Waterfall, Tiger, Mosquito
+Desert Island|Name these desert things|Cactus, Camel, Sand dune, Rattlesnake, Mirage, Oasis, Tumbleweed
+Arctic Blast|Name these Arctic things|Igloo, Walrus, Polar bear, Glacier, Sled dogs, Northern lights, Seal
+Mountain Time|Name these mountain things|Peak, Trail, Elk, Pine tree, Stream, Cabin, Avalanche
+Weather Report|Name these kinds of weather|Fog, Hail, Sleet, Drizzle, Blizzard, Tornado, Heat wave
+Map Quest|Name these things on a map|Compass, Legend, River, Highway, Scale, Capital, Border
+Capital Idea|Name these U.S. state capitals|Boise, Denver, Austin, Juneau, Boston, Phoenix, Salt Lake City
+State of Mind|Name these U.S. states|Texas, Florida, Alaska, Hawaii, Idaho, Maine, Nevada
+World Tour|Name these famous landmarks|Eiffel Tower, Pyramids, Big Ben, Great Wall, Mount Rushmore, Taj Mahal, Colosseum
+Holiday Cheer|Name these New Year's things|Resolution, Countdown, Confetti, Noisemaker, Fireworks, Midnight kiss, Ball drop
+Be My Valentine|Name these Valentine's Day things|Roses, Chocolates, Cupid, Card, Candy hearts, Dinner date, Teddy bear
+Sweet Dreams|Name these things that happen at bedtime|Story, Prayer, Pajamas, Night light, Toothbrush, Tuck in, Glass of water
+Garage Sale|Name these things sold at a yard sale|Old lamp, VHS tapes, Exercise bike, Baby clothes, Board games, Dishes, Paintings
+Snack Attack|Name these snacks|Pretzels, Crackers, Trail mix, Granola bar, Popcorn, Beef jerky, Fruit snacks
+Laundry Day|Name these laundry things|Detergent, Dryer sheet, Lint trap, Hamper, Iron, Bleach, Missing sock
+Farm Fresh|Name these things from a farm|Eggs, Milk, Wool, Corn, Honey, Hay, Bacon
 # bonus
 1|Things in a refrigerator
 1|Things in a bedroom
@@ -193,3 +289,99 @@ Golden Years|Name these things about grandparents|Rocking chair, Reading glasses
 6|Things you put off until tomorrow
 6|Ways you know a pie was store-bought
 6|Things that happen only on a Monday
+1|Things in a living room
+1|Things in a backyard
+1|Things you eat for breakfast
+1|Drinks for kids
+1|Things that are red
+1|Wild animals
+1|Things in a car
+1|Things you wear on your feet
+1|Desserts
+1|Things in a closet
+1|Things that are green
+1|Things you find in a lake
+1|Holidays
+1|Things on a playground
+1|Things in a bakery
+1|Things that grow
+2|Things at a circus
+2|Things in a gym
+2|Things that are square
+2|Things at a gas station
+2|Things that have wings
+2|Things in an office
+2|Things you plant
+2|Things that are white
+2|Things at a parade
+2|Things with a lens
+2|Things that are slippery
+2|Things at a swimming pool
+2|Things with a zipper
+2|Things in a barn
+2|Things you hang up
+2|Things that are bumpy
+3|Things that spin
+3|Things that are striped or spotted
+3|Things that float
+3|Things that are see-through
+3|Things that come in a tube
+3|Things you squeeze
+3|Things with a cord
+3|Things that have layers
+3|Things that melt
+3|Things you stack
+3|Things you sign
+3|Things that are loud
+3|Things with a shell
+3|Things you charge
+3|Things that are measured
+3|Things that bounce
+4|Things you do in the shower
+4|Things you do on a first date
+4|Things you find under a bed
+4|Things that are free
+4|Things you have to wait for
+4|Things you practice
+4|Things people hide
+4|Things you argue about
+4|Things you do when you're bored
+4|Things you forget to pack
+4|Things that expire
+4|Things you share
+4|Things that are earned
+4|Things you memorize
+4|Things you do to fall asleep
+4|Things that itch
+5|Things a grandpa might say
+5|Things a waiter says
+5|Things you hear at a car dealership
+5|Things a lifeguard yells
+5|Things a doctor says
+5|Things a cowboy might say
+5|Things you say to a dog
+5|Things a robot might say
+5|Things you hear on an airplane
+5|Things a kid says at bedtime
+5|Things a fortune teller says
+5|Things a game show host says
+5|Things you hear at a yard sale
+5|Things a turkey might think in November
+5|Things a police officer asks
+5|Things an alarm clock would say if it could
+6|Things that are overrated
+6|Things you say but don't mean
+6|Reasons to call in late
+6|Things that are harder than they look
+6|Things you only do when company is coming
+6|Things that always go missing
+6|Signs you stayed up too late
+6|Things people exaggerate
+6|Things that are better the second day
+6|Ways to tell someone is lying
+6|Things you should never do in an elevator
+6|Things that happen at every family dinner
+6|Signs you're on a bad date
+6|Things that make time fly
+6|Things you can't do quietly
+6|Reasons a diet fails

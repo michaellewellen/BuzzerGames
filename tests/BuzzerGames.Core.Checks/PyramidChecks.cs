@@ -1006,8 +1006,8 @@ static class PyramidChecks
 
             var store = new FolderPyramidContent(dir.Path);
             var counts = store.Counts();
-            Check.Equal(97, counts.MainUnused, "every new main topic arrived, fresh");
-            Check.Equal(96, counts.BonusUnused, "every new bonus subject arrived, fresh");
+            Check.Equal(193, counts.MainUnused, "every new main topic arrived, fresh");
+            Check.Equal(192, counts.BonusUnused, "every new bonus subject arrived, fresh");
             Check.Equal(1, counts.Main - counts.MainUnused, "the old main topic is used");
             Check.Equal(1, counts.Bonus - counts.BonusUnused, "the old bonus subject is used");
 
