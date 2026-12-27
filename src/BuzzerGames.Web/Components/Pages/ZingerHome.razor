@@ -1,0 +1,37 @@
+@page "/zinger"
+@inject ZingerRoomManager Rooms
+@inject NavigationManager Navigation
+
+<PageTitle>Zinger</PageTitle>
+
+<main class="card center jeopardy-home">
+    <h1 class="zg-title">ZINGER!</h1>
+    <p class="muted">Two players get the same setup. Everyone else votes for the funnier answer. Four or more players, with up to two computer players to fill in.</p>
+    <button class="btn btn-start" @onclick="CreateForTv">Start a game on this screen</button>
+    <p class="muted">Open this on the TV or a computer: everyone scans the QR code to join.</p>
+    <button class="btn btn-quiet" @onclick="CreateOnPhone">No TV? Create a game on this phone</button>
+    <hr />
+    <h2>Have a room code?</h2>
+    <div class="button-row">
+        <input class="text-input code-input" placeholder="ABCD" maxlength="4" @bind="_code" @bind:event="oninput" />
+        <button class="btn" @onclick="JoinGame">Go</button>
+    </div>
+    @if (_error is not null) { <p class="error">@_error</p> }
+    <p class="muted"><a href="/zinger/questions">Question editor</a> (needs the admin passcode)</p>
+    <a class="back-link" href="/mike-box">All Mike Box games</a>
+</main>
+
+@code {
+    private string _code = "";
+    private string? _error;
+
+    private void CreateOnPhone() => Navigation.NavigateTo($"/zinger/{Rooms.Create().Code}");
+    private void CreateForTv() => Navigation.NavigateTo($"/zinger/{Rooms.Create().Code}/board");
+
+    private void JoinGame()
+    {
+        var game = Rooms.Find(_code);
+        if (game is null) { _error = "We couldn't find a game with that code."; return; }
+        Navigation.NavigateTo($"/zinger/{game.Code}");
+    }
+}

@@ -1,10 +1,11 @@
 namespace BuzzerGames.Web.Games;
 
-/// <summary>The two pages games are sorted onto.</summary>
+/// <summary>The pages games are sorted onto.</summary>
 public static class GameCategory
 {
     public const string GameShows = "Game Shows";
     public const string BoardGames = "Board Games";
+    public const string MikeBox = "Mike Box";
 }
 
 /// <summary>One tile on a "pick a game" page.</summary>
@@ -41,6 +42,7 @@ public static class GameCatalog
         new("Wizard", "/wizard", "Bid how many tricks you will take, then take exactly that many. Three to six seats; computer players fill the empty ones. Play it on your phones.", IsPlayable: true, Logo: "wizard.png", Category: GameCategory.BoardGames),
         new("Yahtzee", "/yahtzee", "Shake the cup on your phone, stop to throw, and the dice tumble onto the TV. Five dice, thirteen boxes, three throws a turn.", IsPlayable: true, Logo: "yahtzee.png", Category: GameCategory.BoardGames),
         new("Green Team Wins", "/greenteam", "Be in the majority to join the Green Team, and the Green Team always wins. Answer what MOST people will answer: multiple choice, this-or-that and one-word fill-ins. Three or more players.", IsPlayable: true, Logo: "greenteam-wins.png", Category: GameCategory.BoardGames),
+        new("Zinger", "/zinger", "Two players, one setup, and everyone else votes for the funnier answer. Four or more players, with computer players if you like.", IsPlayable: true, Category: GameCategory.MikeBox),
     ];
 
     public static IEnumerable<GameInfo> In(string category) => All.Where(g => g.Category == category);

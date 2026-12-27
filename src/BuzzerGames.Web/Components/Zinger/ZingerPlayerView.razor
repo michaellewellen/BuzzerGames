@@ -1,0 +1,125 @@
+@* A player's phone: write your answer, vote, and see who got it. *@
+@{
+    var s = Snapshot;
+    var h = Hand;
+}
+
+<main class="zg-phone">
+    <header class="zg-bar">
+        <b>@h.Name</b><span>@h.Score pts</span>
+        @if (s.Phase != ZgPhase.Lobby && s.Phase != ZgPhase.GameOver) { <span>Round @s.Round of @s.Rounds</span> }
+    </header>
+
+    <section class="zg-panel">
+        @switch (s.Phase)
+        {
+            case ZgPhase.Lobby:
+                var total = s.Players.Count;
+                <h2>Room <span class="room-code">@s.Code</span></h2>
+                <ul class="zg-roster">@foreach (var p in s.Players) { <li>@(p.IsBot ? "🤖 " : "")@p.Name</li> }</ul>
+                <p class="zg-small">Computer players</p>
+                <div class="button-row">
+                    @for (var i = 0; i <= ZingerGame.MaxBots; i++)
+                    {
+                        var n = i;
+                        <button class="btn @(s.Bots == n ? "" : "btn-quiet")" @onclick="() => Report(Game.SetBots(Token, n))">@n</button>
+                    }
+                </div>
+                <p class="zg-small">Rounds</p>
+                <div class="button-row">
+                    @for (var i = 1; i <= ZingerGame.MaxRounds; i++)
+                    {
+                        var n = i;
+                        <button class="btn @(s.Rounds == n ? "" : "btn-quiet")" @onclick="() => Report(Game.SetRounds(Token, n))">@n</button>
+                    }
+                </div>
+                <button class="btn btn-start btn-wide" disabled="@(total < ZingerGame.MinPlayers || total - s.Bots < ZingerGame.MinPeople)" @onclick="() => Report(Game.Start(Token))">Start the game</button>
+                @if (total < ZingerGame.MinPlayers) { <p class="zg-small">You need at least @ZingerGame.MinPlayers players. Invite someone or add a computer player.</p> }
+                break;
+
+            case ZgPhase.Writing:
+                <h2 class="zg-prompt">@h.Prompt</h2>
+                <textarea class="text-input" rows="3" maxlength="@ZingerGame.AnswerMaxLength" placeholder="Your funniest answer" @bind="_text" @bind:event="oninput"></textarea>
+                <button class="btn btn-start btn-wide" @onclick="() => Report(Game.Submit(Token, _text))">@(h.MyAnswer is null ? "Send it" : "Change it")</button>
+                @if (h.MyAnswer is not null)
+                {
+                    <p>Sent: <b>@h.MyAnswer</b></p>
+                    <p class="zg-small">Waiting for @s.Waiting more…</p>
+                    <button class="btn btn-quiet btn-wide" @onclick="() => Report(Game.SkipWriters(Token))">Vote without waiting</button>
+                }
+                break;
+
+            case ZgPhase.Voting:
+                <h2 class="zg-prompt">@s.Prompt</h2>
+                @if (h.IsAuthor) { <p class="zg-small">This one's yours. Look innocent while they vote.</p> }
+                else { <p class="zg-small">Tap the funnier one.</p> }
+                @foreach (var e in s.Entries)
+                {
+                    var n = e.Number;
+                    <button class="zg-answer @(h.MyVote == n ? "on" : "")" disabled="@h.IsAuthor" @onclick="() => Report(Game.Vote(Token, s.Matchup, n))">@e.Text</button>
+                }
+                <p class="zg-small">Waiting for @s.Waiting @(s.Waiting == 1 ? "vote" : "votes")…</p>
+                @if (h.IsAuthor || h.MyVote is not null) { <button class="btn btn-quiet btn-wide" @onclick="() => Report(Game.SkipVoters(Token, s.Matchup))">Count without waiting</button> }
+                break;
+
+            case ZgPhase.Result:
+                <h2 class="zg-prompt">@s.Prompt</h2>
+                @foreach (var e in s.Entries)
+                {
+                    <div class="zg-answer shown @(e.Zinger ? "zinger" : "")">
+                        @if (e.Zinger) { <strong class="zg-stamp">ZINGER!</strong> }
+                        <span>@e.Text</span>
+                        <small>@e.Author · @e.Voters.Count @(e.Voters.Count == 1 ? "vote" : "votes") · +@e.Points</small>
+                    </div>
+                }
+                @if (s.Entries.Count == 0) { <p>Nobody answered this one.</p> }
+                <button class="btn btn-start btn-wide" @onclick="Next">Next</button>
+                break;
+
+            default:
+                <h2>@(s.Phase == ZgPhase.GameOver ? $"🏆 {string.Join(" & ", s.Winners.Select(w => s.Player(w)?.Name))}" : $"Scores after round {s.Round}")</h2>
+                <ol class="zg-standings">
+                    @foreach (var p in s.Players.OrderByDescending(p => p.Score).ThenBy(p => p.Name))
+                    {
+                        <li class="@(p.Id == PlayerId ? "me" : "")"><span>@(p.IsBot ? "🤖 " : "")@p.Name</span><b>@p.Score</b></li>
+                    }
+                </ol>
+                @if (s.Phase == ZgPhase.Scores)
+                {
+                    @if (s.Round + 1 == s.Rounds) { <p class="zg-small">Last round: double points.</p> }
+                    <button class="btn btn-start btn-wide" @onclick="Next">Next round</button>
+                }
+                else
+                {
+                    <button class="btn btn-start btn-wide" @onclick="() => Report(Game.PlayAgain(Token))">Play again</button>
+                    <button class="btn btn-quiet btn-wide" @onclick="() => Report(Game.BackToLobby(Token))">Back to the lobby</button>
+                }
+                break;
+        }
+        @if (_message is not null) { <p class="error">@_message</p> }
+    </section>
+</main>
+
+@code {
+    [Parameter, EditorRequired] public ZingerGame Game { get; set; } = default!;
+    [Parameter, EditorRequired] public ZgSnapshot Snapshot { get; set; } = default!;
+    [Parameter, EditorRequired] public ZgHand Hand { get; set; } = default!;
+    [Parameter, EditorRequired] public Guid Token { get; set; }
+    [Parameter, EditorRequired] public Guid PlayerId { get; set; }
+
+    private string _text = "";
+    private string? _message;
+    private string _last = "";
+
+    protected override void OnParametersSet()
+    {
+        var now = $"{Snapshot.Phase}.{Snapshot.Round}.{Snapshot.Matchup}";
+        if (now == _last) return;
+        _last = now;
+        _text = Hand.MyAnswer ?? "";
+        _message = null;
+    }
+
+    private void Next() => Report(Game.Next(Token, Snapshot.Round, Snapshot.Matchup));
+    private void Report(BuzzerGames.Core.Jeopardy.Result result) => _message = result.Ok ? null : result.Error;
+}

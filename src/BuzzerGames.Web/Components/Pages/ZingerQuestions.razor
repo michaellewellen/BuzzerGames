@@ -1,0 +1,135 @@
+@page "/zinger/questions"
+@inject ZgContent Content
+@inject FloorAdminAccess Access
+@inject IJSRuntime JS
+
+<PageTitle>Zinger · Question editor</PageTitle>
+
+<main class="fl-admin">
+    <header class="fl-admin-head">
+        <h1>Zinger · Question editor</h1>
+        <a href="/zinger">Back to the game</a>
+    </header>
+
+    @if (Access.Problem is not null)
+    {
+        <section class="card"><p class="error">@Access.Problem</p></section>
+    }
+    else if (!_unlocked)
+    {
+        <section class="card">
+            <h2>Passcode</h2>
+            <input class="text-input" type="password" placeholder="Passcode" @bind="_pass" @bind:event="oninput" @onkeydown="OnPassKey" />
+            <button class="btn" @onclick="Unlock">Unlock</button>
+            @if (_passError is not null) { <p class="error">@_passError</p> }
+        </section>
+    }
+    else
+    {
+        <section class="card">
+            <h2>@(_editing is null ? "Add a question" : "Edit the question")</h2>
+            <input class="text-input" placeholder="The setup" maxlength="@ZgContent.PromptMaxLength" @bind="_prompt" @bind:event="oninput" />
+            <input class="text-input" placeholder="Computer answer 1 (Zip)" maxlength="@ZgContent.AnswerMaxLength" @bind="_a" @bind:event="oninput" />
+            <input class="text-input" placeholder="Computer answer 2 (Zap)" maxlength="@ZgContent.AnswerMaxLength" @bind="_b" @bind:event="oninput" />
+            <div class="button-row">
+                <button class="btn" @onclick="SaveOne">@(_editing is null ? "Add it" : "Save changes")</button>
+                @if (_editing is not null) { <button class="btn btn-quiet" @onclick="Clear">Cancel</button> }
+            </div>
+            @if (_message is not null) { <p class="@(_messageIsError ? "error" : "muted")">@_message</p> }
+        </section>
+
+        <section class="card">
+            <h2>Paste a list</h2>
+            <p class="muted">One per line: <code>setup | answer | answer</code></p>
+            <textarea class="text-input" rows="6" @bind="_import" @bind:event="oninput"></textarea>
+            <button class="btn" @onclick="ImportMany">Add them</button>
+            @foreach (var problem in _problems) { <p class="error">@problem</p> }
+        </section>
+
+        <section class="card">
+            <h2>All questions</h2>
+            <p class="muted"><b>@Content.FreshCount</b> fresh of @Content.All().Count. Used ones are greyed and stay out until you reset.</p>
+            <div class="button-row">
+                <button class="btn btn-quiet" @onclick='() => { Content.ResetUsed(); Say("Every question can be dealt again."); }'>Reset used questions</button>
+                @if (Content.RemovedBuiltInCount > 0)
+                {
+                    <button class="btn btn-quiet" @onclick='() => { Content.RestoreBuiltIns(); Say("Built-in questions are back."); }'>Bring back @Content.RemovedBuiltInCount removed</button>
+                }
+            </div>
+            <input class="text-input" placeholder="Search" @bind="_search" @bind:event="oninput" />
+            <ul class="gt-adm-list">
+                @foreach (var p in Content.All().Where(p => $"{p.Prompt} {p.BotA} {p.BotB}".Contains(_search, StringComparison.OrdinalIgnoreCase)))
+                {
+                    var q = p;
+                    <li @key="q.Id" class="@(Content.IsUsed(q.Id) ? "used" : "")">
+                        <span><b>@q.Prompt</b><br /><small>@q.BotA / @q.BotB</small></span>
+                        <button class="btn btn-quiet btn-small" @onclick="() => Edit(q)">Edit</button>
+                        <button class="btn btn-quiet btn-small" aria-label="Remove this question" @onclick="() => Remove(q.Id)">✕</button>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+</main>
+
+@code {
+    private string _prompt = "", _a = "", _b = "", _import = "", _search = "";
+    private string? _editing;
+    private List<string> _problems = [];
+    private bool _unlocked;
+    private string _pass = "";
+    private string? _passError;
+    private string? _message;
+    private bool _messageIsError;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || Access.Problem is not null) return;
+        var saved = await JS.InvokeAsync<string?>("bg.getItem", "bg.floor.pass");
+        if (!Access.IsAllowed(saved)) return;
+        _unlocked = true;
+        StateHasChanged();
+    }
+
+    private async Task Unlock()
+    {
+        if (!Access.IsAllowed(_pass)) { _passError = "That isn't the passcode."; return; }
+        _passError = null;
+        _unlocked = true;
+        await JS.InvokeVoidAsync("bg.setItem", "bg.floor.pass", _pass);
+    }
+
+    private async Task OnPassKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Unlock();
+    }
+
+    private void SaveOne()
+    {
+        var error = Content.Save(_editing, _prompt, _a, _b);
+        if (error is not null) { Say(error, true); return; }
+        Say(_editing is null ? "Added." : "Saved.");
+        Clear();
+    }
+
+    private void Edit(ZgPrompt p) => (_editing, _prompt, _a, _b, _message) = (p.Id, p.Prompt, p.BotA, p.BotB, "Editing at the top of the page.");
+
+    private void Clear() { _editing = null; _prompt = _a = _b = ""; }
+
+    private void ImportMany()
+    {
+        var (added, problems) = Content.Import(_import);
+        _problems = problems;
+        Say($"Added {added}.", added == 0 && problems.Count > 0);
+        if (problems.Count == 0) _import = "";
+    }
+
+    private void Remove(string id)
+    {
+        var error = Content.Remove(id);
+        if (error is not null) Say(error, true); else Say("Removed.");
+        if (_editing == id) Clear();
+    }
+
+    private void Say(string text, bool error = false) => (_message, _messageIsError) = (text, error);
+}

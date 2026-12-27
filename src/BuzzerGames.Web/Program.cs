@@ -86,6 +86,9 @@ builder.Services.AddYahtzee().AddQwixx().AddHearts();
 
 builder.Services.AddGreenTeam();
 
+// Zinger keeps its setups in the same data folder (a zinger/ sub-folder).
+builder.Services.AddZinger();
+
 // Catch 21 keeps its question changes in the same data folder (a catch21/ sub-folder).
 builder.Services.AddCatch21();
 

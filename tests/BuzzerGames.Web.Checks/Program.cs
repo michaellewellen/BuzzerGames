@@ -1115,6 +1115,7 @@ NertzWebChecks.Run(Run);
 WizardWebChecks.Run(Run);
 YahtzeeWebChecks.Run(Run);
 GreenTeamWebChecks.Run(Run);
+ZingerWebChecks.Run(Run);
 
 Console.WriteLine();
 Console.WriteLine($"{passed} passed, {failed} failed");

@@ -609,6 +609,7 @@ YahtzeeChecks.Run(Run);
 QwixxChecks.Run(Run);
 HeartsChecks.Run(Run);
 GreenTeamChecks.Run(Run);
+ZingerChecks.Run(Run);
 
 Console.WriteLine();
 Console.WriteLine($"{passed} passed, {failed} failed");

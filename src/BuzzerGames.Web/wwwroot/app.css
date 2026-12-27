@@ -2876,3 +2876,38 @@ html:has(.tl-phone), body:has(.tl-phone), body:has(.tl-tv) { background: #123a8f
 .c21-emcee-options { list-style: none; padding: 0; margin: .5rem 0 0; }
 .c21-emcee-options li.right { color: var(--good); font-weight: 800; }
 .c21-emcee-options li.crossed { text-decoration: line-through; opacity: .5; }
+
+/* ---------------------------------------------------------------------------- Zinger */
+html body:has(.zg-phone), html body:has(.zg-tv) { background: #3b1670 radial-gradient(circle at 50% 30%, #6a2fbf, #24094d 80%) fixed; !important; }
+.zg-title { font-family: "Titan One", "Poppins", sans-serif; font-weight: 400; font-size: 3.2rem; line-height: 1; color: #ffd83d; -webkit-text-stroke: 3px #1b0638; paint-order: stroke fill; text-align: center; transform: rotate(-3deg); margin: .4rem 0; }
+.zg-phone { max-width: 34rem; margin: 0 auto; padding: .5rem .6rem 2.5rem; color: #1b0638; }
+.zg-bar { display: flex; gap: 1rem; justify-content: space-between; color: #fff; padding: .2rem .2rem .6rem; }
+.zg-panel { background: #fff; border-radius: 1rem; padding: .9rem 1rem 1.1rem; }
+.zg-panel textarea { width: 100%; box-sizing: border-box; }
+.zg-prompt { font-size: 1.45rem; line-height: 1.2; }
+.zg-small { font-size: .9rem; opacity: .8; }
+.zg-roster { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; justify-content: center; font-weight: 800; }
+.zg-roster li.done { color: #ffd83d; }
+.zg-answer { display: flex; flex-direction: column; gap: .2rem; width: 100%; box-sizing: border-box; margin: .5rem 0; padding: .9rem; font: inherit; font-weight: 800; font-size: 1.2rem; text-align: center; background: #fff; color: #1b0638; border: 4px solid #1b0638; border-radius: 1rem; cursor: pointer; overflow-wrap: anywhere; }
+.zg-answer small { font-size: .85rem; font-weight: 600; }
+.zg-answer.on { background: #ffd83d; }
+.zg-answer:disabled, .zg-answer.shown { cursor: default; }
+.zg-answer.zinger { background: #ffd83d; animation: zg-pop .5s ease-out; }
+.zg-stamp { color: #c2185b; font-size: 1.5rem; transform: rotate(-6deg); }
+@keyframes zg-pop { 0% { transform: scale(.7); } 70% { transform: scale(1.08); } }
+.zg-standings { list-style: none; padding: 0; display: grid; gap: .3rem; }
+.zg-standings li { display: flex; justify-content: space-between; padding: .35rem .8rem; border-radius: .6rem; background: #eee6fb; color: #1b0638; font-weight: 700; }
+.zg-standings li.me { outline: 3px solid #1b0638; }
+.zg-standings.tv-list { max-height: 60vh; columns: 2; display: block; }
+.zg-standings.tv-list li { break-inside: avoid; margin-bottom: .4rem; font-size: 1.6rem; }
+.tv.zg-tv { background: radial-gradient(circle at 50% 30%, #6a2fbf, #24094d 80%); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem 2rem; box-sizing: border-box; color: #fff; text-align: center; }
+.zg-stage { width: 100%; max-width: 80rem; }
+.zg-tv .zg-title { font-size: 6rem; }
+.zg-tv .zg-small { font-size: 1.3rem; }
+.zg-qr { margin: 1rem auto; width: fit-content; }
+.zg-join { font-size: 2rem; }
+.zg-tv .zg-roster { font-size: 1.8rem; }
+.zg-tv-prompt { font-size: 3.2rem; line-height: 1.2; }
+.zg-tv-answers { display: flex; gap: 1.5rem; flex-wrap: wrap; justify-content: center; }
+.zg-tv-answers .zg-answer { flex: 1 1 18rem; max-width: 34rem; font-size: 2.2rem; justify-content: center; }
+.zg-tv-answers .zg-answer small { font-size: 1.3rem; }

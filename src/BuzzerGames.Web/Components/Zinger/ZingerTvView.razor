@@ -1,0 +1,74 @@
+@inject IJSRuntime JS
+
+@* The big screen. It never joins and never shows who wrote what until the votes are in. *@
+@{
+    var s = Snapshot;
+}
+
+<main class="tv zg-tv">
+    <div class="zg-stage">
+        @switch (s.Phase)
+        {
+            case ZgPhase.Lobby:
+                <h1 class="zg-title">ZINGER!</h1>
+                <div id="qr-@s.Code" class="qr zg-qr"></div>
+                <p class="zg-join">Scan to join · room <b>@s.Code</b></p>
+                <p class="zg-small">@_joinUrl</p>
+                <ul class="zg-roster">@foreach (var p in s.Players) { <li>@(p.IsBot ? "🤖 " : "")@p.Name</li> }</ul>
+                break;
+
+            case ZgPhase.Writing:
+                <h1 class="zg-title">Round @s.Round of @s.Rounds</h1>
+                <p class="zg-join">Check your phone and write your answer.</p>
+                <ul class="zg-roster">@foreach (var p in s.Players) { <li class="@(p.Done ? "done" : "")">@p.Name@(p.Done ? " ✓" : "")</li> }</ul>
+                break;
+
+            case ZgPhase.Voting:
+            case ZgPhase.Result:
+                <p class="zg-small">Round @s.Round · @s.Matchup of @s.MatchupCount</p>
+                <h1 class="zg-tv-prompt">@s.Prompt</h1>
+                <div class="zg-tv-answers">
+                    @foreach (var e in s.Entries)
+                    {
+                        <div class="zg-answer shown @(e.Zinger ? "zinger" : "")">
+                            @if (e.Zinger) { <strong class="zg-stamp">ZINGER!</strong> }
+                            <span>@e.Text</span>
+                            @if (s.Phase == ZgPhase.Result)
+                            {
+                                <small>@e.Author · +@e.Points</small>
+                                <small>@string.Join(", ", e.Voters)</small>
+                            }
+                        </div>
+                    }
+                </div>
+                @if (s.Phase == ZgPhase.Voting) { <p class="zg-join">Vote on your phone. Waiting for @s.Waiting…</p> }
+                break;
+
+            default:
+                <h1 class="zg-title">@(s.Phase == ZgPhase.GameOver ? $"🏆 {string.Join(" & ", s.Winners.Select(w => s.Player(w)?.Name))}" : $"After round {s.Round}")</h1>
+                <ol class="zg-standings tv-list">
+                    @foreach (var p in s.Players.OrderByDescending(p => p.Score).ThenBy(p => p.Name))
+                    {
+                        <li><span>@(p.IsBot ? "🤖 " : "")@p.Name</span><b>@p.Score</b></li>
+                    }
+                </ol>
+                break;
+        }
+    </div>
+</main>
+
+@code {
+    [Parameter, EditorRequired] public ZgSnapshot Snapshot { get; set; } = default!;
+
+    private string _joinUrl = "";
+    private bool _qrDrawn;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Snapshot.Phase != ZgPhase.Lobby) { _qrDrawn = false; return; }
+        if (_qrDrawn) return;
+        _qrDrawn = true;
+        _joinUrl = await JS.InvokeAsync<string>("bg.renderQr", $"qr-{Snapshot.Code}", $"/zinger/{Snapshot.Code}");
+        StateHasChanged();
+    }
+}
